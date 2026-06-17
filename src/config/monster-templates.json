@@ -67,7 +67,7 @@
       "name": "万藤妖树",
       "planet": "lingzhi",
       "type": "boss",
-      "stats": { "attack": 45, "defense": 25, "hp": 8000 },
+      "stats": { "attack": 250, "defense": 200, "hp": 30000 },
       "skills": [
         { "id": "vine_whip", "name": "藤鞭", "damageMultiplier": 1.8, "cooldown": 4, "priority": 1 },
         { "id": "root_bind", "name": "根须缠绕", "effectType": "slow", "effectDuration": 3, "cooldown": 10, "priority": 2 },
@@ -87,7 +87,7 @@
       "name": "冥王守卫",
       "planet": "youming",
       "type": "boss",
-      "stats": { "attack": 100, "defense": 60, "hp": 25000 },
+      "stats": { "attack": 1200, "defense": 1200, "hp": 200000 },
       "skills": [
         { "id": "soul_strike", "name": "灵魂打击", "damageMultiplier": 2.0, "cooldown": 6, "priority": 1 },
         { "id": "death_mark", "name": "死亡标记", "effectType": "bleed", "effectDuration": 5, "cooldown": 15, "priority": 2 },
@@ -107,7 +107,7 @@
       "name": "雷狱天君",
       "planet": "tianjing",
       "type": "boss",
-      "stats": { "attack": 200, "defense": 120, "hp": 60000 },
+      "stats": { "attack": 6000, "defense": 6000, "hp": 1200000 },
       "skills": [
         { "id": "thunder_bolt", "name": "雷霆一击", "damageMultiplier": 2.5, "cooldown": 5, "priority": 1 },
         { "id": "chain_lightning", "name": "连锁闪电", "damageMultiplier": 1.8, "effectType": "paralyze", "effectDuration": 2, "cooldown": 12, "priority": 2 },
@@ -127,7 +127,7 @@
       "name": "混沌主宰",
       "planet": "hundun",
       "type": "boss",
-      "stats": { "attack": 400, "defense": 250, "hp": 150000 },
+      "stats": { "attack": 30000, "defense": 35000, "hp": 8000000 },
       "skills": [
         { "id": "chaos_bolt", "name": "混沌弹", "damageMultiplier": 3.0, "cooldown": 6, "priority": 1 },
         { "id": "void_rift", "name": "虚空裂缝", "damageMultiplier": 2.0, "effectType": "burn", "effectDuration": 4, "cooldown": 10, "priority": 2 },
@@ -142,6 +142,109 @@
       ],
       "refreshInterval": 1200,
       "unlockCondition": { "level": 41 }
+    },
+    "huoshan_lord": {
+      "id": "huoshan_lord",
+      "name": "炎魔领主",
+      "planet": "huoshan",
+      "type": "boss",
+      "stats": { "attack": 2500, "defense": 1800, "hp": 350000 },
+      "skills": [
+        { "id": "fire_blast", "name": "烈焰冲击", "damageMultiplier": 2.2, "cooldown": 5, "priority": 1 },
+        { "id": "lava_flow", "name": "熔岩流", "damageMultiplier": 1.5, "effectType": "burn", "effectDuration": 4, "cooldown": 10, "priority": 2 },
+        { "id": "eruption", "name": "火山喷发", "damageMultiplier": 4.0, "cooldown": 25, "priority": 3 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 3000, "max": 6000 },
+        { "id": "fire_crystal", "chance": 1.0, "min": 2, "max": 5 },
+        { "id": "enhancementStone", "chance": 0.5, "min": 3, "max": 7 },
+        { "id": "spiritStones", "chance": 0.5, "min": 2, "max": 5 }
+      ],
+      "refreshInterval": 600,
+      "unlockCondition": { "level": 21 }
+    },
+    "bingfeng_dragon": {
+      "id": "bingfeng_dragon",
+      "name": "冰封巨龙",
+      "planet": "bingfeng",
+      "type": "boss",
+      "stats": { "attack": 7000, "defense": 7000, "hp": 2500000 },
+      "skills": [
+        { "id": "frost_breath", "name": "寒霜吐息", "damageMultiplier": 2.5, "effectType": "slow", "effectDuration": 3, "cooldown": 6, "priority": 1 },
+        { "id": "ice_prison", "name": "冰封牢笼", "effectType": "freeze", "effectDuration": 2, "cooldown": 15, "priority": 2 },
+        { "id": "blizzard", "name": "暴风雪", "damageMultiplier": 3.5, "cooldown": 20, "priority": 3 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 8000, "max": 15000 },
+        { "id": "ice_soul", "chance": 1.0, "min": 2, "max": 5 },
+        { "id": "enhancementStone", "chance": 0.5, "min": 4, "max": 8 },
+        { "id": "spiritStones", "chance": 0.5, "min": 3, "max": 7 }
+      ],
+      "refreshInterval": 900,
+      "unlockCondition": { "level": 31 }
+    },
+    "fukong_titan": {
+      "id": "fukong_titan",
+      "name": "浮空泰坦",
+      "planet": "fukong",
+      "type": "boss",
+      "stats": { "attack": 18000, "defense": 20000, "hp": 6000000 },
+      "skills": [
+        { "id": "gravity_crush", "name": "重力碾压", "damageMultiplier": 3.0, "cooldown": 6, "priority": 1 },
+        { "id": "void_beam", "name": "虚空射线", "damageMultiplier": 2.0, "effectType": "defenseBreak", "effectDuration": 4, "cooldown": 12, "priority": 2 },
+        { "id": "dimension_rift", "name": "次元裂缝", "damageMultiplier": 5.0, "cooldown": 30, "priority": 3 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 15000, "max": 30000 },
+        { "id": "void_stone", "chance": 1.0, "min": 1, "max": 3 },
+        { "id": "enhancementStone", "chance": 0.5, "min": 5, "max": 10 },
+        { "id": "spiritStones", "chance": 0.5, "min": 5, "max": 10 }
+      ],
+      "refreshInterval": 1200,
+      "unlockCondition": { "level": 41 }
+    },
+    "shenyuan_abyssal": {
+      "id": "shenyuan_abyssal",
+      "name": "深渊领主",
+      "planet": "shenyuan",
+      "type": "boss",
+      "stats": { "attack": 25000, "defense": 30000, "hp": 10000000 },
+      "skills": [
+        { "id": "abyssal_strike", "name": "深渊打击", "damageMultiplier": 3.5, "cooldown": 5, "priority": 1 },
+        { "id": "void_pull", "name": "虚空吸引", "damageMultiplier": 2.0, "effectType": "bind", "effectDuration": 3, "cooldown": 12, "priority": 2 },
+        { "id": "chaos_nova", "name": "混沌新星", "damageMultiplier": 6.0, "effectType": "stun", "effectDuration": 2, "cooldown": 25, "priority": 3 },
+        { "id": "abyssal_shield", "name": "深渊护盾", "defenseMultiplier": 3.0, "duration": 8, "cooldown": 30, "priority": 4 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 20000, "max": 40000 },
+        { "id": "abyss_stone", "chance": 1.0, "min": 1, "max": 3 },
+        { "id": "enhancementStone", "chance": 0.5, "min": 6, "max": 12 },
+        { "id": "spiritStones", "chance": 0.5, "min": 6, "max": 12 }
+      ],
+      "refreshInterval": 1200,
+      "unlockCondition": { "level": 41 }
     }
+  },
+  "monsters": {
+    "origin_slime": { "id": "origin_slime", "name": "史莱姆", "planet": "origin", "type": "normal", "stats": { "attack": 5, "defense": 2, "hp": 50 } },
+    "origin_goblin": { "id": "origin_goblin", "name": "哥布林", "planet": "origin", "type": "normal", "stats": { "attack": 8, "defense": 3, "hp": 80 } },
+    "xuantie_beetle": { "id": "xuantie_beetle", "name": "玄铁甲虫", "planet": "xuantie", "type": "normal", "stats": { "attack": 15, "defense": 10, "hp": 200 } },
+    "xuantie_golem": { "id": "xuantie_golem", "name": "玄铁傀儡", "planet": "xuantie", "type": "normal", "stats": { "attack": 20, "defense": 15, "hp": 300 } },
+    "lingzhi_vine": { "id": "lingzhi_vine", "name": "灵藤", "planet": "lingzhi", "type": "normal", "stats": { "attack": 40, "defense": 20, "hp": 500 } },
+    "lingzhi_guardian": { "id": "lingzhi_guardian", "name": "灵植守卫", "planet": "lingzhi", "type": "normal", "stats": { "attack": 60, "defense": 35, "hp": 800 } },
+    "youming_ghost": { "id": "youming_ghost", "name": "幽冥鬼", "planet": "youming", "type": "normal", "stats": { "attack": 120, "defense": 80, "hp": 2000 } },
+    "youming_knight": { "id": "youming_knight", "name": "幽冥骑士", "planet": "youming", "type": "normal", "stats": { "attack": 180, "defense": 120, "hp": 3500 } },
+    "tianjing_elemental": { "id": "tianjing_elemental", "name": "天晶元素", "planet": "tianjing", "type": "normal", "stats": { "attack": 500, "defense": 400, "hp": 8000 } },
+    "tianjing_golem": { "id": "tianjing_golem", "name": "天晶傀儡", "planet": "tianjing", "type": "normal", "stats": { "attack": 700, "defense": 500, "hp": 12000 } },
+    "huoshan_slime": { "id": "huoshan_slime", "name": "熔岩史莱姆", "planet": "huoshan", "type": "normal", "stats": { "attack": 300, "defense": 200, "hp": 5000 } },
+    "huoshan_golem": { "id": "huoshan_golem", "name": "火山傀儡", "planet": "huoshan", "type": "normal", "stats": { "attack": 450, "defense": 300, "hp": 7000 } },
+    "bingfeng_wolf": { "id": "bingfeng_wolf", "name": "冰原狼", "planet": "bingfeng", "type": "normal", "stats": { "attack": 600, "defense": 500, "hp": 10000 } },
+    "bingfeng_golem": { "id": "bingfeng_golem", "name": "冰封傀儡", "planet": "bingfeng", "type": "normal", "stats": { "attack": 800, "defense": 600, "hp": 15000 } },
+    "hundun_beast": { "id": "hundun_beast", "name": "混沌兽", "planet": "hundun", "type": "normal", "stats": { "attack": 1500, "defense": 1200, "hp": 30000 } },
+    "hundun_rift": { "id": "hundun_rift", "name": "混沌裂隙", "planet": "hundun", "type": "normal", "stats": { "attack": 2000, "defense": 1500, "hp": 40000 } },
+    "fukong_bird": { "id": "fukong_bird", "name": "浮空鸟", "planet": "fukong", "type": "normal", "stats": { "attack": 1800, "defense": 1500, "hp": 35000 } },
+    "fukong_elemental": { "id": "fukong_elemental", "name": "浮空元素", "planet": "fukong", "type": "normal", "stats": { "attack": 2200, "defense": 1800, "hp": 45000 } },
+    "shenyuan_horror": { "id": "shenyuan_horror", "name": "深渊恐惧", "planet": "shenyuan", "type": "normal", "stats": { "attack": 2500, "defense": 2000, "hp": 50000 } },
+    "shenyuan_guardian": { "id": "shenyuan_guardian", "name": "深渊守卫", "planet": "shenyuan", "type": "normal", "stats": { "attack": 3000, "defense": 2500, "hp": 60000 } }
   }
 }
