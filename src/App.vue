@@ -347,9 +347,9 @@ function calculateAndShowOfflineRewards() {
   const minutes = cappedSeconds / 60;
   const multiplier = state.value.offlineConfig.offlineMultiplier;
 
-  // 计算星元收益
+  // 计算星元收益（getStarYuanRate 返回/秒，乘以总秒数）
   const starYuanRate = realmSystem.getStarYuanRate();
-  const starYuanGain = Math.floor(starYuanRate * minutes * multiplier);
+  const starYuanGain = Math.floor(starYuanRate * cappedSeconds * multiplier);
 
   // 计算星币收益
   const starCoinsRate = 50 + state.value.realm.level * 30;

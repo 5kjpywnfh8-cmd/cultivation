@@ -334,8 +334,12 @@ export class EquipmentSystem implements GameSystem {
 
       const stats = this.calculateEquipStats(equip.quality, equip.slot);
 
-      // 强化系数
-      const enhanceCoeff = Math.pow(1.25, equip.enhanceLevel);
+      // 强化系数（+50以上使用衰减公式，防止 Infinity）
+      const decayLevel = 50;
+      const decayRate = 0.05;
+      const enhanceCoeff = equip.enhanceLevel <= decayLevel
+        ? Math.pow(1.25, equip.enhanceLevel)
+        : Math.pow(1.25, decayLevel) * (1 + (equip.enhanceLevel - decayLevel) * decayRate);
 
       equipAttack += Math.floor(stats.attack * enhanceCoeff);
       equipDefense += Math.floor(stats.defense * enhanceCoeff);

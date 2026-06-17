@@ -83,6 +83,7 @@ export class ShopSystem implements GameSystem {
    * @returns 是否成功
    */
   buy(itemId: string, count = 1): boolean {
+    if (count <= 0) return false;
     // 查找商品配置
     const item = this.findItem(itemId);
     if (!item) return false;
@@ -167,6 +168,7 @@ export class ShopSystem implements GameSystem {
    * 出售物品
    */
   sell(itemId: string, count = 1): boolean {
+    if (count <= 0) return false;
     const item = this.state.inventory.items[itemId];
     if (!item || item.quantity < count) return false;
 

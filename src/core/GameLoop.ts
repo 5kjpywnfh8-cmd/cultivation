@@ -132,8 +132,8 @@ export class GameLoop {
     const dt = (now - this._lastTime) / 1000; // 转为秒
     this._lastTime = now;
 
-    // 限制 dt 防止切后台回来时跳帧（最大 5 秒）
-    const clampedDt = Math.min(dt, 5);
+    // 限制 dt 防止切后台回来时跳帧（0~5秒）
+    const clampedDt = Math.min(Math.max(dt, 0), 5);
 
     // 按注册顺序更新各系统
     for (const sys of this._systems) {
