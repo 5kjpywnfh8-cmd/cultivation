@@ -11,7 +11,7 @@
 
 【提交规则】
 - 先检查 git status，确认变更文件
-- 添加所有相关文件（排除 node_modules、设计方案/）
+- 添加所有相关文件（排除 node_modules、游戏制作/设计方案/）
 - 提交信息格式：[Phase 1.x] 提交说明
 - 如未初始化 git，先执行 git init
 
