@@ -18,7 +18,6 @@ export class PlanetSystem implements GameSystem {
 
   private state: PlayerState;
   private events: EventBus;
-  private weatherTimer = 0;
 
   constructor(state: PlayerState, events: EventBus) {
     this.state = state;
@@ -26,15 +25,10 @@ export class PlanetSystem implements GameSystem {
   }
 
   /**
-   * 每帧更新：天气系统
+   * 每帧更新（天气逻辑已移至 WeatherSystem）
    */
-  update(dt: number): void {
-    // 更新天气倒计时
-    this.weatherTimer += dt;
-    if (this.weatherTimer >= 1) {
-      this.weatherTimer -= 1;
-      this.updateWeather(1);
-    }
+  update(_dt: number): void {
+    // PlanetSystem 不需要每帧更新
   }
 
   /**
@@ -112,82 +106,17 @@ export class PlanetSystem implements GameSystem {
   }
 
   /**
-   * 更新天气系统（每秒调用）
-   */
-  private updateWeather(dt: number): void {
-    const weather = this.state.weather;
-
-    // 更新各星球天气倒计时
-    for (const planetId of Object.keys(weather.weatherRemaining) as PlanetId[]) {
-      const remaining = weather.weatherRemaining[planetId];
-      if (remaining > 0) {
-        const newRemaining = Math.max(0, remaining - dt);
-        weather.weatherRemaining[planetId] = newRemaining;
-
-        // 同步到星球状态
-        const planet = this.state.planets[planetId];
-        if (planet) {
-          planet.weatherRemaining = newRemaining;
-        }
-
-        if (newRemaining <= 0) {
-          weather.currentWeathers[planetId] = 'normal';
-          if (planet) {
-            planet.currentWeather = 'normal';
-          }
-          this.events.emit('planet:weatherChanged', { planetId, weather: 'normal' });
-        }
-      }
-    }
-
-    // 检查是否触发新天气事件
-    if (Date.now() >= weather.nextWeatherEventAt) {
-      this.triggerRandomWeather();
-      weather.nextWeatherEventAt = Date.now() + 300000; // 5分钟后下次事件
-    }
-  }
-
-  /**
-   * 触发随机天气事件
-   */
-  private triggerRandomWeather(): void {
-    const unlocked = this.getUnlockedPlanets();
-    if (unlocked.length === 0) return;
-
-    // 随机选一个已解锁星球
-    const planetId = unlocked[Math.floor(Math.random() * unlocked.length)];
-    if (!planetId) return;
-    const roll = Math.random();
-
-    let weather: 'rain' | 'thunderstorm' | 'spatialRift';
-    if (roll < 0.6) {
-      weather = 'rain';
-    } else if (roll < 0.9) {
-      weather = 'thunderstorm';
-    } else {
-      weather = 'spatialRift';
-    }
-
-    const duration = 120 + Math.random() * 180; // 2-5分钟
-    this.state.weather.currentWeathers[planetId] = weather;
-    this.state.weather.weatherRemaining[planetId] = duration;
-    this.state.planets[planetId].currentWeather = weather;
-    this.state.planets[planetId].weatherRemaining = duration;
-
-    this.events.emit('planet:weatherChanged', { planetId, weather });
-  }
-
-  /**
    * 获取当前星球天气对采集的加成倍率
+   * 天气逻辑已移至 WeatherSystem，此处读取星球天气返回倍率
    */
   getWeatherGatherMultiplier(): number {
     const planet = this.getCurrentPlanetData();
-    switch (planet.currentWeather) {
-      case 'rain': return 1.2;
-      case 'thunderstorm': return 1.5;
-      case 'spatialRift': return 2.0;
-      default: return 1.0;
-    }
+    const weather = planet?.currentWeather ?? 'normal';
+    const multipliers: Record<string, number> = {
+      normal: 1.0, rain: 1.2, thunderstorm: 1.5, spatialRift: 2.0,
+      eruption: 1.5, blizzard: 1.8, cloudSea: 2.5, voidRift: 3.0,
+    };
+    return multipliers[weather] ?? 1.0;
   }
 
   beforeSave(): void {}

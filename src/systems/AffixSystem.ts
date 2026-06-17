@@ -228,15 +228,15 @@ export class AffixSystem implements GameSystem {
         case 'gatherSpeed': bonus.gatherSpeed += affix.value * sign; break;
         case 'prodSpeed': bonus.prodSpeed += affix.value * sign; break;
         case 'dropRate': bonus.dropRate += affix.value * sign; break;
-        // 特殊词条处理
-        case 'berserkerRage': bonus.atkPct += affix.value * sign; bonus.defPct -= 0.10; break;
-        case 'ironWall': bonus.defPct += affix.value * sign; bonus.atkPct -= 0.15; break;
-        case 'lifeDrain': bonus.hpPct -= 0.05; break;
-        case 'critMaster': bonus.critRate += affix.value * sign; bonus.critDmg -= 0.10; break;
-        case 'gatherMaster': bonus.gatherSpeed += affix.value * sign; bonus.prodSpeed -= 0.10; break;
-        case 'prodMaster': bonus.prodSpeed += affix.value * sign; bonus.gatherSpeed -= 0.10; break;
-        case 'luckyStar': bonus.dropRate += affix.value * sign; bonus.atkPct -= 0.15; break;
-        case 'endlessPower': bonus.atkPct += affix.value * sign; bonus.defPct += affix.value * sign; bonus.hpPct += affix.value * sign; break;
+        // 特殊词条处理（主属性用sign，惩罚属性用-sign，保证正负一致）
+        case 'berserkerRage': bonus.atkPct += affix.value * sign; bonus.defPct -= 0.10 * sign; break;
+        case 'ironWall': bonus.defPct += affix.value * sign; bonus.atkPct -= 0.15 * sign; break;
+        case 'lifeDrain': bonus.hpPct += affix.value * sign; bonus.dmgReduction -= 0.05 * sign; break;
+        case 'critMaster': bonus.critRate += affix.value * sign; bonus.critDmg -= 0.10 * sign; break;
+        case 'gatherMaster': bonus.gatherSpeed += affix.value * sign; bonus.prodSpeed -= 0.10 * sign; break;
+        case 'prodMaster': bonus.prodSpeed += affix.value * sign; bonus.gatherSpeed -= 0.10 * sign; break;
+        case 'luckyStar': bonus.dropRate += affix.value * sign; bonus.atkPct -= 0.15 * sign; break;
+        case 'endlessPower': bonus.atkPct += affix.value * sign; bonus.defPct += affix.value * sign; bonus.hpPct += affix.value * sign; bonus.starYuanGain -= 0.10 * sign; break;
       }
     }
 

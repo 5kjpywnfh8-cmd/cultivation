@@ -124,7 +124,7 @@ export class EnhanceSystem implements GameSystem {
 
       // 每+5强化等级获得额外词条槽（+5/+10/+15...）
       if (equipment.enhanceLevel % 5 === 0 && this.affixSystem) {
-        const newSlotCount = 3 + Math.floor(equipment.enhanceLevel / 10);
+        const newSlotCount = 3 + Math.floor(equipment.enhanceLevel / 5);
         if (newSlotCount > equipment.totalAffixSlots) {
           this.affixSystem.generateAffixes(equipment, newSlotCount);
         }

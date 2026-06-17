@@ -451,6 +451,8 @@ export interface PlayerState {
   playerName?: string;
   /** 新手引导是否已完成/跳过 */
   tutorialCompleted: boolean;
+  /** 新手引导当前步骤索引（用于断点续接） */
+  tutorialStep: number;
 
   // 核心数据
   realm: RealmProgress;
@@ -549,6 +551,7 @@ export function createNewPlayerState(): PlayerState {
     lastSavedAt: now,
     lastOnlineAt: now,
     tutorialCompleted: false,
+    tutorialStep: 0,
 
     realm: { realm: '练气', tier: 1, level: 1, starYuan: 0, starYuanToNext: 100 },
     stats: {

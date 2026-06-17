@@ -173,7 +173,12 @@ export class TutorialSystem implements GameSystem {
     return Math.floor((completed / this.steps.length) * 100);
   }
 
-  beforeSave(): void {}
+  /**
+   * 存档前回调：保存当前引导进度
+   */
+  beforeSave(): void {
+    this.state.tutorialStep = this.currentStepIndex;
+  }
 
   /**
    * 读档后回调：从存档恢复引导状态
@@ -183,6 +188,13 @@ export class TutorialSystem implements GameSystem {
       this.status = 'completed';
       this.currentStepIndex = this.steps.length;
       this.steps.forEach(s => s.completed = true);
+    } else if (this.state.tutorialStep > 0) {
+      // 恢复中间进度
+      this.status = 'active';
+      this.currentStepIndex = Math.min(this.state.tutorialStep, this.steps.length - 1);
+      for (let i = 0; i < this.currentStepIndex && i < this.steps.length; i++) {
+        this.steps[i]!.completed = true;
+      }
     }
   }
 

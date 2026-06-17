@@ -157,9 +157,10 @@ export class BossSystem implements GameSystem {
     // 扣除Boss生命
     battle.currentHp = Math.max(0, battle.currentHp - playerDamage);
 
-    // 扣除玩家生命
+    // 扣除玩家生命（减伤公式使用Boss等级，与CombatSystem一致）
     const playerDefense = this.state.stats.defense * this.statusEffectSystem.getDefenseMultiplier('player');
-    const playerReduction = playerDefense / (playerDefense + 1000 + battle.attack * 50);
+    const bossLevel = config.unlockCondition.level ?? 1;
+    const playerReduction = playerDefense / (playerDefense + 1000 + bossLevel * 50);
     const playerDamageTaken = Math.max(1, Math.floor(bossDamage * (1 - playerReduction)));
     this.state.stats.currentHp = Math.max(0, this.state.stats.currentHp - playerDamageTaken);
 
