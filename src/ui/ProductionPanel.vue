@@ -9,6 +9,7 @@ import { computed, ref } from 'vue';
 import type { PlayerState, DeviceType } from '../core/GameState';
 import type { ProductionSystem } from '../systems/ProductionSystem';
 import { getItemName } from '../utils/names';
+import { displayValue } from '../utils/ScientificNumber';
 
 const props = defineProps<{
   state: PlayerState;
@@ -125,7 +126,7 @@ function getTimeRemaining(job: { finishAt: number }): string {
           </div>
           <div class="recipe-inputs">
             <span v-for="(amount, matId) in recipe.inputs" :key="matId" class="recipe-input">
-              {{ getItemName(matId) }}: {{ state.inventory.items[matId]?.quantity ?? 0 }}/{{ amount }}
+              {{ getItemName(matId) }}: {{ displayValue(state.inventory.items[matId]?.quantity ?? 0) }}/{{ amount }}
             </span>
           </div>
           <button

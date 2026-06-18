@@ -193,7 +193,7 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
           >
             <span class="item-name">{{ getItemName(item.id) }}</span>
           </GameTooltip>
-          <span class="item-qty">×{{ item.quantity }}</span>
+          <span class="item-qty">×{{ displayValue(item.quantity) }}</span>
         </div>
         <div class="item-actions">
           <div class="count-selector">

@@ -9,6 +9,7 @@ import { computed, ref } from 'vue';
 import type { PlayerState, EquipmentSlot, Equipment, EquipmentQuality, Affix } from '../core/GameState';
 import type { EquipmentSystem } from '../systems/EquipmentSystem';
 import { getItemName } from '../utils/names';
+import { displayValue } from '../utils/ScientificNumber';
 
 const props = defineProps<{
   state: PlayerState;
@@ -219,9 +220,9 @@ function handleCraft(templateId: string) {
           </div>
           <div class="craft-cost">
             <span v-for="(amount, matId) in template.requiredMaterials" :key="matId" class="cost-item">
-              {{ getItemName(matId) }}: {{ props.state.inventory.items[matId]?.quantity ?? 0 }}/{{ amount }}
+              {{ getItemName(matId) }}: {{ displayValue(props.state.inventory.items[matId]?.quantity ?? 0) }}/{{ amount }}
             </span>
-            <span class="cost-item">💰 {{ template.requiredStarCoins }}</span>
+            <span class="cost-item">💰 {{ displayValue(template.requiredStarCoins) }}</span>
           </div>
           <button
             class="btn btn-craft"

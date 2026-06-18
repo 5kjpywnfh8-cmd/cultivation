@@ -10,6 +10,7 @@ import type { PlayerState } from '../core/GameState';
 import type { EnhanceSystem } from '../systems/EnhanceSystem';
 import type { EquipmentSystem } from '../systems/EquipmentSystem';
 import { formatNumber } from '../utils/formatters';
+import { displayValue } from '../utils/ScientificNumber';
 
 const AFFIX_LABELS: Record<string, string> = {
   atkPct: '攻击', defPct: '防御', hpPct: '生命',
@@ -111,9 +112,9 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
         </div>
 
         <div class="equip-stats">
-          <span v-if="eq.attack > 0" class="stat">攻+{{ eq.attack }}</span>
-          <span v-if="eq.defense > 0" class="stat">防+{{ eq.defense }}</span>
-          <span v-if="eq.hp > 0" class="stat">命+{{ eq.hp }}</span>
+          <span v-if="eq.attack > 0" class="stat">攻+{{ displayValue(eq.attack) }}</span>
+          <span v-if="eq.defense > 0" class="stat">防+{{ displayValue(eq.defense) }}</span>
+          <span v-if="eq.hp > 0" class="stat">命+{{ displayValue(eq.hp) }}</span>
         </div>
 
         <div v-if="eq.affixes.length > 0" class="equip-affixes">
