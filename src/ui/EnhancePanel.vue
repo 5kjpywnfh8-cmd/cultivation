@@ -9,7 +9,6 @@ import { computed } from 'vue';
 import type { PlayerState } from '../core/GameState';
 import type { EnhanceSystem } from '../systems/EnhanceSystem';
 import type { EquipmentSystem } from '../systems/EquipmentSystem';
-import { formatNumber } from '../utils/formatters';
 import { displayValue } from '../utils/ScientificNumber';
 
 const AFFIX_LABELS: Record<string, string> = {
@@ -125,7 +124,7 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
 
         <div class="enhance-details">
           <span class="detail">成功率: {{ formatPercent(eq.successRate) }}</span>
-          <span class="detail">消耗: {{ eq.cost.stones }}强化石 + {{ formatNumber(eq.cost.starCoins) }}星币</span>
+          <span class="detail">消耗: {{ displayValue(eq.cost.stones) }}强化石 + {{ displayValue(eq.cost.starCoins) }}星币</span>
           <span v-if="eq.failurePenalty > 0" class="detail warning">
             失败降{{ eq.failurePenalty }}级
           </span>

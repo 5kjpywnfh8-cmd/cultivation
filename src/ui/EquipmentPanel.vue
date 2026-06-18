@@ -190,9 +190,9 @@ function handleCraft(templateId: string) {
               {{ item.name }}<span v-if="item.enhanceLevel > 0">+{{ item.enhanceLevel }}</span>
             </span>
             <span class="slot-equip-stats">
-              <span v-if="getEquipStat(item, 'attack') > 0">攻+{{ getEquipStat(item, 'attack') }}</span>
-              <span v-if="getEquipStat(item, 'defense') > 0">防+{{ getEquipStat(item, 'defense') }}</span>
-              <span v-if="getEquipStat(item, 'hp') > 0">命+{{ getEquipStat(item, 'hp') }}</span>
+              <span v-if="getEquipStat(item, 'attack') > 0">攻+{{ displayValue(getEquipStat(item, 'attack')) }}</span>
+              <span v-if="getEquipStat(item, 'defense') > 0">防+{{ displayValue(getEquipStat(item, 'defense')) }}</span>
+              <span v-if="getEquipStat(item, 'hp') > 0">命+{{ displayValue(getEquipStat(item, 'hp')) }}</span>
             </span>
             <div v-if="item.affixes.length > 0" class="slot-equip-affixes">
               <span v-for="(affix, idx) in item.affixes" :key="idx" class="affix-tag" :class="{ negative: affix.isNegative }">
@@ -251,9 +251,9 @@ function handleCraft(templateId: string) {
             <span class="equip-quality">{{ getQualityLabel(eq.quality) }}</span>
             <span class="equip-slot">{{ SLOT_LABELS[eq.slot] }}</span>
             <span class="equip-stats">
-              <span v-if="getEquipStat(eq, 'attack') > 0">攻+{{ getEquipStat(eq, 'attack') }}</span>
-              <span v-if="getEquipStat(eq, 'defense') > 0">防+{{ getEquipStat(eq, 'defense') }}</span>
-              <span v-if="getEquipStat(eq, 'hp') > 0">命+{{ getEquipStat(eq, 'hp') }}</span>
+              <span v-if="getEquipStat(eq, 'attack') > 0">攻+{{ displayValue(getEquipStat(eq, 'attack')) }}</span>
+              <span v-if="getEquipStat(eq, 'defense') > 0">防+{{ displayValue(getEquipStat(eq, 'defense')) }}</span>
+              <span v-if="getEquipStat(eq, 'hp') > 0">命+{{ displayValue(getEquipStat(eq, 'hp')) }}</span>
             </span>
           </div>
           <div class="equip-actions">
