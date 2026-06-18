@@ -235,7 +235,7 @@ function sciSubAbs(a: SciNum, b: SciNum, sign: -1 | 1): SciNum {
 
 // ==================== 显示 ====================
 
-/** 格式化为 UI 显示字符串 */
+/** 格式化为 UI 显示字符串（K/M/B/T 统一格式） */
 export function sciDisplay(s: SciNum, decimals = 2): string {
   if (s.isZero) return '0';
 
@@ -246,36 +246,55 @@ export function sciDisplay(s: SciNum, decimals = 2): string {
     // 普通数字
     const val = sciToNumber(s);
     return signStr + formatNumber(val, decimals);
-  } else if (e < 8) {
-    // 万
-    const val = s.mantissa * Math.pow(10, e - 4);
+  } else if (e < 6) {
+    // K (千)
+    const val = s.mantissa * Math.pow(10, e - 3);
     if (!isFinite(val)) return signStr + s.mantissa.toFixed(decimals) + 'e' + e;
-    return signStr + val.toFixed(decimals) + '万';
+    return signStr + val.toFixed(Math.min(decimals, 1)) + 'K';
+  } else if (e < 9) {
+    // M (百万)
+    const val = s.mantissa * Math.pow(10, e - 6);
+    if (!isFinite(val)) return signStr + s.mantissa.toFixed(decimals) + 'e' + e;
+    return signStr + val.toFixed(Math.min(decimals, 1)) + 'M';
   } else if (e < 12) {
-    // 亿
-    const val = s.mantissa * Math.pow(10, e - 8);
+    // B (十亿)
+    const val = s.mantissa * Math.pow(10, e - 9);
     if (!isFinite(val)) return signStr + s.mantissa.toFixed(decimals) + 'e' + e;
-    return signStr + val.toFixed(decimals) + '亿';
-  } else if (e < 16) {
-    // 兆
+    return signStr + val.toFixed(Math.min(decimals, 1)) + 'B';
+  } else if (e < 15) {
+    // T (万亿)
     const val = s.mantissa * Math.pow(10, e - 12);
     if (!isFinite(val)) return signStr + s.mantissa.toFixed(decimals) + 'e' + e;
-    return signStr + val.toFixed(decimals) + '兆';
+    return signStr + val.toFixed(Math.min(decimals, 1)) + 'T';
   } else {
     // 科学计数法
     return signStr + s.mantissa.toFixed(decimals) + 'e' + e;
   }
 }
 
-/** 普通数字格式化（带千分位） */
+/** 普通数字格式化（K/M/B/T 缩写） */
 function formatNumber(n: number, decimals: number): string {
-  if (Number.isInteger(n) && decimals === 0) {
-    return n.toLocaleString('zh-CN');
+  if (!isFinite(n)) return '∞';
+  if (n < 0) return '-' + formatNumber(-n, decimals);
+
+  if (n < 1000) {
+    return decimals > 0 ? n.toFixed(decimals) : Math.floor(n).toString();
   }
-  return n.toLocaleString('zh-CN', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: decimals,
-  });
+
+  const suffixes = ['', 'K', 'M', 'B', 'T'];
+  const tier = Math.floor(Math.log10(n) / 3);
+
+  if (tier >= suffixes.length) {
+    return n.toExponential(decimals);
+  }
+
+  const suffix = suffixes[tier] ?? '';
+  const scale = Math.pow(10, tier * 3);
+  const scaled = n / scale;
+
+  // 自动减少小数位：大数用1位，小数用指定位数
+  const autoDecimals = tier >= 2 ? Math.min(decimals, 1) : decimals;
+  return scaled.toFixed(autoDecimals) + suffix;
 }
 
 /** 快捷显示：自动选择普通 number 或 SciNum 格式 */

@@ -9,7 +9,8 @@ import { computed, ref } from 'vue';
 import type { PlayerState } from '../core/GameState';
 import type { ShopSystem } from '../systems/ShopSystem';
 import { displayValue } from '../utils/ScientificNumber';
-import { getItemName } from '../utils/names';
+import { getItemName, getItemInfo } from '../utils/names';
+import GameTooltip from './GameTooltip.vue';
 
 const props = defineProps<{
   state: PlayerState;
@@ -144,10 +145,16 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
           class="shop-item"
         >
           <div class="item-info">
-            <span class="item-name">
-              {{ item.name }}
-              <span v-if="isItemOwned(item)" class="owned-badge">已拥有</span>
-            </span>
+            <GameTooltip
+              :title="item.name"
+              :description="getItemInfo(item.id).desc"
+              :usage="getItemInfo(item.id).usage"
+            >
+              <span class="item-name">
+                {{ item.name }}
+                <span v-if="isItemOwned(item)" class="owned-badge">已拥有</span>
+              </span>
+            </GameTooltip>
             <span class="item-price">{{ formatPrice(item.price) }}</span>
           </div>
           <div class="item-actions">
@@ -179,7 +186,13 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
         class="shop-item"
       >
         <div class="item-info">
-          <span class="item-name">{{ getItemName(item.id) }}</span>
+          <GameTooltip
+            :title="getItemName(item.id)"
+            :description="getItemInfo(item.id).desc"
+            :usage="getItemInfo(item.id).usage"
+          >
+            <span class="item-name">{{ getItemName(item.id) }}</span>
+          </GameTooltip>
           <span class="item-qty">×{{ item.quantity }}</span>
         </div>
         <div class="item-actions">
