@@ -4,8 +4,8 @@
  * 职责：
  * - 生产线管理，支持 startProduction/collectProduct
  * - 生产设备独立生产线
- * - 生产速度公式：baseTime / (1 + deviceLevel × accelCoeff)
- * - 设备升级系统
+ * - 生产速度公式：baseTime / (1 + deviceLevel × accelCoeff) / (1 + 空间折叠器等级×0.1) / 批量蓝图倍率 / 传送门倍率
+ * - 设备升级系统（速度/产量/成功率/品质）
  *
  * 设计参考：03-生产链系统.md
  */
@@ -13,6 +13,7 @@
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, DeviceType } from '../core/GameState';
+import type { TechTreeSystem } from './TechTreeSystem';
 
 /** 配方配置 */
 interface RecipeConfig {
@@ -32,7 +33,9 @@ interface DeviceConfig {
   unlockCondition: { level: number } | null;
   maxLevel: number;
   speedBonusPerLevel: number;
+  outputBonusPerLevel?: number;
   successBonusPerLevel?: number;
+  qualityBonusPerLevel?: number;
 }
 
 /** 生产中的队列项（使用 GameState 中的 ProductionItem） */
@@ -45,6 +48,7 @@ export class ProductionSystem implements GameSystem {
   private events: EventBus;
   private recipes: Record<string, RecipeConfig>;
   private deviceConfigs: Record<string, DeviceConfig>;
+  private techTreeSystem: TechTreeSystem | null = null;
 
   constructor(
     state: PlayerState,
@@ -56,6 +60,11 @@ export class ProductionSystem implements GameSystem {
     this.events = events;
     this.recipes = recipes;
     this.deviceConfigs = deviceConfigs;
+  }
+
+  /** 设置科技树系统引用（用于生产速度加成） */
+  setTechTreeSystem(techTreeSystem: TechTreeSystem): void {
+    this.techTreeSystem = techTreeSystem;
   }
 
   /**
@@ -122,12 +131,12 @@ export class ProductionSystem implements GameSystem {
       }
     }
 
-    // 计算生产时间
+    // 计算生产时间和产出数量
     const productionTime = this.calculateProductionTime(recipe);
+    const outputAmount = this.calculateOutputQuantity(recipe);
 
     // 创建生产任务
     const now = Date.now();
-    const outputAmount = Object.values(recipe.output)[0] ?? 1;
 
     const job: ProductionJob = {
       recipeId,
@@ -177,15 +186,47 @@ export class ProductionSystem implements GameSystem {
   /**
    * 计算生产时间（秒）
    *
-   * 公式：baseTime / (1 + deviceLevel × speedBonusPerLevel)
+   * 公式：baseTime / (1 + deviceLevel × speedBonusPerLevel) / (1 + 空间折叠器等级×0.1) / 批量蓝图倍率 / 传送门倍率
    */
   calculateProductionTime(recipe: RecipeConfig): number {
     const device = this.state.devices[recipe.device];
     const deviceConfig = this.deviceConfigs[recipe.device];
     if (!device || !deviceConfig) return recipe.baseTime;
 
-    const speedBonus = 1 + device.level * deviceConfig.speedBonusPerLevel;
-    return recipe.baseTime / speedBonus;
+    // 设备速度加成
+    const deviceSpeed = 1 + device.level * deviceConfig.speedBonusPerLevel;
+
+    // 空间折叠器加成（影响所有设备）
+    const spaceFolder = this.state.devices['spaceFolder'];
+    const folderBonus = 1 + (spaceFolder?.level ?? 0) * 0.1;
+
+    // 科技树生产速度加成
+    const techSpeedBonus = this.techTreeSystem?.getTechBonus('produceSpeed') ?? 0;
+    const techMultiplier = 1 + techSpeedBonus;
+
+    // 批量生产蓝图倍率
+    const hasBatchBlueprint = (this.state.inventory.items['blueprint_batch']?.quantity ?? 0) > 0;
+    const batchMultiplier = hasBatchBlueprint ? 2.0 : 1.0;
+
+    // 星际传送门倍率
+    const portalMultiplier = this.state.starShip.portalUnlocked ? 2.0 : 1.0;
+
+    return recipe.baseTime / deviceSpeed / folderBonus / techMultiplier / batchMultiplier / portalMultiplier;
+  }
+
+  /**
+   * 计算产出数量（含设备产量加成）
+   *
+   * 产量加成来源：设备 outputBonusPerLevel
+   */
+  calculateOutputQuantity(recipe: RecipeConfig): number {
+    const baseQuantity = Object.values(recipe.output)[0] ?? 1;
+    const device = this.state.devices[recipe.device];
+    const deviceConfig = this.deviceConfigs[recipe.device];
+    if (!device || !deviceConfig || !deviceConfig.outputBonusPerLevel) return baseQuantity;
+
+    const outputMultiplier = 1 + device.level * deviceConfig.outputBonusPerLevel;
+    return Math.floor(baseQuantity * outputMultiplier);
   }
 
   /**
@@ -242,6 +283,8 @@ export class ProductionSystem implements GameSystem {
     unlocked: boolean;
     queueCount: number;
     queueCapacity: number;
+    speedBonus: number;
+    outputBonus: number;
   } | null {
     const device = this.state.devices[deviceType];
     const config = this.deviceConfigs[deviceType];
@@ -254,7 +297,19 @@ export class ProductionSystem implements GameSystem {
       unlocked: device.unlocked,
       queueCount: device.queue.length,
       queueCapacity: device.queueCapacity,
+      speedBonus: device.level * config.speedBonusPerLevel,
+      outputBonus: device.level * (config.outputBonusPerLevel ?? 0),
     };
+  }
+
+  /**
+   * 获取锻造品质加成
+   */
+  getForgeQualityBonus(): number {
+    const device = this.state.devices['forge'];
+    const config = this.deviceConfigs['forge'];
+    if (!device || !config || !config.qualityBonusPerLevel) return 0;
+    return device.level * config.qualityBonusPerLevel;
   }
 
   beforeSave(): void {}

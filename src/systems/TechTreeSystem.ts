@@ -52,12 +52,13 @@ export class TechTreeSystem implements GameSystem {
 
   /**
    * 获取研究速率（点/秒）
-   * 研究站等级：0→0.5/秒, 1→1.5/秒, 2→4/秒, 3→10/秒
+   * 研究站等级：0→0.5/分钟, 1→1.5/分钟, 2→4/分钟, 3→10/分钟
+   * 设计文档单位为"点/分钟"，代码累加间隔为1秒，需除以60
    */
   getResearchRate(): number {
     const level = this.state.techTree.researchStationLevel;
-    const rates = [0.5, 1.5, 4, 10];
-    return rates[Math.min(level, rates.length - 1)] ?? 0.5;
+    const ratesPerMinute = [0.5, 1.5, 4, 10];
+    return (ratesPerMinute[Math.min(level, ratesPerMinute.length - 1)] ?? 0.5) / 60;
   }
 
   /**

@@ -41,7 +41,7 @@ export class SkillSystem implements GameSystem {
   update(_dt: number): void {}
 
   /**
-   * 学习技能
+   * 学习技能（需要功法秘籍）
    */
   learnSkill(skillId: string): boolean {
     const config = this.skillConfigs[skillId];
@@ -49,6 +49,17 @@ export class SkillSystem implements GameSystem {
 
     const existing = this.state.skills[skillId];
     if (existing?.status === 'learned') return false;
+
+    // 检查是否有功法秘籍
+    const bookId = `skill_book_${skillId}`;
+    const bookItem = this.state.inventory.items[bookId];
+    if (!bookItem || bookItem.quantity < 1) return false;
+
+    // 消耗秘籍
+    bookItem.quantity -= 1;
+    if (bookItem.quantity <= 0) {
+      delete this.state.inventory.items[bookId];
+    }
 
     this.state.skills[skillId] = {
       id: skillId,
@@ -67,6 +78,101 @@ export class SkillSystem implements GameSystem {
   }
 
   /**
+   * 修炼技能（消耗功法残页提升等级）
+   *
+   * 每次修炼消耗 fragmentRequired 个残页，提升 evolutionLevel
+   * 效果：主动技能倍率 +10%/级，被动技能效果 +15%/级
+   */
+  trainSkill(skillId: string): boolean {
+    const config = this.skillConfigs[skillId];
+    if (!config) return false;
+
+    const skill = this.state.skills[skillId];
+    if (!skill || skill.status !== 'learned') return false;
+
+    // 最高修炼等级 10
+    if (skill.evolutionLevel >= 10) return false;
+
+    // 计算需要的残页数（每级递增：10/20/30/.../100）
+    const required = (skill.evolutionLevel + 1) * 10;
+
+    // 检查残页
+    const fragmentId = `skill_fragment_${skillId}`;
+    const fragmentItem = this.state.inventory.items[fragmentId];
+    if (!fragmentItem || fragmentItem.quantity < required) return false;
+
+    // 消耗残页
+    fragmentItem.quantity -= required;
+    if (fragmentItem.quantity <= 0) {
+      delete this.state.inventory.items[fragmentId];
+    }
+
+    // 提升等级
+    skill.evolutionLevel += 1;
+
+    this.events.emit('skill:trained', { skillId, level: skill.evolutionLevel });
+    return true;
+  }
+
+  /**
+   * 获取技能修炼信息
+   */
+  getTrainingInfo(skillId: string): { level: number; maxLevel: number; fragments: number; required: number; canTrain: boolean } | null {
+    const skill = this.state.skills[skillId];
+    if (!skill || skill.status !== 'learned') return null;
+
+    const required = (skill.evolutionLevel + 1) * 10;
+    const fragmentId = `skill_fragment_${skillId}`;
+    const fragments = this.state.inventory.items[fragmentId]?.quantity ?? 0;
+
+    return {
+      level: skill.evolutionLevel,
+      maxLevel: 10,
+      fragments,
+      required,
+      canTrain: skill.evolutionLevel < 10 && fragments >= required,
+    };
+  }
+
+  /**
+   * 装备技能到槽位
+   */
+  equipSkill(skillId: string, slotIndex: number): boolean {
+    const config = this.skillConfigs[skillId];
+    if (!config) return false;
+
+    const skill = this.state.skills[skillId];
+    if (!skill || skill.status !== 'learned') return false;
+
+    if (config.type === 'active') {
+      if (slotIndex < 0 || slotIndex >= this.state.unlockedActiveSlots) return false;
+      this.state.activeSkillSlots[slotIndex] = skillId;
+    } else {
+      if (slotIndex < 0 || slotIndex >= this.state.unlockedPassiveSlots) return false;
+      this.state.passiveSkillSlots[slotIndex] = skillId;
+    }
+
+    this.events.emit('skill:equipped', { skillId, slotIndex });
+    return true;
+  }
+
+  /**
+   * 卸下技能
+   */
+  unequipSkill(slotType: 'active' | 'passive', slotIndex: number): boolean {
+    if (slotType === 'active') {
+      if (slotIndex < 0 || slotIndex >= this.state.unlockedActiveSlots) return false;
+      this.state.activeSkillSlots[slotIndex] = null;
+    } else {
+      if (slotIndex < 0 || slotIndex >= this.state.unlockedPassiveSlots) return false;
+      this.state.passiveSkillSlots[slotIndex] = null;
+    }
+
+    this.events.emit('skill:unequipped', { slotType, slotIndex });
+    return true;
+  }
+
+  /**
    * 释放主动技能
    */
   useSkill(skillId: string): { damage: number; effects: string[] } | null {
@@ -75,6 +181,10 @@ export class SkillSystem implements GameSystem {
 
     const skill = this.state.skills[skillId];
     if (!skill || skill.status !== 'learned') return null;
+
+    // 检查是否装备在主动槽位
+    const isEquipped = this.state.activeSkillSlots.includes(skillId);
+    if (!isEquipped) return null;
 
     // 检查冷却
     if (Date.now() < skill.cooldownEndsAt) return null;
@@ -136,17 +246,25 @@ export class SkillSystem implements GameSystem {
   /**
    * 获取技能列表
    */
-  getSkillList(): { id: string; name: string; type: string; learned: boolean; cooldownRemaining: number }[] {
+  getSkillList(): { id: string; name: string; type: string; learned: boolean; hasBook: boolean; cooldownRemaining: number; damageMultiplier: number; cooldown: number; effects: Record<string, number> | undefined; description: string; evolutionLevel: number }[] {
     return Object.entries(this.skillConfigs).map(([id, config]) => {
       const skill = this.state.skills[id];
       const learned = skill?.status === 'learned';
       const cooldownRemaining = learned ? Math.max(0, (skill.cooldownEndsAt - Date.now()) / 1000) : 0;
+      const bookId = `skill_book_${id}`;
+      const hasBook = (this.state.inventory.items[bookId]?.quantity ?? 0) > 0;
       return {
         id,
         name: config.name,
         type: config.type,
         learned,
+        hasBook,
         cooldownRemaining,
+        damageMultiplier: config.damageMultiplier ?? 0,
+        cooldown: config.cooldown,
+        effects: config.effects,
+        description: config.description,
+        evolutionLevel: skill?.evolutionLevel ?? 0,
       };
     });
   }

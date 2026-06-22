@@ -190,6 +190,21 @@ export class RealmSystem implements GameSystem {
         to: realm.realm,
         level: realm.level,
       });
+
+      // 大境界突破解锁技能槽
+      const slotMap: Record<string, { active: number; passive: number }> = {
+        '练气': { active: 1, passive: 0 },
+        '筑基': { active: 2, passive: 1 },
+        '金丹': { active: 3, passive: 1 },
+        '元婴': { active: 4, passive: 2 },
+        '化神': { active: 4, passive: 2 },
+        '渡劫': { active: 5, passive: 3 },
+      };
+      const slots = slotMap[realm.realm];
+      if (slots) {
+        this.state.unlockedActiveSlots = slots.active;
+        this.state.unlockedPassiveSlots = slots.passive;
+      }
     }
 
     // 更新离线上限

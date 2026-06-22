@@ -39,6 +39,14 @@ const currentDevice = computed(() => {
   return props.productionSystem.getDeviceInfo(selectedDevice.value);
 });
 
+function getActualTime(recipe: { baseTime: number; device: string }): number {
+  return Math.ceil(props.productionSystem.calculateProductionTime(recipe as Parameters<typeof props.productionSystem.calculateProductionTime>[0]));
+}
+
+function getActualOutput(recipe: { output: Record<string, number>; device: string }): number {
+  return props.productionSystem.calculateOutputQuantity(recipe as Parameters<typeof props.productionSystem.calculateOutputQuantity>[0]);
+}
+
 const availableRecipes = computed(() => {
   return props.productionSystem.getAvailableRecipes(selectedDevice.value);
 });
@@ -47,6 +55,10 @@ const currentQueue = computed(() => {
   const device = props.state.devices[selectedDevice.value];
   return device?.queue ?? [];
 });
+
+const hasBatchBlueprint = computed(() =>
+  (props.state.inventory.items['blueprint_batch']?.quantity ?? 0) > 0
+);
 
 function handleProduce(recipeId: string) {
   emit('produce', recipeId);
@@ -101,6 +113,9 @@ function getTimeRemaining(job: { finishAt: number }): string {
       </div>
       <div class="device-stats">
         <span>队列: {{ currentDevice.queueCount }}/{{ currentDevice.queueCapacity }}</span>
+        <span v-if="currentDevice.speedBonus > 0" class="stat-bonus">速度 +{{ Math.round(currentDevice.speedBonus * 100) }}%</span>
+        <span v-if="currentDevice.outputBonus > 0" class="stat-bonus">产量 +{{ Math.round(currentDevice.outputBonus * 100) }}%</span>
+        <span v-if="hasBatchBlueprint" class="batch-bonus">⚡ 批量蓝图（速度×2.0）</span>
       </div>
       <button
         v-if="currentDevice.level < currentDevice.maxLevel"
@@ -121,8 +136,11 @@ function getTimeRemaining(job: { finishAt: number }): string {
           class="recipe-item"
         >
           <div class="recipe-info">
-            <span class="recipe-name">{{ recipe.name }}</span>
-            <span class="recipe-time">{{ recipe.baseTime }}秒</span>
+            <span class="recipe-name">{{ recipe.name }} ×{{ getActualOutput(recipe) }}</span>
+            <span class="recipe-time">
+              {{ getActualTime(recipe) }}秒
+              <del v-if="getActualTime(recipe) < recipe.baseTime" class="original-time">{{ recipe.baseTime }}秒</del>
+            </span>
           </div>
           <div class="recipe-inputs">
             <span v-for="(amount, matId) in recipe.inputs" :key="matId" class="recipe-input">
@@ -246,6 +264,25 @@ function getTimeRemaining(job: { finishAt: number }): string {
   font-size: 14px;
   color: #8892b0;
   margin-bottom: 8px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.batch-bonus {
+  color: #64ffda;
+  font-size: 12px;
+}
+
+.stat-bonus {
+  color: #ffd93d;
+  font-size: 12px;
+}
+
+.original-time {
+  color: #666;
+  font-size: 11px;
+  margin-left: 4px;
 }
 
 .btn-upgrade {

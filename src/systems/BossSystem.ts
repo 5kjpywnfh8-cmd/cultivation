@@ -106,6 +106,9 @@ export class BossSystem implements GameSystem {
       startTime: Date.now(),
     };
 
+    // 设置Boss属性到状态效果系统（用于DoT计算）
+    this.statusEffectSystem.setBossStats(config.stats.hp, config.stats.attack);
+
     this.events.emit('combat:bossStart', { bossId, bossName: config.name });
     return true;
   }
@@ -123,17 +126,15 @@ export class BossSystem implements GameSystem {
     let bossAction = '普通攻击';
     let bossDamage = battle.attack;
 
-    // 检查狂暴
-    if (!battle.enrageTriggered && battle.currentHp / battle.maxHp < 0.2) {
-      battle.enrageTriggered = true;
-      battle.attack = Math.floor(battle.attack * 1.5);
-      bossAction = '狂暴';
-    }
-
-    // Boss技能释放
+    // Boss技能释放（使用 per-skill triggerHpPercent，无全局狂暴硬编码）
     const skill = this.selectBossSkill(battle, config);
     if (skill) {
       bossAction = skill.name;
+      // 攻击倍率加成（狂暴等技能）
+      if (skill.attackMultiplier) {
+        battle.attack = Math.floor(battle.attack * skill.attackMultiplier);
+        bossDamage = battle.attack;
+      }
       if (skill.damageMultiplier) {
         bossDamage = Math.floor(battle.attack * skill.damageMultiplier);
       }
@@ -146,13 +147,20 @@ export class BossSystem implements GameSystem {
       battle.skillCooldowns[skill.id] = Date.now() + skill.cooldown * 1000;
     }
 
-    // 计算玩家伤害
+    // 计算玩家伤害（含技能倍率）
     const playerAttack = this.state.stats.attack;
-    const effectiveDefense = battle.defense * this.statusEffectSystem.getDefenseMultiplier('boss');
+    // 穿透（软上限30%、硬上限75%）
+    const effectivePenetration = this.applyCap(this.state.stats.penetration, 0.30, 0.75);
+    const effectiveDefense = battle.defense * (1 - effectivePenetration) * this.statusEffectSystem.getDefenseMultiplier('boss');
     const reductionRate = effectiveDefense / (effectiveDefense + 1000 + this.state.realm.level * 50);
-    const isCrit = Math.random() < this.state.stats.critRate;
-    const critMultiplier = isCrit ? (1.5 + this.state.stats.critDamage) : 1;
-    const playerDamage = Math.max(1, Math.floor(playerAttack * (1 - reductionRate) * critMultiplier));
+    // 暴击率（软上限30%、硬上限80%）
+    const effectiveCritRate = this.applyCap(this.state.stats.critRate, 0.30, 0.80);
+    const isCrit = Math.random() < effectiveCritRate;
+    // 暴击伤害（软上限100%、硬上限300%）
+    const effectiveCritDmg = this.applyCap(this.state.stats.critDamage, 1.00, 3.00);
+    const critMultiplier = isCrit ? (1.5 + effectiveCritDmg) : 1;
+    const skillMultiplier = 1.0; // 默认普攻倍率，技能系统集成后替换
+    const playerDamage = Math.max(playerAttack * 0.01, Math.floor(playerAttack * skillMultiplier * (1 - reductionRate) * critMultiplier));
 
     // 扣除Boss生命
     battle.currentHp = Math.max(0, battle.currentHp - playerDamage);
@@ -284,6 +292,15 @@ export class BossSystem implements GameSystem {
    */
   getCurrentBattle(): BossBattleState | null {
     return this.currentBattle;
+  }
+
+  /**
+   * 属性软硬上限通用方法
+   */
+  private applyCap(value: number, softCap: number, hardCap: number): number {
+    if (value <= softCap) return value;
+    const afterSoftCap = softCap + (value - softCap) * 0.5;
+    return Math.min(afterSoftCap, hardCap);
   }
 
   beforeSave(): void {}

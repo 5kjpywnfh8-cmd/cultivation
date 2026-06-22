@@ -15,13 +15,18 @@ import type { PlayerState } from '../core/GameState';
 
 /** 状态效果类型 */
 export type StatusEffectType =
-  | 'burn'        // 灼烧：DoT 2%/s
-  | 'bleed'       // 流血：DoT 50%攻击/s
-  | 'slow'        // 减速：-50%
-  | 'freeze'      // 冰冻：控制
-  | 'paralyze'    // 麻痹：控制
-  | 'stun'        // 眩晕：控制
-  | 'defenseBreak'; // 破防：-50%防御
+  | 'burn'         // 灼烧：DoT 2%/s
+  | 'bleed'        // 流血：DoT 50%攻击/s
+  | 'slow'         // 减速：-50%
+  | 'freeze'       // 冰冻：控制
+  | 'paralyze'     // 麻痹：控制
+  | 'stun'         // 眩晕：控制
+  | 'defenseBreak' // 破防：-50%防御
+  | 'knockback'    // 击退：位移（即时）
+  | 'bind'         // 束缚：无法移动但可攻击
+  | 'ignoreDefense' // 无视防御：穿透指定百分比
+  | 'fear'         // 恐惧：无法移动和攻击
+  | 'silence';     // 沉默：无法使用主动技能
 
 /** 状态效果实例 */
 export interface StatusEffect {
@@ -30,10 +35,11 @@ export interface StatusEffect {
   value: number;         // 效果数值
   source: string;        // 来源ID
   appliedAt: number;     // 施加时间戳
+  stacks: number;        // 叠加层数（流血最多3层）
 }
 
-/** 控制类效果 */
-const CONTROL_EFFECTS: StatusEffectType[] = ['freeze', 'paralyze', 'stun'];
+/** 控制类效果（Boss 5秒免疫） */
+const CONTROL_EFFECTS: StatusEffectType[] = ['freeze', 'paralyze', 'stun', 'bind', 'fear', 'silence'];
 
 /** Boss免疫记录 */
 interface ImmunityRecord {
@@ -53,10 +59,19 @@ export class StatusEffectSystem implements GameSystem {
   bossEffects: StatusEffect[] = [];
   /** Boss免疫记录 */
   private bossImmunities: ImmunityRecord[] = [];
+  /** 当前Boss属性（Boss战开始时设置） */
+  bossMaxHp = 0;
+  bossAttack = 0;
 
   constructor(state: PlayerState, events: EventBus) {
     this.state = state;
     this.events = events;
+  }
+
+  /** 设置当前Boss属性（Boss战开始时调用） */
+  setBossStats(maxHp: number, attack: number): void {
+    this.bossMaxHp = maxHp;
+    this.bossAttack = attack;
   }
 
   /**
@@ -111,13 +126,13 @@ export class StatusEffectSystem implements GameSystem {
   private calculateDotDamage(effect: StatusEffect, target: 'player' | 'boss'): number {
     if (effect.type === 'burn') {
       // 灼烧：最大生命值的2%/秒
-      const maxHp = target === 'player' ? this.state.stats.hp : 5000; // Boss最大生命从配置读取
+      const maxHp = target === 'player' ? this.state.stats.hp : this.bossMaxHp;
       return Math.floor(maxHp * effect.value);
     }
     if (effect.type === 'bleed') {
-      // 流血：攻击的50%/秒
-      const attack = target === 'player' ? this.state.stats.attack : 30;
-      return Math.floor(attack * effect.value);
+      // 流血：攻击的50%/秒 × 层数
+      const attack = target === 'player' ? this.state.stats.attack : this.bossAttack;
+      return Math.floor(attack * effect.value * effect.stacks);
     }
     return 0;
   }
@@ -136,11 +151,17 @@ export class StatusEffectSystem implements GameSystem {
 
     const effects = target === 'player' ? this.playerEffects : this.bossEffects;
 
-    // 检查是否已有同类型效果（刷新持续时间）
+    // 检查是否已有同类型效果
     const existing = effects.find(e => e.type === effectType);
     if (existing) {
-      existing.duration = Math.max(existing.duration, duration);
-      existing.value = Math.max(existing.value, value);
+      // 流血最多叠加3层
+      if (effectType === 'bleed' && existing.stacks < 3) {
+        existing.stacks += 1;
+        existing.duration = Math.max(existing.duration, duration);
+      } else {
+        existing.duration = Math.max(existing.duration, duration);
+        existing.value = Math.max(existing.value, value);
+      }
       return true;
     }
 
@@ -151,6 +172,7 @@ export class StatusEffectSystem implements GameSystem {
       value,
       source,
       appliedAt: Date.now(),
+      stacks: 1,
     });
 
     // Boss控制免疫（5秒）
@@ -211,6 +233,39 @@ export class StatusEffectSystem implements GameSystem {
     const effects = target === 'player' ? this.playerEffects : this.bossEffects;
     const slow = effects.find(e => e.type === 'slow');
     return slow ? (1 - slow.value) : 1;
+  }
+
+  /**
+   * 获取无视防御修正（无视防御效果）
+   */
+  getIgnoreDefenseMultiplier(target: 'player' | 'boss'): number {
+    const effects = target === 'player' ? this.playerEffects : this.bossEffects;
+    const ignoreDef = effects.find(e => e.type === 'ignoreDefense');
+    return ignoreDef ? ignoreDef.value : 0;
+  }
+
+  /**
+   * 检查是否被束缚（无法移动但可攻击）
+   */
+  isBound(target: 'player' | 'boss'): boolean {
+    const effects = target === 'player' ? this.playerEffects : this.bossEffects;
+    return effects.some(e => e.type === 'bind');
+  }
+
+  /**
+   * 检查是否被恐惧（无法移动和攻击）
+   */
+  isFeared(target: 'player' | 'boss'): boolean {
+    const effects = target === 'player' ? this.playerEffects : this.bossEffects;
+    return effects.some(e => e.type === 'fear');
+  }
+
+  /**
+   * 检查是否被沉默（无法使用主动技能）
+   */
+  isSilenced(target: 'player' | 'boss'): boolean {
+    const effects = target === 'player' ? this.playerEffects : this.bossEffects;
+    return effects.some(e => e.type === 'silence');
   }
 
   /**

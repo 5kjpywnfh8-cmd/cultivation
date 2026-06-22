@@ -132,24 +132,10 @@ export class ShopSystem implements GameSystem {
       }
     }
 
-    // 学习功法
+    // 功法购买：获得功法秘籍（需在技能面板学习）
     if (item.type === 'skill' && item.skillId) {
-      const existing = this.state.skills[item.skillId];
-      if (existing) {
-        existing.status = 'learned';
-      } else {
-        this.state.skills[item.skillId] = {
-          id: item.skillId,
-          name: item.name,
-          type: 'active',
-          status: 'learned',
-          evolutionLevel: 0,
-          fragmentCount: 0,
-          fragmentRequired: 0,
-          cooldownEndsAt: 0,
-        };
-      }
-      this.state.stats_log.learnedSkillCount += 1;
+      const bookId = `skill_book_${item.skillId}`;
+      this.addToInventory(bookId, `功法秘籍·${item.name}`, count);
     }
 
     // 更新统计

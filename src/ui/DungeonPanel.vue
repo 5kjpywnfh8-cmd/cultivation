@@ -1,0 +1,152 @@
+<script setup lang="ts">
+/**
+ * 副本 UI 面板
+ *
+ * 显示副本列表、挑战按钮、奖励预览。
+ * 设计参考：06-战斗与Boss系统.md
+ */
+import { computed } from 'vue';
+import type { PlayerState, DungeonId } from '../core/GameState';
+import type { DungeonSystem } from '../systems/DungeonSystem';
+
+const props = defineProps<{
+  state: PlayerState;
+  dungeonSystem: DungeonSystem;
+}>();
+
+const emit = defineEmits<{
+  challenge: [dungeonId: DungeonId];
+}>();
+
+const dungeonList = computed(() => props.dungeonSystem.getDungeonList());
+
+function handleChallenge(dungeonId: DungeonId) {
+  emit('challenge', dungeonId);
+}
+
+function getDungeonIcon(id: DungeonId): string {
+  const icons: Record<DungeonId, string> = {
+    stardustMine: '⛏',
+    herbGarden: '🌿',
+    netherTrial: '👻',
+    thunderRealm: '⚡',
+    chaosVision: '🌀',
+    abyssRift: '🕳',
+    tribulation: '🌩',
+    ancientTrial: '🏛',
+  };
+  return icons[id] ?? '🏰';
+}
+</script>
+
+<template>
+  <div class="panel dungeon-panel">
+    <h2>🏰 副本</h2>
+
+    <div class="dungeon-list">
+      <div
+        v-for="dungeon in dungeonList"
+        :key="dungeon.id"
+        class="dungeon-item"
+        :class="{ locked: !dungeon.available }"
+      >
+        <div class="dungeon-icon">{{ getDungeonIcon(dungeon.id) }}</div>
+        <div class="dungeon-info">
+          <div class="dungeon-name">{{ dungeon.name }}</div>
+          <div class="dungeon-chances">
+            次数：{{ dungeon.used }} / {{ dungeon.max }}
+          </div>
+        </div>
+        <button
+          class="btn btn-challenge"
+          :disabled="!dungeon.available"
+          @click="handleChallenge(dungeon.id)"
+        >
+          {{ dungeon.available ? '挑战' : '不可用' }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="dungeonList.length === 0" class="empty-state">
+      暂无可用副本
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.dungeon-panel {
+  padding: 16px;
+}
+
+.dungeon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dungeon-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: #1a1a2e;
+  border: 1px solid #333;
+  border-radius: 8px;
+  transition: border-color 0.2s;
+}
+
+.dungeon-item:hover:not(.locked) {
+  border-color: #1976d2;
+}
+
+.dungeon-item.locked {
+  opacity: 0.5;
+}
+
+.dungeon-icon {
+  font-size: 32px;
+  min-width: 48px;
+  text-align: center;
+}
+
+.dungeon-info {
+  flex: 1;
+}
+
+.dungeon-name {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.dungeon-chances {
+  font-size: 13px;
+  color: #888;
+}
+
+.btn-challenge {
+  padding: 8px 16px;
+  background: #1565c0;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn-challenge:hover:not(:disabled) {
+  background: #1976d2;
+}
+
+.btn-challenge:disabled {
+  background: #333;
+  color: #666;
+  cursor: not-allowed;
+}
+
+.empty-state {
+  text-align: center;
+  color: #666;
+  padding: 40px 0;
+}
+</style>

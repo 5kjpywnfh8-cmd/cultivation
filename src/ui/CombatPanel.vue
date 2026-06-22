@@ -73,15 +73,29 @@ const bossList = computed(() => {
 
 <template>
   <div class="combat-panel">
-    <!-- 玩家状态 -->
-    <div class="player-status">
-      <div class="hp-bar">
-        <div class="hp-label">
-          <span>生命</span>
-          <span>{{ displayValue(state.stats.currentHp) }} / {{ displayValue(state.stats.hp) }}</span>
+    <!-- 战斗状态（玩家 vs 怪物） -->
+    <div class="combat-status">
+      <div class="combatant">
+        <div class="hp-bar">
+          <div class="hp-label">
+            <span>玩家</span>
+            <span>{{ displayValue(state.stats.currentHp) }} / {{ displayValue(state.stats.hp) }}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill hp-fill" :style="{ width: playerHpPct + '%' }"></div>
+          </div>
         </div>
-        <div class="bar-track">
-          <div class="bar-fill hp-fill" :style="{ width: playerHpPct + '%' }"></div>
+      </div>
+      <div class="vs-divider">VS</div>
+      <div class="combatant">
+        <div class="hp-bar">
+          <div class="hp-label">
+            <span>{{ lastResult ? '怪物' : '等待挑战...' }}</span>
+            <span v-if="lastResult">{{ lastResult.victory ? '已击败' : '战斗中' }}</span>
+          </div>
+          <div class="bar-track" v-if="lastResult">
+            <div class="bar-fill monster-fill" :style="{ width: lastResult.victory ? '0%' : '100%' }"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -158,6 +172,32 @@ const bossList = computed(() => {
 
 .player-status {
   margin-bottom: 16px;
+}
+
+.combat-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: #1a1a2e;
+  border-radius: 8px;
+}
+
+.combatant {
+  flex: 1;
+}
+
+.vs-divider {
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffd93d;
+  min-width: 30px;
+  text-align: center;
+}
+
+.monster-fill {
+  background: linear-gradient(90deg, #ff4444, #ff6666);
 }
 
 .hp-label {

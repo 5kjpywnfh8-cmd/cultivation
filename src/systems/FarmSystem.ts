@@ -19,8 +19,9 @@ interface SeedConfig {
   id: string;
   name: string;
   growTime: number;  // 生长周期（秒）
-  output: { id: string; name: string; baseAmount: number };
+  output: { id: string; name: string; minAmount: number; maxAmount: number };
   cost: { starCoins: number };
+  requiredPlotLevel: number; // 需要灵田等级
 }
 
 /** 种子配置表 */
@@ -29,22 +30,25 @@ const SEED_CONFIGS: Record<string, SeedConfig> = {
     id: 'spirit_grass_seed',
     name: '灵草种子',
     growTime: 600,  // 10分钟
-    output: { id: 'herb', name: '灵草', baseAmount: 4 },
+    output: { id: 'herb', name: '灵草', minAmount: 3, maxAmount: 5 },
     cost: { starCoins: 100 },
+    requiredPlotLevel: 0,
   },
   centennial_grass_seed: {
     id: 'centennial_grass_seed',
     name: '百年灵草种子',
     growTime: 1800,  // 30分钟
-    output: { id: 'herb', name: '百年灵草', baseAmount: 3 },
+    output: { id: 'herb', name: '百年灵草', minAmount: 2, maxAmount: 4 },
     cost: { starCoins: 500 },
+    requiredPlotLevel: 2,
   },
   millennial_grass_seed: {
     id: 'millennial_grass_seed',
     name: '千年灵草种子',
     growTime: 7200,  // 2小时
-    output: { id: 'herb', name: '千年灵草', baseAmount: 2 },
+    output: { id: 'herb', name: '千年灵草', minAmount: 1, maxAmount: 3 },
     cost: { starCoins: 2000 },
+    requiredPlotLevel: 4,
   },
 };
 
@@ -61,7 +65,7 @@ export class FarmSystem implements GameSystem {
   }
 
   /**
-   * 每帧更新：检查作物成熟
+   * 每帧更新：检查作物成熟，自动收获+补种
    */
   update(_dt: number): void {
     const now = Date.now();
@@ -71,7 +75,8 @@ export class FarmSystem implements GameSystem {
     for (const plot of lingzhi.farmPlots) {
       if (!plot.seedId) continue;
       if (now >= plot.harvestAt) {
-        // 自动标记为可收获
+        // 自动收获
+        this.harvest(plot.plotId);
       }
     }
   }
@@ -89,6 +94,9 @@ export class FarmSystem implements GameSystem {
     const seedConfig = SEED_CONFIGS[seedId];
     if (!seedConfig) return false;
 
+    // 检查灵田等级
+    if (plot.level < seedConfig.requiredPlotLevel) return false;
+
     // 检查并扣除种子
     if (!removeFromInventory(this.state, seedId, 1)) return false;
 
@@ -97,8 +105,22 @@ export class FarmSystem implements GameSystem {
     plot.seedId = seedId;
     plot.plantedAt = now;
     plot.harvestAt = now + seedConfig.growTime * 1000;
+    plot.autoReplant = true; // 默认开启自动补种
 
     return true;
+  }
+
+  /**
+   * 切换自动补种
+   */
+  toggleAutoReplant(plotId: number): void {
+    const lingzhi = this.state.planets.lingzhi;
+    if (!lingzhi?.unlocked) return;
+
+    const plot = lingzhi.farmPlots.find(p => p.plotId === plotId);
+    if (plot) {
+      plot.autoReplant = !plot.autoReplant;
+    }
   }
 
   /**
@@ -117,9 +139,10 @@ export class FarmSystem implements GameSystem {
     const seedConfig = SEED_CONFIGS[plot.seedId];
     if (!seedConfig) return null;
 
-    // 计算产量（灵田等级加成：每级+10%）
+    // 计算产量（随机范围 + 灵田等级加成：每级+10%）
     const levelBonus = 1 + plot.level * 0.1;
-    const amount = Math.floor(seedConfig.output.baseAmount * levelBonus);
+    const baseAmount = seedConfig.output.minAmount + Math.floor(Math.random() * (seedConfig.output.maxAmount - seedConfig.output.minAmount + 1));
+    const amount = Math.floor(baseAmount * levelBonus);
 
     // 添加到背包
     addToInventory(this.state, seedConfig.output.id, seedConfig.output.name, amount, 'resource');
@@ -129,7 +152,7 @@ export class FarmSystem implements GameSystem {
     plot.plantedAt = 0;
     plot.harvestAt = 0;
 
-    // 自动补种
+    // 自动补种（失败时不影响收获）
     if (plot.autoReplant) {
       this.plantSeed(plotId, seedConfig.id);
     }
@@ -158,6 +181,36 @@ export class FarmSystem implements GameSystem {
       autoReplant: false,
     });
 
+    return true;
+  }
+
+  /**
+   * 升级灵田（每级+10%产量加成）
+   */
+  upgradePlot(plotId: number): boolean {
+    const lingzhi = this.state.planets.lingzhi;
+    if (!lingzhi?.unlocked) return false;
+
+    const plot = lingzhi.farmPlots.find(p => p.plotId === plotId);
+    if (!plot || plot.level >= 5) return false;
+
+    // 升级消耗：木晶 + 灵液 + 星币
+    const woodCost = 50 * (plot.level + 1);
+    const liquidCost = 30 * (plot.level + 1);
+    const coinCost = 2000 * (plot.level + 1);
+
+    const woodItem = this.state.inventory.items['wood_crystal'];
+    const liquidItem = this.state.inventory.items['spirit_liquid'];
+
+    if (!woodItem || woodItem.quantity < woodCost) return false;
+    if (!liquidItem || liquidItem.quantity < liquidCost) return false;
+    if (this.state.currency.starCoins < coinCost) return false;
+
+    woodItem.quantity -= woodCost;
+    liquidItem.quantity -= liquidCost;
+    this.state.currency.starCoins -= coinCost;
+
+    plot.level += 1;
     return true;
   }
 

@@ -112,7 +112,7 @@ export class QuestSystem implements GameSystem {
       }
     }
 
-    quest.status = 'completed' as QuestStatus;
+    quest.status = 'claimed';
     this.events.emit('quest:rewardClaimed', { questId, rewards: config.rewards });
     return true;
   }

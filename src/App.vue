@@ -43,6 +43,21 @@ import ProductionPanel from './ui/ProductionPanel.vue';
 import { AdminSystem } from './systems/AdminSystem';
 // 词条系统
 import { AffixSystem } from './systems/AffixSystem';
+// 灵田系统
+import { FarmSystem } from './systems/FarmSystem';
+import FarmPanel from './ui/FarmPanel.vue';
+// 副本系统
+import { DungeonSystem } from './systems/DungeonSystem';
+import DungeonPanel from './ui/DungeonPanel.vue';
+// 任务系统
+import { QuestSystem } from './systems/QuestSystem';
+import QuestPanel from './ui/QuestPanel.vue';
+// 科技树系统
+import { TechTreeSystem } from './systems/TechTreeSystem';
+import TechTreePanel from './ui/TechTreePanel.vue';
+// 技能系统
+import { SkillSystem } from './systems/SkillSystem';
+import SkillPanel from './ui/SkillPanel.vue';
 
 // 配置
 import realmStatsData from './config/realm-stats.json';
@@ -51,6 +66,9 @@ import planetConfig from './config/planet-config.json';
 import monsterTemplates from './config/monster-templates.json';
 import shopConfig from './config/shop-config.json';
 import enhanceConfig from './config/enhance-config.json';
+import questConfig from './config/quest-config.json';
+import techTreeConfig from './config/tech-tree.json';
+import skillTemplates from './config/skill-templates.json';
 import type { PlanetConfigData, MonsterTemplatesData, EnhanceConfigData } from './config/types';
 
 // 冻结配置对象，防止意外修改
@@ -108,6 +126,30 @@ const productionSystem = new ProductionSystem(
   recipeConfigData.devices as Record<string, { id: string; name: string; unlockCondition: { level: number } | null; maxLevel: number; speedBonusPerLevel: number }>,
 );
 
+// 灵田系统
+const farmSystem = new FarmSystem(state.value, events);
+// 任务系统
+const questSystem = new QuestSystem(
+  state.value, events,
+  (questConfig as { quests: Record<string, { id: string; chapter: number; name: string; description: string; objectives: { type: string; target: string; count: number }[]; rewards: { starCoins?: number; spiritStones?: number; items?: Record<string, number> }; unlockCondition?: { level?: number; questId?: string } }> }).quests,
+);
+// 科技树系统
+const techTreeSystem = new TechTreeSystem(
+  state.value, events,
+  (techTreeConfig as { nodes: Record<string, { id: string; name: string; branch: 'gather' | 'produce' | 'explore'; tier: number; cost: number; prerequisites: string[]; effects: Record<string, number> }> }).nodes,
+);
+// 注入科技树系统到生产系统（用于生产速度加成）
+productionSystem.setTechTreeSystem(techTreeSystem);
+// 技能系统
+const skillSystem = new SkillSystem(
+  state.value, events,
+  skillTemplates.skills as unknown as Record<string, { id: string; name: string; type: 'active' | 'passive'; description: string; damageMultiplier?: number; cooldown: number; effects?: Record<string, number>; unlockCondition?: { level?: number; item?: string } }>,
+);
+// 注入被动技能加成到装备系统（用于属性计算）
+equipmentSystem.getPassiveBonus = (effectType: string) => skillSystem.getPassiveBonus(effectType);
+// 副本系统
+const dungeonSystem = new DungeonSystem(state.value, events);
+
 // ==================== UI 状态 ====================
 
 const currentRoute = ref('realm');
@@ -124,7 +166,12 @@ const routes = [
   { id: 'equipment', icon: '🛡', label: '装备' },
   { id: 'enhance', icon: '🔨', label: '强化' },
   { id: 'production', icon: '🏭', label: '生产' },
+  { id: 'farm', icon: '🌱', label: '灵田' },
   { id: 'combat', icon: '⚔', label: '战斗' },
+  { id: 'dungeon', icon: '🏰', label: '副本' },
+  { id: 'quest', icon: '📜', label: '任务' },
+  { id: 'skill', icon: '✨', label: '技能' },
+  { id: 'tech', icon: '🔬', label: '科技' },
   { id: 'shop', icon: '🛒', label: '商店' },
 ];
 
@@ -179,6 +226,17 @@ function handleEnhance(equipmentId: string) {
 
 function handleChallengeBoss(bossId: string) {
   combatSystem.challengeBoss(bossId);
+}
+
+function handleChallengeDungeon(dungeonId: string) {
+  const result = dungeonSystem.challengeDungeon(dungeonId as 'stardustMine' | 'herbGarden' | 'netherTrial' | 'thunderRealm' | 'chaosVision' | 'abyssRift' | 'tribulation' | 'ancientTrial');
+  if (result) {
+    if (result.victory) {
+      showToast(`副本通关！获得 ${result.spiritStones} 灵石`, 'success');
+    } else {
+      showToast('副本失败，战力不足', 'error');
+    }
+  }
 }
 
 function handleShopBuy(itemId: string, count: number) {
@@ -238,6 +296,106 @@ function handleUpgradeDevice(deviceType: string) {
     showToast('设备升级成功', 'success');
   } else {
     showToast('升级失败：星币不足', 'error');
+  }
+}
+
+// ==================== 灵田系统 ====================
+
+function handlePlantSeed(plotId: number, seedId: string) {
+  const success = farmSystem.plantSeed(plotId, seedId);
+  if (success) {
+    showToast('种植成功', 'success');
+  } else {
+    showToast('种植失败：种子不足或星币不足', 'error');
+  }
+}
+
+function handleHarvest(plotId: number) {
+  const result = farmSystem.harvest(plotId);
+  if (result) {
+    showToast(`收获 ${result.name} x${result.amount}`, 'success');
+  }
+}
+
+function handleUnlockPlot() {
+  const success = farmSystem.unlockPlot();
+  if (success) {
+    showToast('开辟灵田成功', 'success');
+  } else {
+    showToast('开辟失败：星币不足', 'error');
+  }
+}
+
+function handleUpgradePlot(plotId: number) {
+  const success = farmSystem.upgradePlot(plotId);
+  if (success) {
+    showToast('灵田升级成功', 'success');
+  } else {
+    showToast('升级失败：材料不足', 'error');
+  }
+}
+
+// ==================== 任务系统 ====================
+
+function handleAcceptQuest(questId: string) {
+  const success = questSystem.acceptQuest(questId);
+  if (success) {
+    showToast('接受任务', 'success');
+  } else {
+    showToast('接受失败', 'error');
+  }
+}
+
+function handleClaimQuest(questId: string) {
+  const success = questSystem.claimReward(questId);
+  if (success) {
+    showToast('领取奖励成功', 'success');
+  } else {
+    showToast('领取失败', 'error');
+  }
+}
+
+function handleNavigateQuest(route: string) {
+  currentRoute.value = route;
+}
+
+// ==================== 科技树系统 ====================
+
+function handleUnlockTech(nodeId: string) {
+  const success = techTreeSystem.unlockTech(nodeId);
+  if (success) {
+    showToast('科技研发成功', 'success');
+  } else {
+    showToast('研发失败：研究点不足或前置未解锁', 'error');
+  }
+}
+
+// ==================== 技能系统 ====================
+
+function handleLearnSkill(skillId: string) {
+  const success = skillSystem.learnSkill(skillId);
+  if (success) {
+    showToast('学习技能成功', 'success');
+  } else {
+    showToast('学习失败', 'error');
+  }
+}
+
+function handleUseSkill(skillId: string) {
+  const result = skillSystem.useSkill(skillId);
+  if (result) {
+    showToast(`释放技能，造成 ${result.damage} 伤害`, 'success');
+  } else {
+    showToast('释放失败：冷却中或未学习', 'error');
+  }
+}
+
+function handleTrainSkill(skillId: string) {
+  const success = skillSystem.trainSkill(skillId);
+  if (success) {
+    showToast('修炼成功，技能等级提升', 'success');
+  } else {
+    showToast('修炼失败：残页不足', 'error');
   }
 }
 
@@ -351,9 +509,9 @@ function calculateAndShowOfflineRewards() {
   const starYuanRate = realmSystem.getStarYuanRate();
   const starYuanGain = Math.floor(starYuanRate * cappedSeconds * multiplier);
 
-  // 计算星币收益
+  // 计算星币收益（离线星币效率为在线的30%）
   const starCoinsRate = 50 + state.value.realm.level * 30;
-  const starCoinsGain = Math.floor(starCoinsRate * minutes * multiplier);
+  const starCoinsGain = Math.floor(starCoinsRate * minutes * 0.3);
 
   // 应用收益
   state.value.realm.starYuan += starYuanGain;
@@ -406,13 +564,16 @@ onMounted(() => {
     showToast('存档已加载', 'info');
   }
 
-  // 注册系统到主循环
+  // 注册系统到主循环（按设计文档顺序）
   gameLoop.register(realmSystem);
-  gameLoop.register(planetSystem);
   gameLoop.register(resourceSystem);
+  gameLoop.register(productionSystem);
   gameLoop.register(combatSystem);
-  gameLoop.register(transportSystem);
+  gameLoop.register(farmSystem);
   gameLoop.register(weatherSystem);
+  gameLoop.register(techTreeSystem);
+  gameLoop.register(questSystem);
+  gameLoop.register(transportSystem);
 
   // 设置自动保存（每30秒）
   gameLoop.onAutoSave = () => {
@@ -420,6 +581,42 @@ onMounted(() => {
     saveSystem.save();
   };
   saveSystem.bindAutoSaveEvents();
+
+  // 连接游戏事件到任务进度
+  const questData = questConfig as { quests: Record<string, { objectives: { type: string; target: string }[] }> };
+
+  function tryUpdateQuestProgress(objectiveType: string, targetId: string) {
+    const activeQuest = state.value.quests.activeQuestId;
+    if (!activeQuest) return;
+    const qc = questData.quests[activeQuest];
+    if (!qc) return;
+    for (const obj of qc.objectives) {
+      if (obj.type === objectiveType && obj.target === targetId) {
+        questSystem.updateProgress(activeQuest, 1);
+      }
+    }
+  }
+
+  events.on('resource:gathered', (data: unknown) => {
+    const d = data as { resourceId: string };
+    tryUpdateQuestProgress('gather', d.resourceId);
+  });
+
+  events.on('equipment:crafted', (data: unknown) => {
+    const d = data as { equipment: { templateId: string } };
+    tryUpdateQuestProgress('craft', d.equipment.templateId);
+  });
+
+  events.on('equipment:equipped', (data: unknown) => {
+    const d = data as { equipmentId: string };
+    const equip = state.value.allEquipment[d.equipmentId];
+    if (equip) tryUpdateQuestProgress('equip', equip.templateId);
+  });
+
+  events.on('combat:victory', (data: unknown) => {
+    const d = data as { targetId: string };
+    tryUpdateQuestProgress('kill', d.targetId);
+  });
 
   // 启动主循环
   gameLoop.start();
@@ -477,12 +674,13 @@ onUnmounted(() => {
         @gather="handleGather"
         @switchPlanet="handleSwitchPlanet"
         @toggleAutoCollect="handleToggleAutoCollect"
+        @navigate="handleNavigateQuest"
       />
       <EquipmentPanel
         v-if="currentRoute === 'equipment'"
         :state="state"
         :equipmentSystem="equipmentSystem"
-        :equipmentTemplates="equipmentTemplates.templates as Record<string, { id: string; name: string; slot: string; realm: string; requiredMaterials: Record<string, number>; requiredStarCoins: number }>"
+        :equipmentTemplates="equipmentTemplates.templates as Record<string, { id: string; name: string; slot: string; realm: string; requiredMaterials: Record<string, number>; requiredStarCoins: number; requiredBlueprint?: string }>"
         @equip="handleEquip"
         @unequip="handleUnequip"
         @dismantle="handleDismantle"
@@ -504,12 +702,49 @@ onUnmounted(() => {
         @collect="handleCollect"
         @upgrade="handleUpgradeDevice"
       />
+      <FarmPanel
+        v-if="currentRoute === 'farm'"
+        :state="state"
+        :farmSystem="farmSystem"
+        @plant="handlePlantSeed"
+        @harvest="handleHarvest"
+        @unlockPlot="handleUnlockPlot"
+        @upgradePlot="handleUpgradePlot"
+      />
       <CombatPanel
         v-if="currentRoute === 'combat'"
         :state="state"
         :combatSystem="combatSystem"
         :bossTemplates="monsterData.bosses"
         @challengeBoss="handleChallengeBoss"
+      />
+      <DungeonPanel
+        v-if="currentRoute === 'dungeon'"
+        :state="state"
+        :dungeonSystem="dungeonSystem"
+        @challenge="handleChallengeDungeon"
+      />
+      <QuestPanel
+        v-if="currentRoute === 'quest'"
+        :state="state"
+        :questSystem="questSystem"
+        @accept="handleAcceptQuest"
+        @claim="handleClaimQuest"
+        @navigate="handleNavigateQuest"
+      />
+      <SkillPanel
+        v-if="currentRoute === 'skill'"
+        :state="state"
+        :skillSystem="skillSystem"
+        @learn="handleLearnSkill"
+        @use="handleUseSkill"
+        @train="handleTrainSkill"
+      />
+      <TechTreePanel
+        v-if="currentRoute === 'tech'"
+        :state="state"
+        :techTreeSystem="techTreeSystem"
+        @unlock="handleUnlockTech"
       />
       <ShopPanel
         v-if="currentRoute === 'shop'"
@@ -522,7 +757,10 @@ onUnmounted(() => {
 
     <!-- 底栏 -->
     <footer class="bottombar">
-      <span class="bottombar-left">星渊仙途 v0.1.0</span>
+      <span class="bottombar-left">
+        <span class="status-item">🌍 {{ state.planets[planetSystem.getCurrentPlanet()]?.name ?? '起源星' }}</span>
+        <span class="status-item">⚔ {{ state.realm.realm }}{{ state.realm.tier }}阶</span>
+      </span>
       <span class="bottombar-center">
         <span v-if="state.realm.starYuan >= state.realm.starYuanToNext" class="breakthrough-hint">
           ✨ 可突破

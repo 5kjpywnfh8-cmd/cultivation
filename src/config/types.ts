@@ -35,6 +35,7 @@ export interface MonsterTemplateConfig {
   name: string;
   planet: string;
   type: 'normal' | 'boss';
+  level: number;
   stats: { attack: number; defense: number; hp: number };
   skills: {
     id: string;

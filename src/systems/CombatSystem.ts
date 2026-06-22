@@ -23,6 +23,7 @@ interface MonsterTemplate {
   name: string;
   planet: string;
   type: 'normal' | 'boss';
+  level: number;
   stats: { attack: number; defense: number; hp: number };
   skills: MonsterSkill[];
   drops: Record<string, { min: number; max: number; chance?: number }>;
@@ -194,11 +195,12 @@ export class CombatSystem implements GameSystem {
         0.3, // 怪物暴击伤害30%
         0,   // 怪物无穿透
         playerStats.defense,
-        1,   // 怪物等级1
+        monster.level,
       );
 
-      // 闪避判定
-      if (Math.random() < playerStats.dodgeRate) {
+      // 闪避判定（软上限25%、硬上限50%）
+      const effectiveDodge = this.applyCap(playerStats.dodgeRate, 0.25, 0.50);
+      if (Math.random() < effectiveDodge) {
         this.state.combat.totalDodges += 1;
         continue;
       }
@@ -249,16 +251,20 @@ export class CombatSystem implements GameSystem {
     attackerLevel: number,
     skillMultiplier = 1.0,
   ): { damage: number; isCrit: boolean } {
-    // 穿透
-    const effectiveDefense = defenderDefense * (1 - Math.min(penetration, 0.75));
+    // 穿透（软上限30%、硬上限75%）
+    const effectivePenetration = this.applyCap(penetration, 0.30, 0.75);
+    const effectiveDefense = defenderDefense * (1 - effectivePenetration);
 
     // 减伤率
     const reductionRate = effectiveDefense / (effectiveDefense + 1000 + attackerLevel * 50);
 
-    // 暴击判定（软上限30%、硬上限80%）
-    const effectiveCritRate = Math.min(Math.max(critRate, 0), 0.8);
+    // 暴击率（软上限30%、硬上限80%）
+    const effectiveCritRate = this.applyCap(critRate, 0.30, 0.80);
     const isCrit = Math.random() < effectiveCritRate;
-    const critMultiplier = isCrit ? (1.5 + critDamage) : 1.0;
+
+    // 暴击伤害（软上限100%、硬上限300%）
+    const effectiveCritDmg = this.applyCap(critDamage, 1.00, 3.00);
+    const critMultiplier = isCrit ? (1.5 + effectiveCritDmg) : 1.0;
 
     // 基础伤害
     let damage = attack * skillMultiplier * (1 - reductionRate) * critMultiplier;
@@ -267,6 +273,16 @@ export class CombatSystem implements GameSystem {
     damage = Math.max(attack * 0.01, damage);
 
     return { damage: Math.floor(damage), isCrit };
+  }
+
+  /**
+   * 属性软硬上限通用方法
+   * 超出软上限的部分减半，硬上限为绝对上限
+   */
+  private applyCap(value: number, softCap: number, hardCap: number): number {
+    if (value <= softCap) return value;
+    const afterSoftCap = softCap + (value - softCap) * 0.5;
+    return Math.min(afterSoftCap, hardCap);
   }
 
   /**

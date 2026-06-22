@@ -1,6 +1,6 @@
 {
   "_comment": "装备模板配置表 - 数据源：04-装备系统.md",
-  "version": 1,
+  "version": 2,
   "qualityCoefficients": {
     "common": 1.0,
     "fine": 1.3,
@@ -48,52 +48,152 @@
   "enhanceDismantleBonus": 0.50,
   "templates": {
     "xuantie_sword": {
-      "id": "xuantie_sword",
-      "name": "玄铁剑",
-      "slot": "weapon",
-      "realm": "练气",
-      "requiredMaterials": { "iron_ore": 20, "copper_ore": 10 },
-      "requiredStarCoins": 500
+      "id": "xuantie_sword", "name": "玄铁剑", "slot": "weapon", "realm": "练气",
+      "requiredMaterials": { "iron_ore": 20, "copper_ore": 10 }, "requiredStarCoins": 500
     },
     "xuantie_helmet": {
-      "id": "xuantie_helmet",
-      "name": "玄铁盔",
-      "slot": "helmet",
-      "realm": "练气",
-      "requiredMaterials": { "iron_ore": 15, "copper_ore": 8 },
-      "requiredStarCoins": 400
+      "id": "xuantie_helmet", "name": "玄铁盔", "slot": "helmet", "realm": "练气",
+      "requiredMaterials": { "iron_ore": 15, "copper_ore": 8 }, "requiredStarCoins": 400
     },
     "xuantie_armor": {
-      "id": "xuantie_armor",
-      "name": "玄铁铠",
-      "slot": "armor",
-      "realm": "练气",
-      "requiredMaterials": { "iron_ore": 25, "copper_ore": 12 },
-      "requiredStarCoins": 600
+      "id": "xuantie_armor", "name": "玄铁铠", "slot": "armor", "realm": "练气",
+      "requiredMaterials": { "iron_ore": 25, "copper_ore": 12 }, "requiredStarCoins": 600
     },
     "xuantie_gauntlet": {
-      "id": "xuantie_gauntlet",
-      "name": "玄铁护腕",
-      "slot": "gauntlet",
-      "realm": "练气",
-      "requiredMaterials": { "iron_ore": 12, "copper_ore": 6 },
-      "requiredStarCoins": 350
+      "id": "xuantie_gauntlet", "name": "玄铁护腕", "slot": "gauntlet", "realm": "练气",
+      "requiredMaterials": { "iron_ore": 12, "copper_ore": 6 }, "requiredStarCoins": 350
     },
     "xuantie_boot": {
-      "id": "xuantie_boot",
-      "name": "玄铁靴",
-      "slot": "boot",
-      "realm": "练气",
-      "requiredMaterials": { "iron_ore": 12, "copper_ore": 6 },
-      "requiredStarCoins": 350
+      "id": "xuantie_boot", "name": "玄铁靴", "slot": "boot", "realm": "练气",
+      "requiredMaterials": { "iron_ore": 12, "copper_ore": 6 }, "requiredStarCoins": 350
     },
     "xuantie_talisman": {
-      "id": "xuantie_talisman",
-      "name": "玄铁法宝",
-      "slot": "talisman",
-      "realm": "练气",
-      "requiredMaterials": { "iron_ore": 18, "copper_ore": 10, "star_dust": 5 },
-      "requiredStarCoins": 500
+      "id": "xuantie_talisman", "name": "玄铁法宝", "slot": "talisman", "realm": "练气",
+      "requiredMaterials": { "iron_ore": 18, "copper_ore": 10, "star_dust": 5 }, "requiredStarCoins": 500
+    },
+
+    "alloy_sword": {
+      "id": "alloy_sword", "name": "合金剑", "slot": "weapon", "realm": "筑基",
+      "requiredBlueprint": "blueprint_alloy_set",
+      "requiredMaterials": { "alloy_ingot": 5, "refined_iron": 3 }, "requiredStarCoins": 2000
+    },
+    "alloy_helmet": {
+      "id": "alloy_helmet", "name": "合金盔", "slot": "helmet", "realm": "筑基",
+      "requiredBlueprint": "blueprint_alloy_set",
+      "requiredMaterials": { "alloy_ingot": 4, "refined_iron": 2 }, "requiredStarCoins": 1600
+    },
+    "alloy_armor": {
+      "id": "alloy_armor", "name": "合金铠", "slot": "armor", "realm": "筑基",
+      "requiredBlueprint": "blueprint_alloy_set",
+      "requiredMaterials": { "alloy_ingot": 6, "refined_iron": 4 }, "requiredStarCoins": 2400
+    },
+    "alloy_gauntlet": {
+      "id": "alloy_gauntlet", "name": "合金护腕", "slot": "gauntlet", "realm": "筑基",
+      "requiredBlueprint": "blueprint_alloy_set",
+      "requiredMaterials": { "alloy_ingot": 3, "refined_iron": 2 }, "requiredStarCoins": 1400
+    },
+    "alloy_boot": {
+      "id": "alloy_boot", "name": "合金靴", "slot": "boot", "realm": "筑基",
+      "requiredBlueprint": "blueprint_alloy_set",
+      "requiredMaterials": { "alloy_ingot": 3, "refined_iron": 2 }, "requiredStarCoins": 1400
+    },
+    "alloy_talisman": {
+      "id": "alloy_talisman", "name": "合金法宝", "slot": "talisman", "realm": "筑基",
+      "requiredBlueprint": "blueprint_alloy_set",
+      "requiredMaterials": { "alloy_ingot": 4, "refined_iron": 3, "wood_crystal": 5 }, "requiredStarCoins": 2000
+    },
+
+    "phantom_sword": {
+      "id": "phantom_sword", "name": "幽冥剑", "slot": "weapon", "realm": "金丹",
+      "requiredBlueprint": "blueprint_phantom_set",
+      "requiredMaterials": { "youming_alloy": 3, "soul_stone": 5 }, "requiredStarCoins": 8000
+    },
+    "phantom_helmet": {
+      "id": "phantom_helmet", "name": "幽冥盔", "slot": "helmet", "realm": "金丹",
+      "requiredBlueprint": "blueprint_phantom_set",
+      "requiredMaterials": { "youming_alloy": 2, "soul_stone": 4 }, "requiredStarCoins": 6400
+    },
+    "phantom_armor": {
+      "id": "phantom_armor", "name": "幽冥铠", "slot": "armor", "realm": "金丹",
+      "requiredBlueprint": "blueprint_phantom_set",
+      "requiredMaterials": { "youming_alloy": 4, "soul_stone": 6 }, "requiredStarCoins": 9600
+    },
+    "phantom_gauntlet": {
+      "id": "phantom_gauntlet", "name": "幽冥护腕", "slot": "gauntlet", "realm": "金丹",
+      "requiredBlueprint": "blueprint_phantom_set",
+      "requiredMaterials": { "youming_alloy": 2, "soul_stone": 3 }, "requiredStarCoins": 5600
+    },
+    "phantom_boot": {
+      "id": "phantom_boot", "name": "幽冥靴", "slot": "boot", "realm": "金丹",
+      "requiredBlueprint": "blueprint_phantom_set",
+      "requiredMaterials": { "youming_alloy": 2, "soul_stone": 3 }, "requiredStarCoins": 5600
+    },
+    "phantom_talisman": {
+      "id": "phantom_talisman", "name": "幽冥法宝", "slot": "talisman", "realm": "金丹",
+      "requiredBlueprint": "blueprint_phantom_set",
+      "requiredMaterials": { "youming_alloy": 3, "soul_stone": 4, "ghost_fire": 2 }, "requiredStarCoins": 8000
+    },
+
+    "tianjing_sword": {
+      "id": "tianjing_sword", "name": "天晶剑", "slot": "weapon", "realm": "元婴",
+      "requiredBlueprint": "blueprint_tianjing_set",
+      "requiredMaterials": { "refined_alloy": 3, "tianjing_crystal": 5 }, "requiredStarCoins": 30000
+    },
+    "tianjing_helmet": {
+      "id": "tianjing_helmet", "name": "天晶盔", "slot": "helmet", "realm": "元婴",
+      "requiredBlueprint": "blueprint_tianjing_set",
+      "requiredMaterials": { "refined_alloy": 2, "tianjing_crystal": 4 }, "requiredStarCoins": 24000
+    },
+    "tianjing_armor": {
+      "id": "tianjing_armor", "name": "天晶铠", "slot": "armor", "realm": "元婴",
+      "requiredBlueprint": "blueprint_tianjing_set",
+      "requiredMaterials": { "refined_alloy": 4, "tianjing_crystal": 6 }, "requiredStarCoins": 36000
+    },
+    "tianjing_gauntlet": {
+      "id": "tianjing_gauntlet", "name": "天晶护腕", "slot": "gauntlet", "realm": "元婴",
+      "requiredBlueprint": "blueprint_tianjing_set",
+      "requiredMaterials": { "refined_alloy": 2, "tianjing_crystal": 3 }, "requiredStarCoins": 21000
+    },
+    "tianjing_boot": {
+      "id": "tianjing_boot", "name": "天晶靴", "slot": "boot", "realm": "元婴",
+      "requiredBlueprint": "blueprint_tianjing_set",
+      "requiredMaterials": { "refined_alloy": 2, "tianjing_crystal": 3 }, "requiredStarCoins": 21000
+    },
+    "tianjing_talisman": {
+      "id": "tianjing_talisman", "name": "天晶法宝", "slot": "talisman", "realm": "元婴",
+      "requiredBlueprint": "blueprint_tianjing_set",
+      "requiredMaterials": { "refined_alloy": 3, "tianjing_crystal": 4, "thunder_marrow": 3 }, "requiredStarCoins": 30000
+    },
+
+    "chaos_sword": {
+      "id": "chaos_sword", "name": "混沌剑", "slot": "weapon", "realm": "化神",
+      "requiredBlueprint": "blueprint_chaos_set",
+      "requiredMaterials": { "hundun_alloy": 3, "chaos_stone": 5 }, "requiredStarCoins": 100000
+    },
+    "chaos_helmet": {
+      "id": "chaos_helmet", "name": "混沌盔", "slot": "helmet", "realm": "化神",
+      "requiredBlueprint": "blueprint_chaos_set",
+      "requiredMaterials": { "hundun_alloy": 2, "chaos_stone": 4 }, "requiredStarCoins": 80000
+    },
+    "chaos_armor": {
+      "id": "chaos_armor", "name": "混沌铠", "slot": "armor", "realm": "化神",
+      "requiredBlueprint": "blueprint_chaos_set",
+      "requiredMaterials": { "hundun_alloy": 4, "chaos_stone": 6 }, "requiredStarCoins": 120000
+    },
+    "chaos_gauntlet": {
+      "id": "chaos_gauntlet", "name": "混沌护腕", "slot": "gauntlet", "realm": "化神",
+      "requiredBlueprint": "blueprint_chaos_set",
+      "requiredMaterials": { "hundun_alloy": 2, "chaos_stone": 3 }, "requiredStarCoins": 70000
+    },
+    "chaos_boot": {
+      "id": "chaos_boot", "name": "混沌靴", "slot": "boot", "realm": "化神",
+      "requiredBlueprint": "blueprint_chaos_set",
+      "requiredMaterials": { "hundun_alloy": 2, "chaos_stone": 3 }, "requiredStarCoins": 70000
+    },
+    "chaos_talisman": {
+      "id": "chaos_talisman", "name": "混沌法宝", "slot": "talisman", "realm": "化神",
+      "requiredBlueprint": "blueprint_chaos_set",
+      "requiredMaterials": { "hundun_alloy": 3, "chaos_stone": 4, "dao_fragment": 3 }, "requiredStarCoins": 100000
     }
   }
 }

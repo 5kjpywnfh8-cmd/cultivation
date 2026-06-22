@@ -1,34 +1,38 @@
 {
   "_comment": "生产配方配置表 - 数据源：03-生产链系统.md",
-  "version": 1,
+  "version": 2,
   "devices": {
     "smelter": {
       "id": "smelter",
       "name": "熔炼炉",
       "unlockCondition": null,
       "maxLevel": 5,
-      "speedBonusPerLevel": 0.20
+      "speedBonusPerLevel": 0.20,
+      "outputBonusPerLevel": 0.20
     },
     "distiller": {
       "id": "distiller",
       "name": "蒸馏器",
       "unlockCondition": { "level": 11 },
       "maxLevel": 5,
-      "speedBonusPerLevel": 0.15
+      "speedBonusPerLevel": 0.20,
+      "outputBonusPerLevel": 0.20
     },
     "extractor": {
       "id": "extractor",
       "name": "萃取机",
       "unlockCondition": { "level": 11 },
       "maxLevel": 5,
-      "speedBonusPerLevel": 0.15
+      "speedBonusPerLevel": 0.15,
+      "outputBonusPerLevel": 0.15
     },
     "alchemyFurnace": {
       "id": "alchemyFurnace",
       "name": "炼丹炉",
       "unlockCondition": { "level": 21 },
       "maxLevel": 5,
-      "speedBonusPerLevel": 0.10,
+      "speedBonusPerLevel": 0,
+      "outputBonusPerLevel": 0,
       "successBonusPerLevel": 0.10
     },
     "refiner": {
@@ -36,88 +40,224 @@
       "name": "精炼台",
       "unlockCondition": { "level": 21 },
       "maxLevel": 5,
-      "speedBonusPerLevel": 0.20
+      "speedBonusPerLevel": 0.15,
+      "outputBonusPerLevel": 0.15
     },
     "forge": {
       "id": "forge",
       "name": "锻造台",
       "unlockCondition": null,
       "maxLevel": 5,
-      "speedBonusPerLevel": 0.20
+      "speedBonusPerLevel": 0,
+      "outputBonusPerLevel": 0,
+      "qualityBonusPerLevel": 0.05
+    },
+    "spaceFolder": {
+      "id": "spaceFolder",
+      "name": "空间折叠器",
+      "unlockCondition": { "level": 41 },
+      "maxLevel": 5,
+      "speedBonusPerLevel": 0.10
     }
   },
   "recipes": {
-    "refined_iron": {
-      "id": "refined_iron",
-      "name": "精铁",
+    "alloy_ingot": {
+      "id": "alloy_ingot",
+      "name": "合金锭",
       "device": "smelter",
-      "inputs": { "iron_ore": 5 },
-      "output": { "refined_iron": 1 },
-      "baseTime": 30,
+      "inputs": { "iron_ore": 3, "copper_ore": 2 },
+      "output": { "alloy_ingot": 1 },
+      "baseTime": 10,
       "unlockCondition": null
     },
-    "copper_ingot": {
-      "id": "copper_ingot",
-      "name": "铜锭",
+    "refined_alloy_ingot": {
+      "id": "refined_alloy_ingot",
+      "name": "精炼合金锭",
       "device": "smelter",
-      "inputs": { "copper_ore": 5 },
-      "output": { "copper_ingot": 1 },
-      "baseTime": 30,
-      "unlockCondition": null
+      "inputs": { "alloy_ingot": 1, "wood_crystal": 1 },
+      "output": { "refined_alloy_ingot": 1 },
+      "baseTime": 15,
+      "unlockCondition": { "level": 11 }
     },
-    "spirit_liquid_refined": {
-      "id": "spirit_liquid_refined",
-      "name": "精炼灵液",
+    "concentrated_spirit_liquid": {
+      "id": "concentrated_spirit_liquid",
+      "name": "浓缩灵液",
       "device": "distiller",
-      "inputs": { "spirit_liquid": 3 },
-      "output": { "spirit_liquid_refined": 1 },
-      "baseTime": 60,
+      "inputs": { "spirit_liquid": 2, "life_dew": 1 },
+      "output": { "concentrated_spirit_liquid": 1 },
+      "baseTime": 15,
       "unlockCondition": { "level": 11 }
     },
-    "wood_essence": {
-      "id": "wood_essence",
-      "name": "木晶精华",
+    "star_dust_essence": {
+      "id": "star_dust_essence",
+      "name": "星尘精华",
       "device": "extractor",
-      "inputs": { "wood_crystal": 3 },
-      "output": { "wood_essence": 1 },
-      "baseTime": 60,
+      "inputs": { "star_dust": 2, "dark_moss": 1 },
+      "output": { "star_dust_essence": 1 },
+      "baseTime": 15,
       "unlockCondition": { "level": 11 }
     },
-    "healing_pill": {
-      "id": "healing_pill",
-      "name": "回血丹",
-      "device": "alchemyFurnace",
-      "inputs": { "spirit_liquid_refined": 2, "herb": 5 },
-      "output": { "healing_pill": 1 },
-      "baseTime": 120,
+    "refined_alloy": {
+      "id": "refined_alloy",
+      "name": "精炼合金",
+      "device": "refiner",
+      "inputs": { "alloy_ingot": 2, "tianjing_crystal": 1 },
+      "output": { "refined_alloy": 1 },
+      "baseTime": 20,
+      "unlockCondition": { "level": 31 }
+    },
+    "youming_alloy": {
+      "id": "youming_alloy",
+      "name": "幽冥合金",
+      "device": "refiner",
+      "inputs": { "alloy_ingot": 2, "soul_stone": 1 },
+      "output": { "youming_alloy": 1 },
+      "baseTime": 20,
       "unlockCondition": { "level": 21 }
+    },
+    "hundun_alloy": {
+      "id": "hundun_alloy",
+      "name": "混沌合金",
+      "device": "refiner",
+      "inputs": { "refined_alloy": 2, "chaos_stone": 1 },
+      "output": { "hundun_alloy": 1 },
+      "baseTime": 30,
+      "unlockCondition": { "level": 41 }
+    },
+    "equipment_core": {
+      "id": "equipment_core",
+      "name": "装备核心",
+      "device": "forge",
+      "inputs": { "refined_alloy": 1, "ghost_fire": 1 },
+      "output": { "equipment_core": 1 },
+      "baseTime": 30,
+      "unlockCondition": { "level": 31 }
     },
     "gathering_pill": {
       "id": "gathering_pill",
       "name": "聚灵散",
       "device": "alchemyFurnace",
-      "inputs": { "spirit_liquid_refined": 3, "star_dust": 10 },
+      "inputs": { "concentrated_spirit_liquid": 2 },
       "output": { "gathering_pill": 1 },
-      "baseTime": 120,
+      "baseTime": 20,
       "unlockCondition": { "level": 21 }
     },
-    "enhancement_stone": {
-      "id": "enhancement_stone",
-      "name": "强化石",
+    "soul_pill": {
+      "id": "soul_pill",
+      "name": "凝魂丹",
+      "device": "alchemyFurnace",
+      "inputs": { "concentrated_spirit_liquid": 2, "soul_stone": 2 },
+      "output": { "soul_pill": 1 },
+      "baseTime": 30,
+      "unlockCondition": { "level": 21 }
+    },
+    "dao_pill": {
+      "id": "dao_pill",
+      "name": "道韵丹",
+      "device": "alchemyFurnace",
+      "inputs": { "soul_pill": 1, "dao_fragment": 1 },
+      "output": { "dao_pill": 1 },
+      "baseTime": 45,
+      "unlockCondition": { "level": 41 }
+    },
+    "thunder_pill": {
+      "id": "thunder_pill",
+      "name": "雷髓丹",
+      "device": "alchemyFurnace",
+      "inputs": { "concentrated_spirit_liquid": 1, "thunder_marrow": 1 },
+      "output": { "thunder_pill": 1 },
+      "baseTime": 30,
+      "unlockCondition": { "level": 31 }
+    },
+    "healing_pill_s": {
+      "id": "healing_pill_s",
+      "name": "生命丹（小）",
+      "device": "alchemyFurnace",
+      "inputs": { "life_dew": 2 },
+      "output": { "healing_pill_s": 2 },
+      "baseTime": 15,
+      "unlockCondition": { "level": 21 }
+    },
+    "healing_pill_m": {
+      "id": "healing_pill_m",
+      "name": "生命丹（中）",
+      "device": "alchemyFurnace",
+      "inputs": { "life_dew": 5, "spirit_liquid": 1 },
+      "output": { "healing_pill_m": 1 },
+      "baseTime": 25,
+      "unlockCondition": { "level": 21 }
+    },
+    "healing_pill_l": {
+      "id": "healing_pill_l",
+      "name": "生命丹（大）",
+      "device": "alchemyFurnace",
+      "inputs": { "life_dew": 3, "concentrated_spirit_liquid": 2, "spore": 1 },
+      "output": { "healing_pill_l": 1 },
+      "baseTime": 40,
+      "unlockCondition": { "level": 31 }
+    },
+    "enhancement_stone_low": {
+      "id": "enhancement_stone_low",
+      "name": "强化石（低级）",
+      "device": "extractor",
+      "inputs": { "star_dust_essence": 2, "dark_moss": 1 },
+      "output": { "enhancementStone": 2 },
+      "baseTime": 15,
+      "unlockCondition": { "level": 11 }
+    },
+    "enhancement_stone_mid": {
+      "id": "enhancement_stone_mid",
+      "name": "强化石（中级）",
+      "device": "smelter",
+      "inputs": { "star_dust_essence": 3, "dark_moss": 3 },
+      "output": { "enhancementStone_mid": 1 },
+      "baseTime": 25,
+      "unlockCondition": { "level": 21 }
+    },
+    "enhancement_stone_high": {
+      "id": "enhancement_stone_high",
+      "name": "强化石（高级）",
       "device": "refiner",
-      "inputs": { "refined_iron": 2, "copper_ingot": 1 },
-      "output": { "enhancementStone": 1 },
-      "baseTime": 90,
-      "unlockCondition": { "level": 21 }
+      "inputs": { "enhancementStone_mid": 3, "chaos_stone": 1 },
+      "output": { "enhancementStone_high": 1 },
+      "baseTime": 40,
+      "unlockCondition": { "level": 41 }
     },
-    "xuantie_sword": {
-      "id": "xuantie_sword",
-      "name": "玄铁剑",
-      "device": "forge",
-      "inputs": { "refined_iron": 10, "copper_ingot": 5 },
-      "output": { "xuantie_sword": 1 },
+    "enhancement_stone_legend": {
+      "id": "enhancement_stone_legend",
+      "name": "强化石（传说）",
+      "device": "refiner",
+      "inputs": { "enhancementStone_high": 3, "arc_stone": 2, "ghost_fire": 2 },
+      "output": { "enhancementStone_legend": 1 },
       "baseTime": 60,
-      "unlockCondition": null
+      "unlockCondition": { "level": 41 }
+    },
+    "enhancement_stone_myth": {
+      "id": "enhancement_stone_myth",
+      "name": "强化石（神话）",
+      "device": "refiner",
+      "inputs": { "enhancementStone_legend": 3, "dao_fragment": 2, "chaos_stone": 2 },
+      "output": { "enhancementStone_myth": 1 },
+      "baseTime": 90,
+      "unlockCondition": { "level": 41 }
+    },
+    "protection_talisman": {
+      "id": "protection_talisman",
+      "name": "保护符",
+      "device": "refiner",
+      "inputs": { "dark_moss": 5, "ghost_fire": 1, "arc_stone": 1 },
+      "output": { "protection_talisman": 1 },
+      "baseTime": 30,
+      "unlockCondition": { "level": 31 }
+    },
+    "catalyst": {
+      "id": "catalyst",
+      "name": "催化剂",
+      "device": "extractor",
+      "inputs": { "life_dew": 2, "spore": 2 },
+      "output": { "catalyst": 2 },
+      "baseTime": 20,
+      "unlockCondition": { "level": 11 }
     }
   }
 }

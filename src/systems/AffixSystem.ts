@@ -164,13 +164,19 @@ export class AffixSystem implements GameSystem {
   rerollAffix(equipment: Equipment, slotIndex: number, lockedSlots: number[]): boolean {
     if (slotIndex < 0 || slotIndex >= equipment.affixes.length) return false;
     if (lockedSlots.includes(slotIndex)) return false;
+    if (lockedSlots.length > 2) return false; // 最多锁定2个词条
 
-    // 消耗重铸石
-    const cost = lockedSlots.length > 0 ? 2 : 1;
+    // 消耗重铸石（锁定时翻倍）
+    const stoneCost = lockedSlots.length > 0 ? 2 : 1;
     const stoneItem = this.state.inventory.items['refiningStone'];
-    if (!stoneItem || stoneItem.quantity < cost) return false;
+    if (!stoneItem || stoneItem.quantity < stoneCost) return false;
 
-    stoneItem.quantity -= cost;
+    // 消耗星币
+    const coinCost = 1000 * (lockedSlots.length + 1);
+    if (this.state.currency.starCoins < coinCost) return false;
+    this.state.currency.starCoins -= coinCost;
+
+    stoneItem.quantity -= stoneCost;
     if (stoneItem.quantity <= 0) {
       delete this.state.inventory.items['refiningStone'];
     }
@@ -201,6 +207,7 @@ export class AffixSystem implements GameSystem {
     penetration: number;
     dodge: number;
     dmgReduction: number;
+    dmgTakenIncrease: number;
     starYuanGain: number;
     gatherSpeed: number;
     prodSpeed: number;
@@ -209,7 +216,7 @@ export class AffixSystem implements GameSystem {
     const bonus = {
       atkPct: 0, defPct: 0, hpPct: 0,
       critRate: 0, critDmg: 0, penetration: 0,
-      dodge: 0, dmgReduction: 0,
+      dodge: 0, dmgReduction: 0, dmgTakenIncrease: 0,
       starYuanGain: 0, gatherSpeed: 0, prodSpeed: 0, dropRate: 0,
     };
 
@@ -228,15 +235,15 @@ export class AffixSystem implements GameSystem {
         case 'gatherSpeed': bonus.gatherSpeed += affix.value * sign; break;
         case 'prodSpeed': bonus.prodSpeed += affix.value * sign; break;
         case 'dropRate': bonus.dropRate += affix.value * sign; break;
-        // 特殊词条处理（主属性用sign，惩罚属性用-sign，保证正负一致）
+        // 特殊词条处理（按设计文档映射）
         case 'berserkerRage': bonus.atkPct += affix.value * sign; bonus.defPct -= 0.10 * sign; break;
-        case 'ironWall': bonus.defPct += affix.value * sign; bonus.atkPct -= 0.15 * sign; break;
-        case 'lifeDrain': bonus.hpPct += affix.value * sign; bonus.dmgReduction -= 0.05 * sign; break;
+        case 'ironWall': bonus.defPct += affix.value * sign; bonus.atkPct -= 0.10 * sign; break;
+        case 'lifeDrain': bonus.dmgReduction += affix.value * sign; bonus.dmgTakenIncrease += 0.05 * sign; break;
         case 'critMaster': bonus.critRate += affix.value * sign; bonus.critDmg -= 0.10 * sign; break;
-        case 'gatherMaster': bonus.gatherSpeed += affix.value * sign; bonus.prodSpeed -= 0.10 * sign; break;
-        case 'prodMaster': bonus.prodSpeed += affix.value * sign; bonus.gatherSpeed -= 0.10 * sign; break;
-        case 'luckyStar': bonus.dropRate += affix.value * sign; bonus.atkPct -= 0.15 * sign; break;
-        case 'endlessPower': bonus.atkPct += affix.value * sign; bonus.defPct += affix.value * sign; bonus.hpPct += affix.value * sign; bonus.starYuanGain -= 0.10 * sign; break;
+        case 'gatherMaster': bonus.gatherSpeed += affix.value * sign; bonus.atkPct -= 0.05 * sign; break;
+        case 'prodMaster': bonus.prodSpeed += affix.value * sign; bonus.defPct -= 0.05 * sign; break;
+        case 'luckyStar': bonus.dropRate += affix.value * sign; bonus.atkPct -= 0.03 * sign; bonus.defPct -= 0.03 * sign; bonus.hpPct -= 0.03 * sign; break;
+        case 'endlessPower': bonus.atkPct += affix.value * sign; bonus.defPct += affix.value * sign; bonus.hpPct += affix.value * sign; bonus.dmgTakenIncrease += 0.08 * sign; break;
       }
     }
 

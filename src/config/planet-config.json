@@ -27,8 +27,7 @@
       "resources": {
         "refined_iron": { "name": "精铁", "baseRate": 4, "autoRate": 2, "maxReserve": 100000, "regenRate": 1000, "type": "basic" },
         "iron_ore": { "name": "铁矿", "baseRate": 8, "autoRate": 4, "maxReserve": 100000, "regenRate": 1000, "type": "basic" },
-        "copper_ore": { "name": "铜矿", "baseRate": 6, "autoRate": 3, "maxReserve": 100000, "regenRate": 1000, "type": "basic" },
-        "star_dust": { "name": "星尘", "baseRate": 3, "autoRate": 1.5, "maxReserve": 100000, "regenRate": 1000, "type": "basic" }
+        "copper_ore": { "name": "铜矿", "baseRate": 6, "autoRate": 3, "maxReserve": 100000, "regenRate": 1000, "type": "basic" }
       },
       "monsters": ["xuantie_beetle", "xuantie_golem"],
       "boss": "xuantie_behemoth"

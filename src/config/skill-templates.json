@@ -1,14 +1,21 @@
 {
   "_comment": "技能配置表 - 数据源：07-技能系统.md + 2.8灵石阁功法",
-  "version": 2,
+  "version": 3,
   "skills": {
     "basic_sword_art": { "id": "basic_sword_art", "name": "基础剑诀", "type": "active", "description": "基础攻击技能", "damageMultiplier": 1.2, "cooldown": 3, "unlockCondition": null, "fragmentRequired": 0 },
     "gathering_art": { "id": "gathering_art", "name": "聚灵术", "type": "passive", "description": "被动提升星元获取10%", "effects": { "starYuanGainPct": 0.10 }, "cooldown": 0, "unlockCondition": null, "fragmentRequired": 0 },
-    "iron_wall_art": { "id": "iron_wall_art", "name": "铁壁功", "type": "passive", "description": "被动提升防御15%", "effects": { "defensePct": 0.15 }, "cooldown": 0, "unlockCondition": null, "fragmentRequired": 0 },
-    "sword_dance": { "id": "sword_dance", "name": "御剑术", "type": "active", "description": "御剑攻击，造成350%伤害", "damageMultiplier": 3.5, "cooldown": 8, "unlockCondition": { "level": 11 }, "fragmentRequired": 0 },
-    "diamond_body": { "id": "diamond_body", "name": "金刚护体", "type": "active", "description": "无敌2秒", "damageMultiplier": 0, "cooldown": 30, "effects": { "invincible": 2 }, "unlockCondition": { "level": 21 }, "fragmentRequired": 0 },
+    "iron_wall_art": { "id": "iron_wall_art", "name": "铁壁功", "type": "passive", "description": "被动提升防御15%", "effects": { "defensePct": 0.15 }, "cooldown": 0, "unlockCondition": { "level": 5 }, "fragmentRequired": 0 },
+    "starfire": { "id": "starfire", "name": "星火术", "type": "active", "description": "星火攻击，造成200%伤害，附加灼烧", "damageMultiplier": 2.0, "cooldown": 10, "effects": { "burn": true }, "unlockCondition": null, "fragmentRequired": 0 },
+    "swift_step": { "id": "swift_step", "name": "疾风步", "type": "active", "description": "提升闪避30%，持续5秒", "damageMultiplier": 0, "cooldown": 15, "effects": { "dodgeBuff": 0.30, "dodgeBuffDuration": 5 }, "unlockCondition": null, "fragmentRequired": 0 },
+    "ice_arts": { "id": "ice_arts", "name": "玄冰诀", "type": "active", "description": "玄冰攻击，造成250%伤害，减速50%", "damageMultiplier": 2.5, "cooldown": 12, "effects": { "slow": 0.50 }, "unlockCondition": { "level": 21 }, "fragmentRequired": 0 },
+    "sword_dance": { "id": "sword_dance", "name": "御剑术", "type": "active", "description": "御剑攻击，造成350%伤害，附加流血", "damageMultiplier": 3.5, "cooldown": 10, "effects": { "bleed": 3 }, "unlockCondition": { "level": 11 }, "fragmentRequired": 0 },
+    "diamond_body": { "id": "diamond_body", "name": "金刚护体", "type": "active", "description": "无敌2秒", "damageMultiplier": 0, "cooldown": 60, "effects": { "invincible": 2 }, "unlockCondition": { "level": 21 }, "fragmentRequired": 0 },
+    "ice_palm": { "id": "ice_palm", "name": "玄冰掌", "type": "active", "description": "玄冰掌攻击，造成180%伤害，击退+减速30%持续3秒", "damageMultiplier": 1.8, "cooldown": 10, "effects": { "slow": 0.30, "slowDuration": 3, "knockback": true }, "unlockCondition": { "level": 21 }, "fragmentRequired": 0 },
     "iron_shield": { "id": "iron_shield", "name": "天罡护体", "type": "passive", "description": "被动减伤20%", "effects": { "damageReduction": 0.20 }, "cooldown": 0, "unlockCondition": { "level": 15 }, "fragmentRequired": 0 },
-    "thunder_strike": { "id": "thunder_strike", "name": "雷霆万钧", "type": "active", "description": "雷霆攻击，造成500%伤害", "damageMultiplier": 5.0, "cooldown": 12, "effects": { "stun": 2 }, "unlockCondition": { "level": 31 }, "fragmentRequired": 0 },
-    "mixed_yuan": { "id": "mixed_yuan", "name": "混元功", "type": "passive", "description": "被动全属性+15%", "effects": { "allStatsPct": 0.15 }, "cooldown": 0, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 }
+    "thunder_guide": { "id": "thunder_guide", "name": "雷引术", "type": "active", "description": "雷引攻击，造成300%伤害，麻痹1秒", "damageMultiplier": 3.0, "cooldown": 8, "effects": { "paralyze": 1, "element": "thunder" }, "unlockCondition": { "level": 31 }, "fragmentRequired": 0 },
+    "thunder_strike": { "id": "thunder_strike", "name": "雷霆万钧", "type": "active", "description": "雷霆攻击，造成500%伤害，眩晕2秒", "damageMultiplier": 5.0, "cooldown": 15, "effects": { "stun": 2, "element": "thunder" }, "unlockCondition": { "level": 31 }, "fragmentRequired": 0 },
+    "mixed_yuan": { "id": "mixed_yuan", "name": "混元功", "type": "passive", "description": "被动全属性+15%", "effects": { "allStatsPct": 0.15 }, "cooldown": 0, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
+    "void_slash": { "id": "void_slash", "name": "破空斩", "type": "active", "description": "破空攻击，造成700%伤害，无视30%防御", "damageMultiplier": 7.0, "cooldown": 18, "effects": { "ignoreDefense": 0.30 }, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
+    "immortal_body": { "id": "immortal_body", "name": "不灭金身", "type": "passive", "description": "致死时免疫1次伤害（5分钟冷却）", "effects": { "lethalImmune": true, "lethalImmuneCooldown": 300 }, "cooldown": 0, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 }
   }
 }

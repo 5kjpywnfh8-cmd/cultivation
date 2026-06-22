@@ -187,7 +187,7 @@ export interface Inventory {
 
 // ==================== 任务系统 ====================
 
-export type QuestStatus = 'locked' | 'active' | 'completed' | 'skipped';
+export type QuestStatus = 'locked' | 'active' | 'completed' | 'claimed' | 'skipped';
 
 export interface QuestProgress {
   questId: string;

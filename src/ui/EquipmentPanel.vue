@@ -93,13 +93,21 @@ const inventoryEquipments = computed(() => {
     });
 });
 
-/** 可打造的装备列表 */
+/** 可打造的装备列表（需检查蓝图） */
 const craftableItems = computed(() => {
   if (!props.equipmentTemplates) return [];
-  return Object.values(props.equipmentTemplates).map(template => {
-    const canCraft = checkCanCraft(template);
-    return { ...template, canCraft };
-  });
+  return Object.values(props.equipmentTemplates)
+    .filter(template => {
+      // 无蓝图要求的装备（如玄铁套装）始终显示
+      if (!(template as Record<string, unknown>).requiredBlueprint) return true;
+      // 有蓝图要求的装备，检查玩家是否拥有该蓝图
+      const blueprintId = (template as Record<string, unknown>).requiredBlueprint as string;
+      return (props.state.inventory.items[blueprintId]?.quantity ?? 0) > 0;
+    })
+    .map(template => {
+      const canCraft = checkCanCraft(template);
+      return { ...template, canCraft };
+    });
 });
 
 /** 检查是否可以打造 */

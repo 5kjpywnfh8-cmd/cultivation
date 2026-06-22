@@ -21,6 +21,7 @@ const emit = defineEmits<{
   gather: [resourceId: string];
   switchPlanet: [planetId: PlanetId];
   toggleAutoCollect: [];
+  navigate: [route: string];
 }>();
 
 const currentPlanetId = computed(() => props.planetSystem.getCurrentPlanet());
@@ -143,6 +144,13 @@ function getPlanetName(planetId: PlanetId): string {
       <div v-if="resources.length === 0" class="empty-state">
         该星球暂无可采集资源
       </div>
+    </div>
+
+    <!-- Boss入口 -->
+    <div class="boss-entry">
+      <button class="btn btn-boss" @click="emit('navigate', 'combat')">
+        ⚔ 前往战斗（Boss挑战）
+      </button>
     </div>
   </div>
 </template>
@@ -310,6 +318,25 @@ function getPlanetName(planetId: PlanetId): string {
   text-align: center;
   padding: 32px;
   color: #8892b0;
+}
+
+.boss-entry {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.btn-boss {
+  padding: 10px 24px;
+  background: #4a1a1a;
+  border: 1px solid #ff4444;
+  border-radius: 6px;
+  color: #ff6666;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.btn-boss:hover {
+  background: #5a2a2a;
 }
 
 @media (max-width: 768px) {

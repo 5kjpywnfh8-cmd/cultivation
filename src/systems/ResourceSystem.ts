@@ -110,12 +110,10 @@ export class ResourceSystem implements GameSystem {
 
     let amount = Math.floor(baseRate * realmBonus * weatherBonus * gatherSpeedBonus * planetMultiplier);
 
-    // 枯竭惩罚
+    // 枯竭惩罚（储量<1%时触发）
     const reservePercent = reserve.current / reserve.max;
-    if (reservePercent <= 0) {
+    if (reservePercent < 0.01) {
       amount = config.type === 'rare' ? 0 : Math.floor(amount * 0.1);
-    } else if (reservePercent < 0.1) {
-      amount = Math.floor(amount * 0.5);
     }
 
     // 限制不超过储量
@@ -166,8 +164,10 @@ export class ResourceSystem implements GameSystem {
         const rate = resConfig.autoRate;
         const realmBonus = 1 + this.state.realm.level * 0.05;
         const weatherBonus = this.planetSystem.getWeatherGatherMultiplier();
+        const gatherSpeedBonus = this.getGatherSpeedBonus();
+        const planetMultiplier = this.getPlanetGatherMultiplier(planetId as PlanetId);
 
-        let amount = Math.floor(rate * realmBonus * weatherBonus);
+        let amount = Math.floor(rate * realmBonus * weatherBonus * gatherSpeedBonus * planetMultiplier);
 
         // 枯竭惩罚
         const reservePercent = reserve.current / reserve.max;
@@ -232,7 +232,9 @@ export class ResourceSystem implements GameSystem {
 
       for (const [resourceId, resConfig] of Object.entries(config.resources)) {
         const rate = resConfig.autoRate;
-        const amount = Math.floor(rate * minutes * multiplier);
+        const gatherSpeedBonus = this.getGatherSpeedBonus();
+        const planetMultiplier = this.getPlanetGatherMultiplier(planetId as PlanetId);
+        const amount = Math.floor(rate * minutes * multiplier * gatherSpeedBonus * planetMultiplier);
         if (amount > 0) {
           earnings[resourceId] = (earnings[resourceId] ?? 0) + amount;
         }

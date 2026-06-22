@@ -114,6 +114,14 @@ function handleBreakthrough() {
           <span class="stat-label">穿透</span>
           <span class="stat-value">{{ (stats.penetration * 100).toFixed(1) }}%</span>
         </div>
+        <div class="stat-item">
+          <span class="stat-label">闪避率</span>
+          <span class="stat-value">{{ ((stats.dodgeRate ?? 0) * 100).toFixed(1) }}%</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">生命回复</span>
+          <span class="stat-value">{{ displayValue(stats.hpRegen ?? 0) }}/秒</span>
+        </div>
       </div>
     </div>
 

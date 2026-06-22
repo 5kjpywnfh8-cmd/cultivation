@@ -80,6 +80,8 @@ export class EquipmentSystem implements GameSystem {
   private templates: Record<string, EquipmentTemplateConfig>;
   private uuidCounter = 0;
   private affixSystem: AffixSystem | null = null;
+  /** 被动技能加成回调（由外部注入） */
+  getPassiveBonus: ((effectType: string) => number) | null = null;
 
   constructor(
     state: PlayerState,
@@ -217,19 +219,25 @@ export class EquipmentSystem implements GameSystem {
 
     const template = this.templates[equipment.templateId];
 
-    // 返还材料（30%）
+    // 返还材料（30%，向上取整）
     if (template) {
       for (const [matId, amount] of Object.entries(template.requiredMaterials)) {
-        const returnAmount = Math.floor(amount * 0.3);
+        const returnAmount = Math.ceil(amount * 0.3);
         if (returnAmount > 0) {
           this.addToInventory(matId, matId, returnAmount);
         }
       }
     }
 
-    // 如果有强化等级，返还强化石
+    // 如果有强化等级，返还强化石（消耗总量的50%）
     if (equipment.enhanceLevel > 0) {
-      const stoneReturn = Math.floor(equipment.enhanceLevel * 0.5);
+      // 强化消耗公式：境界等级 * (1 + 强化等级 * 0.1)
+      const realmLevel = this.state.realm.level;
+      let totalStonesSpent = 0;
+      for (let i = 1; i <= equipment.enhanceLevel; i++) {
+        totalStonesSpent += Math.ceil(realmLevel * (1 + i * 0.1));
+      }
+      const stoneReturn = Math.floor(totalStonesSpent * 0.5);
       if (stoneReturn > 0) {
         this.addToInventory('enhancementStone', getItemName('enhancementStone'), stoneReturn);
       }
@@ -354,9 +362,24 @@ export class EquipmentSystem implements GameSystem {
     }
 
     // 最终属性 = 境界基础 + 装备加成
-    this.state.stats.attack = baseAttack + equipAttack;
-    this.state.stats.defense = baseDefense + equipDefense;
-    this.state.stats.hp = baseHp + equipHp;
+    let finalAttack = baseAttack + equipAttack;
+    let finalDefense = baseDefense + equipDefense;
+    let finalHp = baseHp + equipHp;
+
+    // 被动技能加成（百分比叠加）
+    if (this.getPassiveBonus) {
+      const atkBonus = this.getPassiveBonus('attackPct') || 0;
+      const defBonus = this.getPassiveBonus('defensePct') || 0;
+      const hpBonus = this.getPassiveBonus('hpPct') || 0;
+      const allBonus = this.getPassiveBonus('allStatsPct') || 0;
+      finalAttack = Math.floor(finalAttack * (1 + atkBonus + allBonus));
+      finalDefense = Math.floor(finalDefense * (1 + defBonus + allBonus));
+      finalHp = Math.floor(finalHp * (1 + hpBonus + allBonus));
+    }
+
+    this.state.stats.attack = finalAttack;
+    this.state.stats.defense = finalDefense;
+    this.state.stats.hp = finalHp;
     this.state.stats.currentHp = this.state.stats.hp;
   }
 
@@ -400,7 +423,13 @@ export class EquipmentSystem implements GameSystem {
     if (!equip) return null;
 
     const stats = this.calculateEquipStats(equip.quality, equip.slot);
-    const enhanceCoeff = Math.pow(1.25, equip.enhanceLevel);
+    // 强化系数（+50 后衰减）
+    const decayLevel = 50;
+    const baseCoeff = Math.pow(1.25, Math.min(equip.enhanceLevel, decayLevel));
+    const decayCoeff = equip.enhanceLevel > decayLevel
+      ? baseCoeff * (1 + (equip.enhanceLevel - decayLevel) * 0.05)
+      : baseCoeff;
+    const enhanceCoeff = decayCoeff;
 
     return {
       attack: Math.floor(stats.attack * enhanceCoeff),

@@ -36,6 +36,8 @@ export class GameLoop {
   autoSaveInterval = 30_000;
   /** 自动保存回调 */
   onAutoSave: (() => void) | null = null;
+  /** 每 tick 结束回调 */
+  onTick: ((timestamp: number) => void) | null = null;
 
   get running(): boolean {
     return this._running;
@@ -143,6 +145,9 @@ export class GameLoop {
         console.error(`[GameLoop] 系统 "${sys.name}" 更新异常:`, err);
       }
     }
+
+    // 每 tick 结束回调
+    this.onTick?.(now);
 
     this._rafId = requestAnimationFrame(this._tick.bind(this));
   }
