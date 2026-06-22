@@ -86,7 +86,9 @@
       "skills": [
         { "id": "vine_whip", "name": "藤鞭", "damageMultiplier": 1.8, "cooldown": 4, "priority": 1 },
         { "id": "root_bind", "name": "根须缠绕", "effectType": "slow", "effectDuration": 3, "cooldown": 10, "priority": 2 },
-        { "id": "photosynthesis", "name": "光合作用", "damageMultiplier": 0, "cooldown": 15, "priority": 3 }
+        { "id": "life_drain", "name": "生命吸取", "damageMultiplier": 1.0, "lifesteal": 0.2, "cooldown": 12, "priority": 3 },
+        { "id": "spirit_rain", "name": "灵雨", "healPercent": 0.05, "cooldown": 20, "priority": 4 },
+        { "id": "pollen_burst", "name": "花粉爆发", "damageMultiplier": 3.0, "effectType": "poison", "effectDuration": 5, "cooldown": 25, "priority": 5 }
       ],
       "drops": [
         { "id": "starCoins", "chance": 1.0, "min": 800, "max": 1500 },
@@ -107,7 +109,11 @@
       "skills": [
         { "id": "soul_strike", "name": "灵魂打击", "damageMultiplier": 2.0, "cooldown": 6, "priority": 1 },
         { "id": "death_mark", "name": "死亡标记", "effectType": "bleed", "effectDuration": 5, "cooldown": 15, "priority": 2 },
-        { "id": "nether_shield", "name": "冥界护盾", "defenseMultiplier": 2.0, "duration": 5, "cooldown": 20, "priority": 3 }
+        { "id": "undead_summon", "name": "亡灵召唤", "summonCount": 2, "cooldown": 30, "priority": 3 },
+        { "id": "nether_gate", "name": "冥界之门", "damageMultiplier": 3.0, "effectType": "fear", "effectDuration": 3, "cooldown": 25, "priority": 4 },
+        { "id": "death_gaze", "name": "死亡凝视", "damageMultiplier": 1.5, "effectType": "paralyze", "effectDuration": 2, "cooldown": 18, "priority": 5 },
+        { "id": "nether_shield", "name": "冥界护盾", "defenseMultiplier": 2.0, "duration": 5, "cooldown": 20, "priority": 6 },
+        { "id": "undead_revive", "name": "亡者复苏", "healPercent": 0.15, "cooldown": 60, "priority": 7 }
       ],
       "drops": [
         { "id": "starCoins", "chance": 1.0, "min": 2000, "max": 4000 },
@@ -128,7 +134,10 @@
       "skills": [
         { "id": "thunder_bolt", "name": "雷霆一击", "damageMultiplier": 2.5, "cooldown": 5, "priority": 1 },
         { "id": "chain_lightning", "name": "连锁闪电", "damageMultiplier": 1.8, "effectType": "paralyze", "effectDuration": 2, "cooldown": 12, "priority": 2 },
-        { "id": "thunder_armor", "name": "雷电护甲", "defenseMultiplier": 1.8, "duration": 6, "cooldown": 18, "priority": 3 }
+        { "id": "thunder_storm", "name": "万雷齐发", "damageMultiplier": 4.0, "effectType": "paralyze", "effectDuration": 1, "cooldown": 30, "priority": 3 },
+        { "id": "thunder_shield", "name": "雷电护盾", "defenseMultiplier": 2.5, "duration": 8, "cooldown": 25, "priority": 4 },
+        { "id": "tribulation", "name": "天劫降临", "damageMultiplier": 5.0, "effectType": "stun", "effectDuration": 3, "cooldown": 40, "priority": 5 },
+        { "id": "thunder_god", "name": "雷神之怒", "damageMultiplier": 6.0, "cooldown": 60, "priority": 6 }
       ],
       "drops": [
         { "id": "starCoins", "chance": 1.0, "min": 5000, "max": 10000 },
@@ -149,8 +158,13 @@
       "skills": [
         { "id": "chaos_bolt", "name": "混沌弹", "damageMultiplier": 3.0, "cooldown": 6, "priority": 1 },
         { "id": "void_rift", "name": "虚空裂缝", "damageMultiplier": 2.0, "effectType": "burn", "effectDuration": 4, "cooldown": 10, "priority": 2 },
-        { "id": "chaos_shield", "name": "混沌护盾", "defenseMultiplier": 2.5, "duration": 8, "cooldown": 25, "priority": 3 },
-        { "id": "world_breaker", "name": "破界", "damageMultiplier": 5.0, "effectType": "stun", "effectDuration": 3, "cooldown": 30, "priority": 4 }
+        { "id": "void_devour", "name": "虚空吞噬", "damageMultiplier": 4.0, "lifesteal": 0.15, "cooldown": 20, "priority": 3 },
+        { "id": "chaos_domain", "name": "混沌领域", "damageMultiplier": 2.5, "effectType": "silence", "effectDuration": 4, "cooldown": 25, "priority": 4 },
+        { "id": "space_fold", "name": "空间折叠", "damageMultiplier": 3.5, "effectType": "bind", "effectDuration": 3, "cooldown": 30, "priority": 5 },
+        { "id": "time_rewind", "name": "时间回溯", "healPercent": 0.20, "cooldown": 45, "priority": 6 },
+        { "id": "chaos_shield", "name": "混沌护盾", "defenseMultiplier": 3.0, "duration": 10, "cooldown": 35, "priority": 7 },
+        { "id": "chaos_avatar", "name": "混沌化身", "attackMultiplier": 2.0, "duration": 15, "cooldown": 60, "priority": 8 },
+        { "id": "world_breaker", "name": "破界", "damageMultiplier": 6.0, "effectType": "stun", "effectDuration": 3, "cooldown": 50, "priority": 9 }
       ],
       "drops": [
         { "id": "starCoins", "chance": 1.0, "min": 10000, "max": 20000 },
