@@ -288,6 +288,16 @@ export class SkillSystem implements GameSystem {
   }
 
   /**
+   * 属性软硬上限通用方法
+   * 超出软上限的部分减半，硬上限为绝对上限
+   */
+  private applyCap(value: number, softCap: number, hardCap: number): number {
+    if (value <= softCap) return value;
+    const afterSoftCap = softCap + (value - softCap) * 0.5;
+    return Math.min(afterSoftCap, hardCap);
+  }
+
+  /**
    * 使用主动技能
    *
    * @param skillId 技能ID
@@ -326,7 +336,7 @@ export class SkillSystem implements GameSystem {
     const multiplier = baseMultiplier * evolutionBonus * elementBonus;
 
     // 穿透（软上限30%、硬上限75%）
-    const effectivePenetration = Math.min(penetration, 0.75);
+    const effectivePenetration = this.applyCap(penetration, 0.30, 0.75);
     const effectiveDefense = defenderDefense * (1 - effectivePenetration);
 
     // 减伤率（使用攻击方等级）
@@ -334,11 +344,11 @@ export class SkillSystem implements GameSystem {
     const reductionRate = effectiveDefense / (effectiveDefense + 1000 + attackerLevel * 50);
 
     // 暴击率（软上限30%、硬上限80%）
-    const effectiveCritRate = Math.min(critRate, 0.80);
+    const effectiveCritRate = this.applyCap(critRate, 0.30, 0.80);
     const isCrit = Math.random() < effectiveCritRate;
 
     // 暴击伤害（软上限100%、硬上限300%）
-    const effectiveCritDmg = Math.min(critDamage, 3.00);
+    const effectiveCritDmg = this.applyCap(critDamage, 1.00, 3.00);
     const critMultiplier = isCrit ? (1.5 + effectiveCritDmg) : 1.0;
 
     // 最终伤害

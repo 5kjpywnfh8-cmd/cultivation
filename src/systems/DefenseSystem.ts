@@ -47,7 +47,7 @@ interface FacilityInstance {
   lastFireAt: number;
 }
 
-/** 设施配置表 */
+/** 设施配置表（按设计文档 06-战斗与Boss系统.md 4.4节） */
 const FACILITY_CONFIGS: Record<FacilityType, FacilityConfig> = {
   arrow_tower: {
     id: 'arrow_tower',
@@ -55,22 +55,22 @@ const FACILITY_CONFIGS: Record<FacilityType, FacilityConfig> = {
     description: '基础攻击设施，远程攻击单体目标',
     maxCount: 20,
     baseAttack: 50,
-    baseRange: 3,
+    baseRange: 5,
     baseFireRate: 1.0,
-    baseDurability: 500,
-    baseCost: { stone: 100, wood: 50 },
+    baseDurability: 2000,
+    baseCost: { iron_ore: 50, copper_ore: 30 },
     upgradeCostMultiplier: 1.5,
   },
   flame_tower: {
     id: 'flame_tower',
     name: '火焰塔',
     description: '范围攻击，对区域内敌人造成持续伤害',
-    maxCount: 10,
-    baseAttack: 30,
-    baseRange: 2,
-    baseFireRate: 0.5,
-    baseDurability: 400,
-    baseCost: { fire_crystal: 50, stone: 100 },
+    maxCount: 20,
+    baseAttack: 80,
+    baseRange: 3,
+    baseFireRate: 1.5,
+    baseDurability: 2500,
+    baseCost: { fire_crystal: 40, iron_ore: 30 },
     upgradeCostMultiplier: 1.5,
     specialEffect: 'burn',
   },
@@ -78,12 +78,12 @@ const FACILITY_CONFIGS: Record<FacilityType, FacilityConfig> = {
     id: 'ice_tower',
     name: '冰冻塔',
     description: '减速敌人移动速度',
-    maxCount: 10,
-    baseAttack: 20,
-    baseRange: 2,
-    baseFireRate: 0.8,
-    baseDurability: 400,
-    baseCost: { ice_stone: 50, stone: 100 },
+    maxCount: 20,
+    baseAttack: 40,
+    baseRange: 3,
+    baseFireRate: 2.0,
+    baseDurability: 2000,
+    baseCost: { ice_stone: 40, copper_ore: 30 },
     upgradeCostMultiplier: 1.5,
     specialEffect: 'slow',
   },
@@ -91,12 +91,12 @@ const FACILITY_CONFIGS: Record<FacilityType, FacilityConfig> = {
     id: 'thunder_tower',
     name: '雷电塔',
     description: '高伤害单体攻击，有几率麻痹',
-    maxCount: 8,
-    baseAttack: 100,
-    baseRange: 4,
-    baseFireRate: 0.3,
-    baseDurability: 350,
-    baseCost: { thunder_marrow: 30, stone: 150 },
+    maxCount: 20,
+    baseAttack: 120,
+    baseRange: 5,
+    baseFireRate: 2.5,
+    baseDurability: 3000,
+    baseCost: { sky_crystal: 40, thunder_marrow: 20 },
     upgradeCostMultiplier: 1.5,
     specialEffect: 'paralyze',
   },
@@ -108,8 +108,8 @@ const FACILITY_CONFIGS: Record<FacilityType, FacilityConfig> = {
     baseAttack: 0,
     baseRange: 3,
     baseFireRate: 0,
-    baseDurability: 600,
-    baseCost: { sky_crystal: 50, spirit_liquid: 100 },
+    baseDurability: 1500,
+    baseCost: { sky_crystal: 30, chaos_stone: 20 },
     upgradeCostMultiplier: 1.5,
     specialEffect: 'shield',
   },
@@ -121,8 +121,8 @@ const FACILITY_CONFIGS: Record<FacilityType, FacilityConfig> = {
     baseAttack: 0,
     baseRange: 0,
     baseFireRate: 0,
-    baseDurability: 1000,
-    baseCost: { stone: 200 },
+    baseDurability: 3000,
+    baseCost: { iron_ore: 30, refined_iron: 20 },
     upgradeCostMultiplier: 1.3,
   },
   trap: {
@@ -134,7 +134,7 @@ const FACILITY_CONFIGS: Record<FacilityType, FacilityConfig> = {
     baseRange: 1,
     baseFireRate: 0,
     baseDurability: 100,
-    baseCost: { dark_moss: 30, stone: 50 },
+    baseCost: { refined_iron: 20, chaos_stone: 10 },
     upgradeCostMultiplier: 1.2,
     specialEffect: 'burst',
   },
@@ -165,9 +165,15 @@ export class DefenseSystem implements GameSystem {
     const config = FACILITY_CONFIGS[type];
     if (!config) return null;
 
-    // 检查数量上限
-    const currentCount = this.facilities.filter(f => f.type === type).length;
-    if (currentCount >= config.maxCount) return null;
+    // 检查数量上限（攻击设施共享20上限）
+    const attackTypes: FacilityType[] = ['arrow_tower', 'flame_tower', 'ice_tower', 'thunder_tower'];
+    if (attackTypes.includes(type)) {
+      const attackCount = this.facilities.filter(f => attackTypes.includes(f.type)).length;
+      if (attackCount >= 20) return null;
+    } else {
+      const currentCount = this.facilities.filter(f => f.type === type).length;
+      if (currentCount >= config.maxCount) return null;
+    }
 
     // 检查资源
     for (const [matId, amount] of Object.entries(config.baseCost)) {
