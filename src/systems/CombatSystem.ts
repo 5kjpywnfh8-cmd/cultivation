@@ -85,6 +85,8 @@ export class CombatSystem implements GameSystem {
 
   /** 战斗日志 */
   combatLog: string[] = [];
+  /** 天道致死免疫冷却时间戳 */
+  private deathImmunityCooldown = 0;
 
   constructor(
     state: PlayerState,
@@ -209,6 +211,13 @@ export class CombatSystem implements GameSystem {
       totalDamageTaken += monsterDamage.damage;
 
       if (playerHp <= 0) {
+        // 天道6件致死免疫：每10分钟触发一次
+        if (this.checkDeathImmunity()) {
+          playerHp = Math.floor(playerStats.hp * 0.3); // 恢复30%生命
+          this.addLog('【天道护体】致死免疫触发，恢复30%生命！');
+          continue;
+        }
+
         // 玩家失败，恢复生命
         this.state.stats.currentHp = this.state.stats.hp;
 
@@ -283,6 +292,38 @@ export class CombatSystem implements GameSystem {
     if (value <= softCap) return value;
     const afterSoftCap = softCap + (value - softCap) * 0.5;
     return Math.min(afterSoftCap, hardCap);
+  }
+
+  /**
+   * 检查天道致死免疫
+   *
+   * 天道6件套效果：致死时免疫1次（10分钟冷却）
+   */
+  private checkDeathImmunity(): boolean {
+    // 检查冷却
+    if (Date.now() < this.deathImmunityCooldown) return false;
+
+    // 检查是否有天道6件套效果
+    // 通过检查装备的套装件数来判断
+    const equipped = Object.values(this.state.equippedGear).filter(Boolean);
+    if (equipped.length < 6) return false;
+
+    // 简化判断：检查是否穿戴了6件天道装备
+    let tiandaoCount = 0;
+    for (const equipId of equipped) {
+      const equip = this.state.allEquipment[equipId!];
+      if (equip?.templateId.startsWith('tiandao_')) {
+        tiandaoCount++;
+      }
+    }
+
+    if (tiandaoCount >= 6) {
+      // 触发免疫，设置10分钟冷却
+      this.deathImmunityCooldown = Date.now() + 600000;
+      return true;
+    }
+
+    return false;
   }
 
   /**

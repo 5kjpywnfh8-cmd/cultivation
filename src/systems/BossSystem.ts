@@ -53,6 +53,10 @@ interface BossBattleState {
   skillCooldowns: Record<string, number>;
   enrageTriggered: boolean;
   startTime: number;
+  /** Boss是否在蓄力（可被打断） */
+  charging: boolean;
+  /** Boss虚弱状态结束时间（防御-50%） */
+  weakenedUntil: number;
 }
 
 export class BossSystem implements GameSystem {
@@ -104,6 +108,8 @@ export class BossSystem implements GameSystem {
       skillCooldowns: {},
       enrageTriggered: false,
       startTime: Date.now(),
+      charging: false,
+      weakenedUntil: 0,
     };
 
     // 设置Boss属性到状态效果系统（用于DoT计算）
@@ -130,6 +136,12 @@ export class BossSystem implements GameSystem {
     const skill = this.selectBossSkill(battle, config);
     if (skill) {
       bossAction = skill.name;
+
+      // 高优先级技能（>=3）进入蓄力状态（可被打断）
+      if (skill.priority >= 3) {
+        battle.charging = true;
+      }
+
       // 攻击倍率加成（狂暴等技能）
       if (skill.attackMultiplier) {
         battle.attack = Math.floor(battle.attack * skill.attackMultiplier);
@@ -145,6 +157,17 @@ export class BossSystem implements GameSystem {
         battle.defense = Math.floor(config.stats.defense * skill.defenseMultiplier);
       }
       battle.skillCooldowns[skill.id] = Date.now() + skill.cooldown * 1000;
+    }
+
+    // 虚弱状态：防御-50%
+    if (Date.now() < battle.weakenedUntil) {
+      battle.defense = Math.floor(battle.defense * 0.5);
+      bossAction += '（虚弱）';
+    }
+
+    // 蓄力状态结束
+    if (battle.charging && !skill) {
+      battle.charging = false;
     }
 
     // 计算玩家伤害（含技能倍率）
@@ -250,6 +273,27 @@ export class BossSystem implements GameSystem {
 
     this.currentBattle = null;
     this.events.emit('combat:victory', { bossId, drops, isBoss: true });
+  }
+
+  /**
+   * 检查Boss是否在蓄力状态
+   */
+  isBossCharging(): boolean {
+    return this.currentBattle?.charging ?? false;
+  }
+
+  /**
+   * 尝试打断Boss蓄力
+   *
+   * 使用眩晕/麻痹/击退技能可打断蓄力，打断成功Boss进入3秒虚弱（防御-50%）
+   */
+  tryInterrupt(): boolean {
+    if (!this.currentBattle?.charging) return false;
+
+    // 打断成功，Boss进入虚弱状态
+    this.currentBattle.charging = false;
+    this.currentBattle.weakenedUntil = Date.now() + 3000;
+    return true;
   }
 
   /**

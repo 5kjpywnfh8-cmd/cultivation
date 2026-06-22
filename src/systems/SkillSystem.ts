@@ -23,6 +23,8 @@ interface SkillConfig {
   cooldown: number;
   effects?: Record<string, number>;
   unlockCondition?: { level?: number; item?: string };
+  /** 元素属性（thunder/fire/ice/chaos） */
+  element?: string;
 }
 
 export class SkillSystem implements GameSystem {
@@ -259,8 +261,32 @@ export class SkillSystem implements GameSystem {
   }
 
   /**
-   * 释放主动技能
+   * 获取元素伤害加成
+   *
+   * 天晶6件套：雷属性伤害+30%
    */
+  private getElementDamageBonus(element: string): number {
+    let bonus = 1.0;
+
+    // 检查装备的套装效果
+    const equipped = Object.values(this.state.equippedGear).filter(Boolean);
+    let tianjingCount = 0;
+
+    for (const equipId of equipped) {
+      const equip = this.state.allEquipment[equipId!];
+      if (equip?.templateId.startsWith('tianjing_')) {
+        tianjingCount++;
+      }
+    }
+
+    // 天晶6件套：雷属性伤害+30%
+    if (element === 'thunder' && tianjingCount >= 6) {
+      bonus += 0.30;
+    }
+
+    return bonus;
+  }
+
   /**
    * 使用主动技能
    *
@@ -290,7 +316,14 @@ export class SkillSystem implements GameSystem {
 
     // 进化加成：倍率 +20%/级
     const evolutionBonus = 1 + skill.evolutionLevel * 0.2;
-    const multiplier = baseMultiplier * evolutionBonus;
+
+    // 元素伤害加成（雷属性+30%来自天晶6件套）
+    let elementBonus = 1.0;
+    if (config.element === 'thunder') {
+      elementBonus = this.getElementDamageBonus('thunder');
+    }
+
+    const multiplier = baseMultiplier * evolutionBonus * elementBonus;
 
     // 穿透（软上限30%、硬上限75%）
     const effectivePenetration = Math.min(penetration, 0.75);
