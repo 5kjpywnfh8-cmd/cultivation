@@ -23,6 +23,7 @@ interface MonsterTemplate {
   name: string;
   planet: string;
   type: 'normal' | 'boss';
+  race?: string;
   level: number;
   stats: { attack: number; defense: number; hp: number };
   skills: MonsterSkill[];
@@ -159,8 +160,18 @@ export class CombatSystem implements GameSystem {
     // 战斗循环（最多100回合）
     for (let round = 0; round < 100; round++) {
       // 玩家攻击
+      let playerAttack = playerStats.attack;
+
+      // 幽冥6件套：对亡灵伤害+20%
+      if (monster.race === 'undead') {
+        const youmingBonus = this.getYoumingSetBonus();
+        if (youmingBonus > 0) {
+          playerAttack = Math.floor(playerAttack * (1 + youmingBonus));
+        }
+      }
+
       const playerDamage = this.calculateDamage(
-        playerStats.attack,
+        playerAttack,
         playerStats.critRate,
         playerStats.critDamage,
         playerStats.penetration,
@@ -324,6 +335,25 @@ export class CombatSystem implements GameSystem {
     }
 
     return false;
+  }
+
+  /**
+   * 获取幽冥6件套对亡灵伤害加成
+   *
+   * 幽冥6件套：对亡灵伤害+20%
+   */
+  private getYoumingSetBonus(): number {
+    const equipped = Object.values(this.state.equippedGear).filter(Boolean);
+    let youmingCount = 0;
+
+    for (const equipId of equipped) {
+      const equip = this.state.allEquipment[equipId!];
+      if (equip?.templateId.startsWith('youming_')) {
+        youmingCount++;
+      }
+    }
+
+    return youmingCount >= 6 ? 0.20 : 0;
   }
 
   /**

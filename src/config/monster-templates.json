@@ -13,8 +13,8 @@
     "xuantie_golem": { "id": "xuantie_golem", "name": "玄铁傀儡", "planet": "xuantie", "type": "normal", "level": 8, "stats": { "attack": 20, "defense": 15, "hp": 300 }, "skills": [], "drops": { "starCoins": { "min": 60, "max": 150 }, "copper_ore": { "chance": 0.5, "min": 2, "max": 5 } } },
     "lingzhi_vine": { "id": "lingzhi_vine", "name": "灵藤", "planet": "lingzhi", "type": "normal", "level": 11, "stats": { "attack": 40, "defense": 20, "hp": 500 }, "skills": [], "drops": { "starCoins": { "min": 80, "max": 200 }, "wood_crystal": { "chance": 0.5, "min": 2, "max": 4 } } },
     "lingzhi_guardian": { "id": "lingzhi_guardian", "name": "灵植守卫", "planet": "lingzhi", "type": "normal", "level": 15, "stats": { "attack": 60, "defense": 35, "hp": 800 }, "skills": [], "drops": { "starCoins": { "min": 120, "max": 280 }, "spirit_liquid": { "chance": 0.4, "min": 2, "max": 4 } } },
-    "youming_ghost": { "id": "youming_ghost", "name": "幽冥鬼", "planet": "youming", "type": "normal", "level": 21, "stats": { "attack": 120, "defense": 80, "hp": 2000 }, "skills": [], "drops": { "starCoins": { "min": 200, "max": 500 }, "dark_moss": { "chance": 0.5, "min": 2, "max": 5 } } },
-    "youming_knight": { "id": "youming_knight", "name": "幽冥骑士", "planet": "youming", "type": "normal", "level": 25, "stats": { "attack": 180, "defense": 120, "hp": 3500 }, "skills": [], "drops": { "starCoins": { "min": 300, "max": 700 }, "soul_stone": { "chance": 0.3, "min": 2, "max": 4 } } },
+    "youming_ghost": { "id": "youming_ghost", "name": "幽冥鬼", "planet": "youming", "type": "normal", "race": "undead", "level": 21, "stats": { "attack": 120, "defense": 80, "hp": 2000 }, "skills": [], "drops": { "starCoins": { "min": 200, "max": 500 }, "dark_moss": { "chance": 0.5, "min": 2, "max": 5 } } },
+    "youming_knight": { "id": "youming_knight", "name": "幽冥骑士", "planet": "youming", "type": "normal", "race": "undead", "level": 25, "stats": { "attack": 180, "defense": 120, "hp": 3500 }, "skills": [], "drops": { "starCoins": { "min": 300, "max": 700 }, "soul_stone": { "chance": 0.3, "min": 2, "max": 4 } } },
     "tianjing_elemental": { "id": "tianjing_elemental", "name": "天晶元素", "planet": "tianjing", "type": "normal", "level": 31, "stats": { "attack": 500, "defense": 400, "hp": 8000 }, "skills": [], "drops": { "starCoins": { "min": 600, "max": 1500 }, "thunder_marrow": { "chance": 0.3, "min": 1, "max": 3 } } },
     "tianjing_golem": { "id": "tianjing_golem", "name": "天晶傀儡", "planet": "tianjing", "type": "normal", "level": 35, "stats": { "attack": 700, "defense": 500, "hp": 12000 }, "skills": [], "drops": { "starCoins": { "min": 800, "max": 2000 }, "tianjing_crystal": { "chance": 0.4, "min": 1, "max": 3 } } },
     "huoshan_slime": { "id": "huoshan_slime", "name": "熔岩史莱姆", "planet": "huoshan", "type": "normal", "level": 21, "stats": { "attack": 300, "defense": 200, "hp": 5000 }, "skills": [], "drops": { "starCoins": { "min": 400, "max": 1000 }, "fire_crystal": { "chance": 0.4, "min": 1, "max": 3 } } },
@@ -104,6 +104,7 @@
       "name": "冥王守卫",
       "planet": "youming",
       "type": "boss",
+      "race": "undead",
       "level": 21,
       "stats": { "attack": 1200, "defense": 1200, "hp": 200000 },
       "skills": [
