@@ -167,13 +167,12 @@ export class InvasionSystem implements GameSystem {
   private onInvasionVictory(): void {
     if (!this.currentInvasion) return;
 
-    const config = INVASION_TYPES[this.currentInvasion.type];
     const waveMultiplier = this.getWaveMultiplier((this.currentInvasion.waveCount ?? 0) + 1);
 
-    // 奖励（按设计文档：starCoins = 境界等级 * 200/500/1000）
+    // 奖励（按设计文档：starCoins = 境界等级 * 200/500/1000，已按类型区分）
     const baseStarCoins = this.state.realm.level * (this.currentInvasion.type === 'boss' ? 1000 : this.currentInvasion.type === 'elite' ? 500 : 200);
     const rewards: Record<string, number> = {
-      starCoins: Math.floor(baseStarCoins * config.rewardMul * waveMultiplier),
+      starCoins: Math.floor(baseStarCoins * waveMultiplier),
     };
 
     // 灵石奖励（normal: 1-2, elite: 3-5, boss: 8-12）
@@ -213,7 +212,7 @@ export class InvasionSystem implements GameSystem {
     const penalty = Math.floor(this.state.currency.starCoins * 0.3);
     this.state.currency.starCoins = Math.max(0, this.state.currency.starCoins - penalty);
 
-    // 失败后下次入侵缩短到15分钟
+    // 失败后下次入侵缩短到15分钟（加速报复）
     this.nextInvasionAt = Date.now() / 1000 + 900;
 
     this.events.emit('invasion:defeat', {
@@ -223,7 +222,6 @@ export class InvasionSystem implements GameSystem {
     });
 
     this.currentInvasion = null;
-    this.nextInvasionAt = Date.now() / 1000 + this.INVASION_INTERVAL;
   }
 
   /**
