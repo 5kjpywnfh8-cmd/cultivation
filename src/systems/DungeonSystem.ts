@@ -225,6 +225,156 @@ export class DungeonSystem implements GameSystem {
   }
 
   /**
+   * 挑战深渊裂隙（层进模式）
+   *
+   * 每层怪物属性+10%，每5层小Boss，每10层大Boss
+   */
+  challengeAbyssRift(floor: number): { victory: boolean; floor: number; rewards: Record<string, number>; spiritStones: number } | null {
+    // 检查解锁
+    if (this.state.realm.level < 41) return null;
+
+    // 检查是否可挑战（只能挑战下一层）
+    const currentFloor = this.state.combat.dungeons.find(d => d.id === 'abyssRift')?.highestFloor ?? 0;
+    if (floor > currentFloor + 1) return null;
+
+    // 计算怪物属性（每层+10%）
+    const baseStats = DUNGEON_CONFIGS.abyssRift.bossStats;
+    const floorMultiplier = Math.pow(1.1, floor - 1);
+    const monsterAttack = Math.floor(baseStats.attack * floorMultiplier);
+    const monsterDefense = Math.floor(baseStats.defense * floorMultiplier);
+    const monsterHp = Math.floor(baseStats.hp * floorMultiplier);
+
+    // 战斗判定
+    const playerPower = this.state.stats.attack * 10 + this.state.stats.defense * 5 + this.state.stats.hp;
+    const monsterPower = monsterAttack * 10 + monsterDefense * 5 + monsterHp;
+    const victory = playerPower >= monsterPower * 0.5;
+
+    if (!victory) {
+      this.events.emit('combat:defeat', { dungeonId: 'abyssRift', floor });
+      return { victory: false, floor, rewards: {}, spiritStones: 0 };
+    }
+
+    // 更新最高层
+    const record = this.state.combat.dungeons.find(d => d.id === 'abyssRift');
+    if (record && floor > (record.highestFloor ?? 0)) {
+      record.highestFloor = floor;
+    }
+
+    // 奖励（随层数增加）
+    const rewards: Record<string, number> = {};
+    const spiritStones = Math.min(5 + Math.floor(floor / 5) * 2, 50);
+
+    // 每5层额外奖励
+    if (floor % 5 === 0) {
+      rewards.enhancementStone = 3 + Math.floor(floor / 10);
+    }
+
+    // 每10层大奖
+    if (floor % 10 === 0) {
+      rewards.spiritStones = 5 + Math.floor(floor / 20);
+    }
+
+    // 基础奖励
+    rewards.starCoins = 1000 * floor;
+
+    // 发放奖励
+    for (const [id, amount] of Object.entries(rewards)) {
+      addToInventory(this.state, id, id, amount, 'resource');
+    }
+    this.state.currency.spiritStones += spiritStones;
+
+    this.state.stats_log.totalDungeonClears += 1;
+    this.events.emit('combat:victory', { dungeonId: 'abyssRift', floor, rewards, spiritStones });
+
+    return { victory: true, floor, rewards, spiritStones };
+  }
+
+  /**
+   * 挑战渡劫副本（9重天劫）
+   *
+   * 化神10阶解锁，每重Boss独特机制
+   */
+  challengeTribulation(trial: number): { victory: boolean; trial: number; rewards: Record<string, number>; spiritStones: number } | null {
+    // 检查解锁
+    if (this.state.realm.level < 51) return null;
+    if (trial < 1 || trial > 9) return null;
+
+    // 检查是否可挑战
+    const currentTrial = this.state.combat.dungeons.find(d => d.id === 'tribulation')?.tribulationStage ?? 0;
+    if (trial > currentTrial + 1) return null;
+
+    // 9重天劫Boss属性
+    const tribulationBosses = [
+      { name: '风劫使者', attack: 35000, defense: 30000, hp: 12000000 },
+      { name: '雷劫使者', attack: 40000, defense: 35000, hp: 15000000 },
+      { name: '火劫使者', attack: 45000, defense: 40000, hp: 18000000 },
+      { name: '冰劫使者', attack: 50000, defense: 45000, hp: 20000000 },
+      { name: '地劫使者', attack: 55000, defense: 50000, hp: 22000000 },
+      { name: '天劫使者', attack: 60000, defense: 55000, hp: 25000000 },
+      { name: '心魔化身', attack: 65000, defense: 60000, hp: 27000000 },
+      { name: '天道守卫', attack: 70000, defense: 65000, hp: 28000000 },
+      { name: '天道化身', attack: 75000, defense: 70000, hp: 30000000 },
+    ];
+
+    const boss = tribulationBosses[trial - 1];
+    if (!boss) return null;
+
+    // 战斗判定
+    const playerPower = this.state.stats.attack * 10 + this.state.stats.defense * 5 + this.state.stats.hp;
+    const bossPower = boss.attack * 10 + boss.defense * 5 + boss.hp;
+    const victory = playerPower >= bossPower * 0.5;
+
+    if (!victory) {
+      this.events.emit('combat:defeat', { dungeonId: 'tribulation', trial });
+      return { victory: false, trial, rewards: {}, spiritStones: 0 };
+    }
+
+    // 更新当前重数
+    const record = this.state.combat.dungeons.find(d => d.id === 'tribulation');
+    if (record && trial > (record.tribulationStage ?? 0)) {
+      record.tribulationStage = trial;
+    }
+
+    // 奖励
+    const rewards: Record<string, number> = {
+      starCoins: 1000000 * trial,
+      dao_fragment: trial,
+    };
+    const spiritStones = 10 + trial * 5;
+
+    // 第9重特殊奖励
+    if (trial === 9) {
+      rewards.tiandao_key = 1;
+      spiritStones + 50;
+    }
+
+    // 发放奖励
+    for (const [id, amount] of Object.entries(rewards)) {
+      addToInventory(this.state, id, id, amount, 'resource');
+    }
+    this.state.currency.spiritStones += spiritStones;
+
+    this.state.stats_log.totalDungeonClears += 1;
+    this.events.emit('combat:victory', { dungeonId: 'tribulation', trial, rewards, spiritStones });
+
+    return { victory: true, trial, rewards, spiritStones };
+  }
+
+  /**
+   * 获取深渊裂隙当前层数
+   */
+  getAbyssRiftFloor(): number {
+    return this.state.combat.dungeons.find(d => d.id === 'abyssRift')?.highestFloor ?? 0;
+  }
+
+  /**
+   * 获取渡劫副本当前重数
+   */
+  getTribulationTrial(): number {
+    return this.state.combat.dungeons.find(d => d.id === 'tribulation')?.tribulationStage ?? 0;
+  }
+
+  /**
    * 获取副本信息
    */
   getDungeonInfo(dungeonId: DungeonId): {

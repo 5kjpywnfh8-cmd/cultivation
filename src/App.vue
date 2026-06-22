@@ -60,6 +60,10 @@ import TechTreePanel from './ui/TechTreePanel.vue';
 // 技能系统
 import { SkillSystem } from './systems/SkillSystem';
 import SkillPanel from './ui/SkillPanel.vue';
+// 入侵防御系统
+import { InvasionSystem } from './systems/InvasionSystem';
+// 每日任务系统
+import { DailyQuestSystem } from './systems/DailyQuestSystem';
 
 // 配置
 import realmStatsData from './config/realm-stats.json';
@@ -153,6 +157,10 @@ const skillSystem = new SkillSystem(
 equipmentSystem.getPassiveBonus = (effectType: string) => skillSystem.getPassiveBonus(effectType);
 // 副本系统
 const dungeonSystem = new DungeonSystem(state.value, events);
+// 入侵防御系统
+const invasionSystem = new InvasionSystem(state.value, events);
+// 每日任务系统
+const dailyQuestSystem = new DailyQuestSystem(state.value, events);
 
 // ==================== UI 状态 ====================
 
@@ -578,6 +586,8 @@ onMounted(() => {
   gameLoop.register(techTreeSystem);
   gameLoop.register(questSystem);
   gameLoop.register(transportSystem);
+  gameLoop.register(invasionSystem);
+  gameLoop.register(dailyQuestSystem);
 
   // 设置自动保存（每30秒）
   gameLoop.onAutoSave = () => {

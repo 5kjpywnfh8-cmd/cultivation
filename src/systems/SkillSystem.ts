@@ -115,6 +115,91 @@ export class SkillSystem implements GameSystem {
   }
 
   /**
+   * 进化技能（消耗进化精华 + 星币）
+   *
+   * 进化效果：
+   * - 主动技能：倍率 +20%/级，冷却 -1%/级（最低50%）
+   * - 被动技能：效果 +15%/级
+   *
+   * 成功率：max(10%, 100% - 进化等级 × 2%)
+   */
+  evolveSkill(skillId: string): { success: boolean; newLevel: number } | null {
+    const config = this.skillConfigs[skillId];
+    if (!config) return null;
+
+    const skill = this.state.skills[skillId];
+    if (!skill || skill.status !== 'learned') return null;
+
+    // 最高进化等级 10
+    if (skill.evolutionLevel >= 10) return null;
+
+    // 计算消耗
+    const essenceRequired = (skill.evolutionLevel + 1) * 5;
+    const coinRequired = (skill.evolutionLevel + 1) * 1000000;
+
+    // 检查进化精华
+    const essenceItem = this.state.inventory.items['evolution_essence'];
+    if (!essenceItem || essenceItem.quantity < essenceRequired) return null;
+
+    // 检查星币
+    if (this.state.currency.starCoins < coinRequired) return null;
+
+    // 计算成功率
+    const successRate = Math.max(0.10, 1.0 - skill.evolutionLevel * 0.02);
+
+    // 消耗材料
+    essenceItem.quantity -= essenceRequired;
+    if (essenceItem.quantity <= 0) {
+      delete this.state.inventory.items['evolution_essence'];
+    }
+    this.state.currency.starCoins -= coinRequired;
+
+    // 判定成功
+    const success = Math.random() < successRate;
+
+    if (success) {
+      skill.evolutionLevel += 1;
+      this.events.emit('skill:evolved', { skillId, level: skill.evolutionLevel, success: true });
+      return { success: true, newLevel: skill.evolutionLevel };
+    } else {
+      this.events.emit('skill:evolveFailed', { skillId, level: skill.evolutionLevel });
+      return { success: false, newLevel: skill.evolutionLevel };
+    }
+  }
+
+  /**
+   * 获取进化信息
+   */
+  getEvolutionInfo(skillId: string): {
+    level: number;
+    maxLevel: number;
+    essenceRequired: number;
+    coinRequired: number;
+    successRate: number;
+    canEvolve: boolean;
+  } | null {
+    const skill = this.state.skills[skillId];
+    if (!skill || skill.status !== 'learned') return null;
+
+    const essenceRequired = (skill.evolutionLevel + 1) * 5;
+    const coinRequired = (skill.evolutionLevel + 1) * 1000000;
+    const successRate = Math.max(0.10, 1.0 - skill.evolutionLevel * 0.02);
+
+    const essenceItem = this.state.inventory.items['evolution_essence'];
+    const hasEssence = (essenceItem?.quantity ?? 0) >= essenceRequired;
+    const hasCoins = this.state.currency.starCoins >= coinRequired;
+
+    return {
+      level: skill.evolutionLevel,
+      maxLevel: 10,
+      essenceRequired,
+      coinRequired,
+      successRate,
+      canEvolve: skill.evolutionLevel < 10 && hasEssence && hasCoins,
+    };
+  }
+
+  /**
    * 获取技能修炼信息
    */
   getTrainingInfo(skillId: string): { level: number; maxLevel: number; fragments: number; required: number; canTrain: boolean } | null {

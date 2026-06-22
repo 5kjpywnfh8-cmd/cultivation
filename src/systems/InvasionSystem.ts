@@ -1,0 +1,275 @@
+/**
+ * 星渊仙途 - 入侵防御系统
+ *
+ * 职责：
+ * - 入侵定时器（每30分钟触发一次）
+ * - 预警阶段（5分钟预警）
+ * - 入侵类型随机抽取（普通70%/精英20%/Boss10%）
+ * - 入侵怪物战斗结算
+ * - 奖惩机制
+ *
+ * 设计参考：06-战斗与Boss系统.md 4节
+ */
+
+import type { GameSystem } from '../core/GameLoop';
+import type { EventBus } from '../core/EventBus';
+import type { PlayerState, PlanetId } from '../core/GameState';
+
+/** 入侵类型 */
+type InvasionType = 'normal' | 'elite' | 'boss';
+
+/** 入侵配置 */
+interface InvasionConfig {
+  type: InvasionType;
+  monsterCount: number;
+  monsterHpMul: number;
+  monsterAtkMul: number;
+  rewardMul: number;
+}
+
+/** 入侵状态 */
+interface InvasionState {
+  active: boolean;
+  planetId: PlanetId | null;
+  type: InvasionType;
+  monsters: Array<{ id: string; hp: number; maxHp: number; attack: number }>;
+  rewards: Record<string, number>;
+  spiritStones: number;
+  waveCount: number;
+}
+
+/** 入侵类型配置 */
+const INVASION_TYPES: Record<InvasionType, InvasionConfig> = {
+  normal: { type: 'normal', monsterCount: 3, monsterHpMul: 1.0, monsterAtkMul: 1.0, rewardMul: 1.0 },
+  elite: { type: 'elite', monsterCount: 2, monsterHpMul: 1.5, monsterAtkMul: 1.3, rewardMul: 1.5 },
+  boss: { type: 'boss', monsterCount: 1, monsterHpMul: 3.0, monsterAtkMul: 2.0, rewardMul: 3.0 },
+};
+
+export class InvasionSystem implements GameSystem {
+  readonly name = 'Invasion';
+
+  private state: PlayerState;
+  private events: EventBus;
+
+  /** 入侵间隔（秒） */
+  private readonly INVASION_INTERVAL = 1800; // 30分钟
+  /** 下次入侵时间 */
+  private nextInvasionAt = 0;
+  /** 当前入侵状态 */
+  private currentInvasion: InvasionState | null = null;
+
+  constructor(state: PlayerState, events: EventBus) {
+    this.state = state;
+    this.events = events;
+  }
+
+  /**
+   * 每帧更新
+   */
+  update(dt: number): void {
+    const now = Date.now() / 1000;
+
+    // 检查是否触发入侵
+    if (!this.currentInvasion && now >= this.nextInvasionAt) {
+      this.triggerInvasion();
+    }
+
+    // 处理入侵战斗
+    if (this.currentInvasion?.active) {
+      this.processInvasionCombat(dt);
+    }
+  }
+
+  /**
+   * 触发入侵
+   */
+  private triggerInvasion(): void {
+    // 随机选择已解锁星球
+    const unlockedPlanets = Object.entries(this.state.planets)
+      .filter(([_, p]) => p.unlocked)
+      .map(([id]) => id as PlanetId);
+
+    if (unlockedPlanets.length === 0) return;
+
+    const planetId = unlockedPlanets[Math.floor(Math.random() * unlockedPlanets.length)];
+    if (!planetId) return;
+
+    // 随机入侵类型
+    const roll = Math.random();
+    let type: InvasionType;
+    if (roll < 0.7) type = 'normal';
+    else if (roll < 0.9) type = 'elite';
+    else type = 'boss';
+
+    const config = INVASION_TYPES[type];
+
+    // 生成怪物
+    const monsters = [];
+    for (let i = 0; i < config.monsterCount; i++) {
+      const baseHp = 1000 + this.state.realm.level * 500;
+      const baseAtk = 50 + this.state.realm.level * 20;
+      monsters.push({
+        id: `invasion_${type}_${i}`,
+        hp: Math.floor(baseHp * config.monsterHpMul),
+        maxHp: Math.floor(baseHp * config.monsterHpMul),
+        attack: Math.floor(baseAtk * config.monsterAtkMul),
+      });
+    }
+
+    this.currentInvasion = {
+      active: true,
+      planetId,
+      type,
+      monsters,
+      rewards: {},
+      spiritStones: 0,
+      waveCount: this.state.planets[planetId]?.invasion?.wave ?? 0,
+    };
+
+    this.events.emit('invasion:started', { planetId, type });
+  }
+
+  /**
+   * 处理入侵战斗
+   */
+  private processInvasionCombat(dt: number): void {
+    if (!this.currentInvasion) return;
+
+    // 玩家自动攻击
+    const playerAttack = typeof this.state.stats.attack === 'number' ? this.state.stats.attack : 1;
+
+    for (const monster of this.currentInvasion.monsters) {
+      if (monster.hp <= 0) continue;
+
+      // 玩家造成伤害
+      const damage = Math.max(1, playerAttack - monster.attack * 0.1);
+      monster.hp = Math.max(0, monster.hp - damage * dt);
+
+      // 怪物反击
+      if (monster.hp > 0) {
+        const monsterDamage = Math.max(1, monster.attack - (typeof this.state.stats.defense === 'number' ? this.state.stats.defense : 0) * 0.5);
+        this.state.stats.currentHp = Math.max(0, (typeof this.state.stats.currentHp === 'number' ? this.state.stats.currentHp : 0) - monsterDamage * dt);
+      }
+    }
+
+    // 检查是否胜利
+    const allDead = this.currentInvasion.monsters.every(m => m.hp <= 0);
+    if (allDead) {
+      this.onInvasionVictory();
+    }
+
+    // 检查玩家是否死亡
+    if ((typeof this.state.stats.currentHp === 'number' ? this.state.stats.currentHp : 0) <= 0) {
+      this.onInvasionDefeat();
+    }
+  }
+
+  /**
+   * 入侵胜利
+   */
+  private onInvasionVictory(): void {
+    if (!this.currentInvasion) return;
+
+    const config = INVASION_TYPES[this.currentInvasion.type];
+    const waveMultiplier = this.getWaveMultiplier((this.currentInvasion.waveCount ?? 0) + 1);
+
+    // 奖励
+    const rewards: Record<string, number> = {
+      starCoins: Math.floor((500 + this.state.realm.level * 100) * config.rewardMul * waveMultiplier),
+    };
+    const spiritStones = Math.floor((2 + this.state.realm.level) * config.rewardMul * waveMultiplier);
+
+    // 发放奖励
+    this.state.currency.starCoins += rewards.starCoins ?? 0;
+    this.state.currency.spiritStones += spiritStones;
+
+    // 更新波次
+    const planet = this.state.planets[this.currentInvasion.planetId!];
+    if (planet) {
+      planet.invasion.wave += 1;
+      planet.invasion.defenseSuccessCount += 1;
+    }
+
+    this.events.emit('invasion:victory', {
+      planetId: this.currentInvasion.planetId,
+      type: this.currentInvasion.type,
+      rewards,
+      spiritStones,
+    });
+
+    this.currentInvasion = null;
+    this.nextInvasionAt = Date.now() / 1000 + this.INVASION_INTERVAL;
+  }
+
+  /**
+   * 入侵失败
+   */
+  private onInvasionDefeat(): void {
+    if (!this.currentInvasion) return;
+
+    // 惩罚：损失10%星币
+    const penalty = Math.floor(this.state.currency.starCoins * 0.1);
+    this.state.currency.starCoins = Math.max(0, this.state.currency.starCoins - penalty);
+
+    this.events.emit('invasion:defeat', {
+      planetId: this.currentInvasion.planetId,
+      type: this.currentInvasion.type,
+      penalty,
+    });
+
+    this.currentInvasion = null;
+    this.nextInvasionAt = Date.now() / 1000 + this.INVASION_INTERVAL;
+  }
+
+  /**
+   * 获取连续防御波次奖励倍率
+   */
+  private getWaveMultiplier(waveCount: number): number {
+    if (waveCount >= 50) return 3.0;
+    if (waveCount >= 20) return 2.0;
+    if (waveCount >= 10) return 1.5;
+    if (waveCount >= 5) return 1.2;
+    return 1.0;
+  }
+
+  /**
+   * 获取入侵状态
+   */
+  getInvasionStatus(): {
+    active: boolean;
+    planetId: PlanetId | null;
+    type: InvasionType | null;
+    monsterCount: number;
+    monsterHpPercent: number;
+    nextInvasionIn: number;
+  } {
+    if (this.currentInvasion) {
+      const totalHp = this.currentInvasion.monsters.reduce((sum, m) => sum + m.maxHp, 0);
+      const currentHp = this.currentInvasion.monsters.reduce((sum, m) => sum + m.hp, 0);
+      return {
+        active: true,
+        planetId: this.currentInvasion.planetId,
+        type: this.currentInvasion.type,
+        monsterCount: this.currentInvasion.monsters.length,
+        monsterHpPercent: totalHp > 0 ? currentHp / totalHp : 0,
+        nextInvasionIn: 0,
+      };
+    }
+
+    return {
+      active: false,
+      planetId: null,
+      type: null,
+      monsterCount: 0,
+      monsterHpPercent: 0,
+      nextInvasionIn: Math.max(0, this.nextInvasionAt - Date.now() / 1000),
+    };
+  }
+
+  /**
+   * 手动触发入侵（管理员命令）
+   */
+  forceInvasion(): void {
+    this.nextInvasionAt = 0;
+  }
+}
