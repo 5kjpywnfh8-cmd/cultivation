@@ -92,6 +92,7 @@ const nextStreakReward = computed(() => {
 });
 
 function getProgress(quest: DailyQuest): number {
+  if (quest.config.count <= 0) return 0;
   return Math.min(100, (quest.progress / quest.config.count) * 100);
 }
 
