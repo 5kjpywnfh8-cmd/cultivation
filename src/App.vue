@@ -43,6 +43,8 @@ import ProductionPanel from './ui/ProductionPanel.vue';
 import { AdminSystem } from './systems/AdminSystem';
 // 词条系统
 import { AffixSystem } from './systems/AffixSystem';
+// 套装系统
+import { SetBonusSystem } from './systems/SetBonusSystem';
 // 灵田系统
 import { FarmSystem } from './systems/FarmSystem';
 import FarmPanel from './ui/FarmPanel.vue';
@@ -98,10 +100,12 @@ const resourceSystem = new ResourceSystem(
   planetData.planets,
 );
 const affixSystem = new AffixSystem(state.value, events);
+const setBonusSystem = new SetBonusSystem(state.value);
 const equipmentSystem = new EquipmentSystem(
   state.value, events,
   equipmentTemplates.templates as Record<string, { id: string; name: string; slot: 'weapon' | 'helmet' | 'armor' | 'gauntlet' | 'boot' | 'talisman'; realm: string; requiredMaterials: Record<string, number>; requiredStarCoins: number }>,
   affixSystem,
+  setBonusSystem,
 );
 const enhanceSystem = new EnhanceSystem(state.value, events, enhanceData, affixSystem);
 const combatSystem = new CombatSystem(

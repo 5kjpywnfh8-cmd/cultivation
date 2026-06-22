@@ -175,7 +175,14 @@ export class SkillSystem implements GameSystem {
   /**
    * 释放主动技能
    */
-  useSkill(skillId: string): { damage: number; effects: string[] } | null {
+  /**
+   * 使用主动技能
+   *
+   * @param skillId 技能ID
+   * @param defenderDefense 防御方防御力（怪物/Boss）
+   * @param defenderLevel 防御方等级
+   */
+  useSkill(skillId: string, defenderDefense = 0, defenderLevel = 1): { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> } | null {
     const config = this.skillConfigs[skillId];
     if (!config || config.type !== 'active') return null;
 
@@ -189,26 +196,50 @@ export class SkillSystem implements GameSystem {
     // 检查冷却
     if (Date.now() < skill.cooldownEndsAt) return null;
 
-    // 计算伤害
-    const attack = this.state.stats.attack;
+    // 计算伤害（使用完整战斗公式）
+    const attack = typeof this.state.stats.attack === 'number' ? this.state.stats.attack : 1;
+    const critRate = this.state.stats.critRate ?? 0;
+    const critDamage = this.state.stats.critDamage ?? 0;
+    const penetration = this.state.stats.penetration ?? 0;
     const multiplier = config.damageMultiplier ?? 1.0;
-    const damage = Math.floor(attack * multiplier);
+
+    // 穿透（软上限30%、硬上限75%）
+    const effectivePenetration = Math.min(penetration, 0.75);
+    const effectiveDefense = defenderDefense * (1 - effectivePenetration);
+
+    // 减伤率
+    const reductionRate = effectiveDefense / (effectiveDefense + 1000 + defenderLevel * 50);
+
+    // 暴击率（软上限30%、硬上限80%）
+    const effectiveCritRate = Math.min(critRate, 0.80);
+    const isCrit = Math.random() < effectiveCritRate;
+
+    // 暴击伤害（软上限100%、硬上限300%）
+    const effectiveCritDmg = Math.min(critDamage, 3.00);
+    const critMultiplier = isCrit ? (1.5 + effectiveCritDmg) : 1.0;
+
+    // 最终伤害
+    let damage = attack * multiplier * (1 - reductionRate) * critMultiplier;
+    damage = Math.max(attack * 0.01, damage);
+    damage = Math.floor(damage);
 
     // 设置冷却
     const cdr = this.getCooldownReduction();
     const finalCd = config.cooldown * (1 - Math.min(cdr, 0.5));
     skill.cooldownEndsAt = Date.now() + finalCd * 1000;
 
-    // 应用特效
+    // 收集特效数据（返回结构化数据，由调用方应用到目标）
     const effects: string[] = [];
+    const effectData: Array<{ type: string; value: number }> = [];
     if (config.effects) {
       for (const [effect, value] of Object.entries(config.effects)) {
         effects.push(`${effect}: ${value}`);
+        effectData.push({ type: effect, value });
       }
     }
 
-    this.events.emit('skill:used', { skillId, damage, effects });
-    return { damage, effects };
+    this.events.emit('skill:used', { skillId, damage, isCrit, effects });
+    return { damage, isCrit, effects, effectData } as { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> };
   }
 
   /**

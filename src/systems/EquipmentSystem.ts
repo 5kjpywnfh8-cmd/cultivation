@@ -13,6 +13,7 @@
 
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
+import type { SetBonusSystem } from './SetBonusSystem';
 import type {
   PlayerState, Equipment, EquipmentSlot, EquipmentQuality,
 } from '../core/GameState';
@@ -80,6 +81,7 @@ export class EquipmentSystem implements GameSystem {
   private templates: Record<string, EquipmentTemplateConfig>;
   private uuidCounter = 0;
   private affixSystem: AffixSystem | null = null;
+  private setBonusSystem: SetBonusSystem | null = null;
   /** 被动技能加成回调（由外部注入） */
   getPassiveBonus: ((effectType: string) => number) | null = null;
 
@@ -88,11 +90,13 @@ export class EquipmentSystem implements GameSystem {
     events: EventBus,
     templates: Record<string, EquipmentTemplateConfig>,
     affixSystem?: AffixSystem,
+    setBonusSystem?: SetBonusSystem,
   ) {
     this.state = state;
     this.events = events;
     this.templates = templates;
     this.affixSystem = affixSystem ?? null;
+    this.setBonusSystem = setBonusSystem ?? null;
   }
 
   update(_dt: number): void {}
@@ -106,6 +110,13 @@ export class EquipmentSystem implements GameSystem {
   craft(templateId: string): Equipment | null {
     const template = this.templates[templateId];
     if (!template) return null;
+
+    // 检查蓝图需求（如果有 requiredBlueprint 字段）
+    const templateWithBlueprint = template as { requiredBlueprint?: string };
+    if (templateWithBlueprint.requiredBlueprint) {
+      const blueprint = this.state.inventory.items[templateWithBlueprint.requiredBlueprint];
+      if (!blueprint || blueprint.quantity < 1) return null;
+    }
 
     // 检查材料
     for (const [matId, amount] of Object.entries(template.requiredMaterials)) {
@@ -375,6 +386,17 @@ export class EquipmentSystem implements GameSystem {
       finalAttack = Math.floor(finalAttack * (1 + atkBonus + allBonus));
       finalDefense = Math.floor(finalDefense * (1 + defBonus + allBonus));
       finalHp = Math.floor(finalHp * (1 + hpBonus + allBonus));
+    }
+
+    // 套装效果加成
+    if (this.setBonusSystem) {
+      const setStats = this.setBonusSystem.getSetBonusStats();
+      const atkPct = setStats.atkPct ?? 0;
+      const defPct = setStats.defPct ?? 0;
+      const hpPct = setStats.hpPct ?? 0;
+      finalAttack = Math.floor(finalAttack * (1 + atkPct));
+      finalDefense = Math.floor(finalDefense * (1 + defPct));
+      finalHp = Math.floor(finalHp * (1 + hpPct));
     }
 
     this.state.stats.attack = finalAttack;
