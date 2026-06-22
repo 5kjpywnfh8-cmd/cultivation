@@ -71,7 +71,8 @@ import { DefenseSystem } from './systems/DefenseSystem';
 import DefensePanel from './ui/DefensePanel.vue';
 // 套装面板
 import SetBonusPanel from './ui/SetBonusPanel.vue';
-// 成就面板
+// 成就系统
+import { AchievementSystem } from './systems/AchievementSystem';
 import AchievementPanel from './ui/AchievementPanel.vue';
 // 天气面板
 import WeatherPanel from './ui/WeatherPanel.vue';
@@ -174,6 +175,8 @@ const invasionSystem = new InvasionSystem(state.value, events);
 const dailyQuestSystem = new DailyQuestSystem(state.value, events);
 // 防御设施系统
 const defenseSystem = new DefenseSystem(state.value, events);
+// 成就系统
+const achievementSystem = new AchievementSystem(state.value, events);
 
 // ==================== UI 状态 ====================
 
@@ -820,8 +823,8 @@ onUnmounted(() => {
       />
       <AchievementPanel
         v-if="currentRoute === 'achievement'"
-        :achievements="[]"
-        :titles="[]"
+        :achievements="achievementSystem.getAchievements()"
+        :titles="achievementSystem.getTitles()"
       />
       <WeatherPanel
         v-if="currentRoute === 'weather'"

@@ -19,24 +19,24 @@
     <div class="achievement-list">
       <div
         v-for="achievement in filteredAchievements"
-        :key="achievement.id"
+        :key="achievement.config.id"
         class="achievement-card"
         :class="{ completed: achievement.completed }"
       >
-        <div class="achievement-icon">{{ achievement.icon }}</div>
+        <div class="achievement-icon">{{ achievement.config.icon }}</div>
         <div class="achievement-info">
-          <div class="achievement-name">{{ achievement.name }}</div>
-          <div class="achievement-desc">{{ achievement.description }}</div>
+          <div class="achievement-name">{{ achievement.config.name }}</div>
+          <div class="achievement-desc">{{ achievement.config.description }}</div>
           <div class="achievement-progress">
             <div class="progress-bar">
               <div class="progress-fill" :style="{ width: getProgress(achievement) + '%' }"></div>
             </div>
-            <span class="progress-text">{{ achievement.current }}/{{ achievement.target }}</span>
+            <span class="progress-text">{{ achievement.progress }}/{{ achievement.config.thresholds[2] }}</span>
           </div>
         </div>
         <div class="achievement-reward">
           <span v-if="achievement.completed" class="reward-badge">✅</span>
-          <span v-else class="reward-preview">+{{ achievement.reward }}%</span>
+          <span v-else class="stage-badge">{{ achievement.stage }}/3</span>
         </div>
       </div>
 
@@ -51,12 +51,12 @@
       <div class="title-list">
         <div
           v-for="title in titles"
-          :key="title.id"
+          :key="title.config.id"
           class="title-item"
           :class="{ unlocked: title.unlocked, equipped: title.equipped }"
         >
-          <span class="title-name">{{ title.name }}</span>
-          <span v-if="title.unlocked && !title.equipped" class="equip-btn" @click="$emit('equipTitle', title.id)">装备</span>
+          <span class="title-name">{{ title.config.name }}</span>
+          <span v-if="title.unlocked && !title.equipped" class="equip-btn" @click="$emit('equipTitle', title.config.id)">装备</span>
           <span v-if="title.equipped" class="equipped-badge">已装备</span>
         </div>
       </div>
@@ -68,20 +68,26 @@
 import { ref, computed } from 'vue';
 
 interface Achievement {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  category: string;
-  current: number;
-  target: number;
-  reward: number;
+  config: {
+    id: string;
+    name: string;
+    description: string;
+    icon: string;
+    category: string;
+    thresholds: [number, number, number];
+    rewardPerStage: number;
+  };
+  progress: number;
+  stage: number;
   completed: boolean;
 }
 
 interface Title {
-  id: string;
-  name: string;
+  config: {
+    id: string;
+    name: string;
+    description: string;
+  };
   unlocked: boolean;
   equipped: boolean;
 }
@@ -110,12 +116,13 @@ const categories = [
 
 const filteredAchievements = computed(() => {
   if (currentCategory.value === 'all') return props.achievements;
-  return props.achievements.filter(a => a.category === currentCategory.value);
+  return props.achievements.filter(a => a.config.category === currentCategory.value);
 });
 
 function getProgress(achievement: Achievement): number {
-  if (achievement.target <= 0) return 0;
-  return Math.min(100, (achievement.current / achievement.target) * 100);
+  const maxTarget = achievement.config.thresholds[2];
+  if (maxTarget <= 0) return 0;
+  return Math.min(100, (achievement.progress / maxTarget) * 100);
 }
 </script>
 
