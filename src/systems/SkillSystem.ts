@@ -66,6 +66,7 @@ export class SkillSystem implements GameSystem {
       name: config.name,
       type: config.type,
       status: 'learned',
+      trainLevel: 0,
       evolutionLevel: 0,
       fragmentCount: 0,
       fragmentRequired: 0,
@@ -91,10 +92,10 @@ export class SkillSystem implements GameSystem {
     if (!skill || skill.status !== 'learned') return false;
 
     // 最高修炼等级 10
-    if (skill.evolutionLevel >= 10) return false;
+    if (skill.trainLevel >= 10) return false;
 
     // 计算需要的残页数（每级递增：10/20/30/.../100）
-    const required = (skill.evolutionLevel + 1) * 10;
+    const required = (skill.trainLevel + 1) * 10;
 
     // 检查残页
     const fragmentId = `skill_fragment_${skillId}`;
@@ -107,10 +108,10 @@ export class SkillSystem implements GameSystem {
       delete this.state.inventory.items[fragmentId];
     }
 
-    // 提升等级
-    skill.evolutionLevel += 1;
+    // 提升修炼等级
+    skill.trainLevel += 1;
 
-    this.events.emit('skill:trained', { skillId, level: skill.evolutionLevel });
+    this.events.emit('skill:trained', { skillId, level: skill.trainLevel });
     return true;
   }
 
@@ -206,16 +207,16 @@ export class SkillSystem implements GameSystem {
     const skill = this.state.skills[skillId];
     if (!skill || skill.status !== 'learned') return null;
 
-    const required = (skill.evolutionLevel + 1) * 10;
+    const required = (skill.trainLevel + 1) * 10;
     const fragmentId = `skill_fragment_${skillId}`;
     const fragments = this.state.inventory.items[fragmentId]?.quantity ?? 0;
 
     return {
-      level: skill.evolutionLevel,
+      level: skill.trainLevel,
       maxLevel: 10,
       fragments,
       required,
-      canTrain: skill.evolutionLevel < 10 && fragments >= required,
+      canTrain: skill.trainLevel < 10 && fragments >= required,
     };
   }
 

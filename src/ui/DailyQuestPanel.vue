@@ -6,7 +6,8 @@
     <div class="streak-info">
       <span class="streak-label">连续完成：</span>
       <span class="streak-count">{{ streak }}天</span>
-      <span class="next-reward">下次奖励：{{ nextStreakReward }}天</span>
+      <span v-if="nextStreakReward" class="next-reward">下次奖励：{{ nextStreakReward }}天</span>
+      <span v-else class="next-reward complete">已全部达成</span>
     </div>
 
     <!-- 任务列表 -->
@@ -87,7 +88,7 @@ defineEmits<{
 
 const nextStreakReward = computed(() => {
   const rewards = [3, 7, 14, 30];
-  return rewards.find(r => r > props.streak) ?? 30;
+  return rewards.find(r => r > props.streak) ?? null;
 });
 
 function getProgress(quest: DailyQuest): number {
@@ -141,6 +142,10 @@ function formatTime(seconds: number): string {
   margin-left: auto;
   color: #888;
   font-size: 11px;
+}
+
+.next-reward.complete {
+  color: #80ff80;
 }
 
 .quest-card {

@@ -109,15 +109,19 @@ export class DailyQuestSystem implements GameSystem {
    * 刷新每日任务
    */
   private refreshQuests(): void {
-    // 检查连续完成
-    if (this.quests.length > 0 && this.quests.every(q => q.completed)) {
+    // 检查连续完成（必须全部领取才算完成）
+    if (this.quests.length > 0 && this.quests.every(q => q.claimed)) {
       this.streak += 1;
     } else {
       this.streak = 0;
     }
 
-    // 随机抽取3个任务
-    const shuffled = [...QUEST_POOL].sort(() => Math.random() - 0.5);
+    // Fisher-Yates 洗牌（均匀分布）
+    const shuffled = [...QUEST_POOL];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+    }
     this.quests = shuffled.slice(0, 3).map((config, index) => ({
       id: `daily_${Date.now()}_${index}`,
       config,

@@ -136,7 +136,7 @@ export class InvasionSystem implements GameSystem {
     if (!this.currentInvasion) return;
 
     // 玩家自动攻击
-    const playerAttack = typeof this.state.stats.attack === 'number' ? this.state.stats.attack : 1;
+    const playerAttack = this.state.stats.attack;
 
     for (const monster of this.currentInvasion.monsters) {
       if (monster.hp <= 0) continue;
@@ -147,19 +147,16 @@ export class InvasionSystem implements GameSystem {
 
       // 怪物反击
       if (monster.hp > 0) {
-        const monsterDamage = Math.max(1, monster.attack - (typeof this.state.stats.defense === 'number' ? this.state.stats.defense : 0) * 0.5);
-        this.state.stats.currentHp = Math.max(0, (typeof this.state.stats.currentHp === 'number' ? this.state.stats.currentHp : 0) - monsterDamage * dt);
+        const monsterDamage = Math.max(1, monster.attack - this.state.stats.defense * 0.5);
+        this.state.stats.currentHp = Math.max(0, this.state.stats.currentHp - monsterDamage * dt);
       }
     }
 
-    // 检查是否胜利
+    // 检查胜负（互斥，优先判定胜利）
     const allDead = this.currentInvasion.monsters.every(m => m.hp <= 0);
     if (allDead) {
       this.onInvasionVictory();
-    }
-
-    // 检查玩家是否死亡
-    if ((typeof this.state.stats.currentHp === 'number' ? this.state.stats.currentHp : 0) <= 0) {
+    } else if (this.state.stats.currentHp <= 0) {
       this.onInvasionDefeat();
     }
   }

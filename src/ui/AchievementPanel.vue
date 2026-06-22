@@ -114,6 +114,7 @@ const filteredAchievements = computed(() => {
 });
 
 function getProgress(achievement: Achievement): number {
+  if (achievement.target <= 0) return 0;
   return Math.min(100, (achievement.current / achievement.target) * 100);
 }
 </script>

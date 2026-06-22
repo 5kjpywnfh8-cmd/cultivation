@@ -73,6 +73,7 @@ export interface Skill {
   name: string;
   type: SkillType;
   status: SkillStatus;
+  trainLevel: number;
   evolutionLevel: number;
   fragmentCount: number;
   fragmentRequired: number;
