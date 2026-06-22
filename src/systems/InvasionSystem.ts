@@ -38,11 +38,11 @@ interface InvasionState {
   waveCount: number;
 }
 
-/** 入侵类型配置 */
+/** 入侵类型配置（按设计文档 06-战斗与Boss系统.md） */
 const INVASION_TYPES: Record<InvasionType, InvasionConfig> = {
   normal: { type: 'normal', monsterCount: 3, monsterHpMul: 1.0, monsterAtkMul: 1.0, rewardMul: 1.0 },
-  elite: { type: 'elite', monsterCount: 2, monsterHpMul: 1.5, monsterAtkMul: 1.3, rewardMul: 1.5 },
-  boss: { type: 'boss', monsterCount: 1, monsterHpMul: 3.0, monsterAtkMul: 2.0, rewardMul: 3.0 },
+  elite: { type: 'elite', monsterCount: 2, monsterHpMul: 1.5, monsterAtkMul: 1.5, rewardMul: 1.5 },
+  boss: { type: 'boss', monsterCount: 1, monsterHpMul: 2.0, monsterAtkMul: 2.0, rewardMul: 3.0 },
 };
 
 export class InvasionSystem implements GameSystem {
@@ -170,11 +170,16 @@ export class InvasionSystem implements GameSystem {
     const config = INVASION_TYPES[this.currentInvasion.type];
     const waveMultiplier = this.getWaveMultiplier((this.currentInvasion.waveCount ?? 0) + 1);
 
-    // 奖励
+    // 奖励（按设计文档：starCoins = 境界等级 * 200/500/1000）
+    const baseStarCoins = this.state.realm.level * (this.currentInvasion.type === 'boss' ? 1000 : this.currentInvasion.type === 'elite' ? 500 : 200);
     const rewards: Record<string, number> = {
-      starCoins: Math.floor((500 + this.state.realm.level * 100) * config.rewardMul * waveMultiplier),
+      starCoins: Math.floor(baseStarCoins * config.rewardMul * waveMultiplier),
     };
-    const spiritStones = Math.floor((2 + this.state.realm.level) * config.rewardMul * waveMultiplier);
+
+    // 灵石奖励（normal: 1-2, elite: 3-5, boss: 8-12）
+    const spiritRanges: Record<InvasionType, [number, number]> = { normal: [1, 2], elite: [3, 5], boss: [8, 12] };
+    const [minSS, maxSS] = spiritRanges[this.currentInvasion.type];
+    const spiritStones = Math.floor((minSS + Math.floor(Math.random() * (maxSS - minSS + 1))) * waveMultiplier);
 
     // 发放奖励
     this.state.currency.starCoins += rewards.starCoins ?? 0;
@@ -204,9 +209,12 @@ export class InvasionSystem implements GameSystem {
   private onInvasionDefeat(): void {
     if (!this.currentInvasion) return;
 
-    // 惩罚：损失10%星币
-    const penalty = Math.floor(this.state.currency.starCoins * 0.1);
+    // 惩罚：损失30%星币（按设计文档）
+    const penalty = Math.floor(this.state.currency.starCoins * 0.3);
     this.state.currency.starCoins = Math.max(0, this.state.currency.starCoins - penalty);
+
+    // 失败后下次入侵缩短到15分钟
+    this.nextInvasionAt = Date.now() / 1000 + 900;
 
     this.events.emit('invasion:defeat', {
       planetId: this.currentInvasion.planetId,

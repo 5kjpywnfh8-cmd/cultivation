@@ -266,9 +266,8 @@ export class SkillSystem implements GameSystem {
    *
    * @param skillId 技能ID
    * @param defenderDefense 防御方防御力（怪物/Boss）
-   * @param defenderLevel 防御方等级
    */
-  useSkill(skillId: string, defenderDefense = 0, defenderLevel = 1): { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> } | null {
+  useSkill(skillId: string, defenderDefense = 0): { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> } | null {
     const config = this.skillConfigs[skillId];
     if (!config || config.type !== 'active') return null;
 
@@ -283,18 +282,23 @@ export class SkillSystem implements GameSystem {
     if (Date.now() < skill.cooldownEndsAt) return null;
 
     // 计算伤害（使用完整战斗公式）
-    const attack = typeof this.state.stats.attack === 'number' ? this.state.stats.attack : 1;
+    const attack = this.state.stats.attack;
     const critRate = this.state.stats.critRate ?? 0;
     const critDamage = this.state.stats.critDamage ?? 0;
     const penetration = this.state.stats.penetration ?? 0;
-    const multiplier = config.damageMultiplier ?? 1.0;
+    const baseMultiplier = config.damageMultiplier ?? 1.0;
+
+    // 进化加成：倍率 +20%/级
+    const evolutionBonus = 1 + skill.evolutionLevel * 0.2;
+    const multiplier = baseMultiplier * evolutionBonus;
 
     // 穿透（软上限30%、硬上限75%）
     const effectivePenetration = Math.min(penetration, 0.75);
     const effectiveDefense = defenderDefense * (1 - effectivePenetration);
 
-    // 减伤率
-    const reductionRate = effectiveDefense / (effectiveDefense + 1000 + defenderLevel * 50);
+    // 减伤率（使用攻击方等级）
+    const attackerLevel = this.state.realm.level;
+    const reductionRate = effectiveDefense / (effectiveDefense + 1000 + attackerLevel * 50);
 
     // 暴击率（软上限30%、硬上限80%）
     const effectiveCritRate = Math.min(critRate, 0.80);
@@ -309,9 +313,10 @@ export class SkillSystem implements GameSystem {
     damage = Math.max(attack * 0.01, damage);
     damage = Math.floor(damage);
 
-    // 设置冷却
+    // 设置冷却（进化减少冷却：-1%/级，最低50%）
     const cdr = this.getCooldownReduction();
-    const finalCd = config.cooldown * (1 - Math.min(cdr, 0.5));
+    const evolutionCdr = Math.min(skill.evolutionLevel * 0.01, 0.5);
+    const finalCd = config.cooldown * (1 - Math.min(cdr + evolutionCdr, 0.5));
     skill.cooldownEndsAt = Date.now() + finalCd * 1000;
 
     // 收集特效数据（返回结构化数据，由调用方应用到目标）

@@ -36,31 +36,31 @@ interface DailyQuest {
   claimed: boolean;
 }
 
-/** 任务池 */
+/** 任务池（奖励基数，实际奖励 = 基数 * 境界等级） */
 const QUEST_POOL: DailyQuestConfig[] = [
-  { type: 'gather', name: '采集达人', description: '采集任意资源{count}次', target: 'any_gather', count: 50, rewards: { starCoins: 5000 } },
-  { type: 'gather', name: '矿石收集', description: '采集矿石{count}个', target: 'ore', count: 30, rewards: { starCoins: 3000 } },
-  { type: 'gather', name: '灵草采集', description: '采集灵草{count}个', target: 'herb', count: 20, rewards: { starCoins: 3000 } },
-  { type: 'produce', name: '生产能手', description: '生产物品{count}次', target: 'any_produce', count: 10, rewards: { starCoins: 4000 } },
-  { type: 'produce', name: '炼丹师', description: '炼制丹药{count}颗', target: 'pill', count: 5, rewards: { starCoins: 5000 } },
-  { type: 'combat', name: '怪物猎人', description: '击杀怪物{count}只', target: 'any_kill', count: 100, rewards: { starCoins: 6000 } },
-  { type: 'combat', name: '精英猎杀', description: '击杀精英怪物{count}只', target: 'elite_kill', count: 10, rewards: { starCoins: 8000 } },
-  { type: 'boss', name: 'Boss猎手', description: '击杀Boss{count}次', target: 'any_boss', count: 3, rewards: { spiritStones: 5 } },
-  { type: 'boss', name: 'Boss速通', description: '在60秒内击杀Boss', target: 'boss_speed', count: 1, rewards: { spiritStones: 10 } },
-  { type: 'dungeon', name: '副本探索', description: '通关副本{count}次', target: 'any_dungeon', count: 3, rewards: { starCoins: 5000 } },
-  { type: 'dungeon', name: '深渊挑战', description: '深渊裂隙通关{count}层', target: 'abyss_floor', count: 5, rewards: { spiritStones: 5 } },
-  { type: 'enhance', name: '强化大师', description: '强化装备{count}次', target: 'any_enhance', count: 5, rewards: { starCoins: 4000 } },
-  { type: 'enhance', name: '强化成功', description: '强化成功{count}次', target: 'enhance_success', count: 3, rewards: { starCoins: 6000 } },
-  { type: 'alchemy', name: '炼丹新手', description: '炼制丹药{count}炉', target: 'any_alchemy', count: 3, rewards: { starCoins: 3000 } },
-  { type: 'alchemy', name: '丹药收藏', description: '收集{count}种不同丹药', target: 'pill_types', count: 3, rewards: { starCoins: 5000 } },
+  { type: 'gather', name: '采集达人', description: '采集任意资源{count}次', target: 'any_gather', count: 50, rewards: { starCoins: 500 } },
+  { type: 'gather', name: '矿石收集', description: '采集矿石{count}个', target: 'ore', count: 30, rewards: { starCoins: 500 } },
+  { type: 'gather', name: '灵草采集', description: '采集灵草{count}个', target: 'herb', count: 20, rewards: { starCoins: 500 } },
+  { type: 'produce', name: '生产能手', description: '生产物品{count}次', target: 'any_produce', count: 10, rewards: { starCoins: 500 } },
+  { type: 'produce', name: '炼丹师', description: '炼制丹药{count}颗', target: 'pill', count: 5, rewards: { starCoins: 500 } },
+  { type: 'combat', name: '怪物猎人', description: '击杀怪物{count}只', target: 'any_kill', count: 100, rewards: { starCoins: 500 } },
+  { type: 'combat', name: '精英猎杀', description: '击杀精英怪物{count}只', target: 'elite_kill', count: 10, rewards: { starCoins: 500 } },
+  { type: 'boss', name: 'Boss猎手', description: '击杀Boss{count}次', target: 'any_boss', count: 3, rewards: { starCoins: 800 } },
+  { type: 'boss', name: 'Boss速通', description: '在60秒内击杀Boss', target: 'boss_speed', count: 1, rewards: { starCoins: 800 } },
+  { type: 'dungeon', name: '副本探索', description: '通关副本{count}次', target: 'any_dungeon', count: 3, rewards: { starCoins: 800 } },
+  { type: 'dungeon', name: '深渊挑战', description: '深渊裂隙通关{count}层', target: 'abyss_floor', count: 5, rewards: { starCoins: 800 } },
+  { type: 'enhance', name: '强化大师', description: '强化装备{count}次', target: 'any_enhance', count: 5, rewards: { starCoins: 300 } },
+  { type: 'enhance', name: '强化成功', description: '强化成功{count}次', target: 'enhance_success', count: 3, rewards: { starCoins: 300 } },
+  { type: 'alchemy', name: '炼丹新手', description: '炼制丹药{count}炉', target: 'any_alchemy', count: 3, rewards: { starCoins: 500 } },
+  { type: 'alchemy', name: '丹药收藏', description: '收集{count}种不同丹药', target: 'pill_types', count: 3, rewards: { starCoins: 500 } },
 ];
 
-/** 连续完成奖励 */
+/** 连续完成奖励（按设计文档 08-主线任务系统.md） */
 const STREAK_REWARDS: Record<number, { spiritStones: number; items?: Record<string, number> }> = {
   3: { spiritStones: 5 },
   7: { spiritStones: 15, items: { enhancementStone: 10 } },
   14: { spiritStones: 30, items: { dao_fragment: 1 } },
-  30: { spiritStones: 80, items: { dao_fragment: 1, enhancementStone: 20 } },
+  30: { spiritStones: 80, items: { daoYun: 1 } },
 };
 
 export class DailyQuestSystem implements GameSystem {
@@ -155,9 +155,10 @@ export class DailyQuestSystem implements GameSystem {
     const quest = this.quests.find(q => q.id === questId);
     if (!quest || !quest.completed || quest.claimed) return false;
 
-    // 发放奖励
+    // 发放奖励（按境界等级缩放）
+    const realmLevel = this.state.realm.level;
     if (quest.config.rewards.starCoins) {
-      this.state.currency.starCoins += quest.config.rewards.starCoins;
+      this.state.currency.starCoins += quest.config.rewards.starCoins * realmLevel;
     }
     if (quest.config.rewards.spiritStones) {
       this.state.currency.spiritStones += quest.config.rewards.spiritStones;

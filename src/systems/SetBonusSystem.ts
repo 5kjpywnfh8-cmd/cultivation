@@ -22,15 +22,15 @@ interface SetBonusConfig {
   };
 }
 
-/** 套装效果定义（6套） */
+/** 套装效果定义（6套） - 按设计文档 04-装备系统.md */
 const SET_BONUSES: Record<string, SetBonusConfig> = {
   xuantie: {
     id: 'xuantie',
     name: '玄铁套装',
     pieces: {
       2: { atkPct: 0.10, defPct: 0.10 },
-      4: { critRate: 0.05, penetration: 0.05 },
-      6: { atkPct: 0.20, defPct: 0.15, hpPct: 0.15 },
+      4: { hpPct: 0.20, gatherSpeed: 0.15 },
+      6: { allStatsPct: 0.15, starYuanGain: 0.10 },
     },
   },
   hejin: {
@@ -38,44 +38,44 @@ const SET_BONUSES: Record<string, SetBonusConfig> = {
     name: '合金套装',
     pieces: {
       2: { atkPct: 0.12, defPct: 0.12 },
-      4: { critRate: 0.08, dodge: 0.05 },
-      6: { atkPct: 0.25, defPct: 0.20, hpPct: 0.20 },
+      4: { hpPct: 0.25, critRate: 0.03 },
+      6: { allStatsPct: 0.18, starYuanGain: 0.15, prodSpeed: 0.10 },
     },
   },
   youming: {
     id: 'youming',
     name: '幽冥套装',
     pieces: {
-      2: { atkPct: 0.15, penetration: 0.08 },
-      4: { critDmg: 0.20, critRate: 0.10 },
-      6: { atkPct: 0.30, penetration: 0.15, critDmg: 0.30 },
+      2: { atkPct: 0.15, defPct: 0.15 },
+      4: { hpPct: 0.30, critDmg: 0.15, penetration: 0.05 },
+      6: { allStatsPct: 0.20, starYuanGain: 0.20 },
     },
   },
   tianjing: {
     id: 'tianjing',
     name: '天晶套装',
     pieces: {
-      2: { defPct: 0.15, hpPct: 0.15 },
-      4: { dodge: 0.10, dmgReduction: 0.05 },
-      6: { defPct: 0.30, hpPct: 0.30, dodge: 0.15 },
+      2: { atkPct: 0.18, defPct: 0.18 },
+      4: { hpPct: 0.35, critRate: 0.05, critDmg: 0.20 },
+      6: { allStatsPct: 0.25, starYuanGain: 0.25, cdr: 0.10 },
     },
   },
   hundun: {
     id: 'hundun',
     name: '混沌套装',
     pieces: {
-      2: { atkPct: 0.18, defPct: 0.18 },
-      4: { critRate: 0.12, penetration: 0.12 },
-      6: { atkPct: 0.35, defPct: 0.35, hpPct: 0.35 },
+      2: { atkPct: 0.20, defPct: 0.20 },
+      4: { hpPct: 0.40, critRate: 0.08, penetration: 0.10 },
+      6: { allStatsPct: 0.30, starYuanGain: 0.30, skillDmg: 0.20, dmgReduction: 0.10 },
     },
   },
   tiandao: {
     id: 'tiandao',
     name: '天道套装',
     pieces: {
-      2: { atkPct: 0.20, defPct: 0.20 },
-      4: { critRate: 0.15, critDmg: 0.30 },
-      6: { atkPct: 0.40, defPct: 0.40, hpPct: 0.40 },
+      2: { atkPct: 0.25, defPct: 0.25 },
+      4: { hpPct: 0.50, critRate: 0.10, critDmg: 0.30, penetration: 0.15 },
+      6: { allStatsPct: 0.40, starYuanGain: 0.50, cdr: 0.15 },
     },
   },
 };
@@ -111,7 +111,8 @@ export class SetBonusSystem {
   }
 
   /**
-   * 获取当前激活的套装效果
+   * 获取当前激活的套装效果（所有层级叠加）
+   * 6件 = 2件 + 4件 + 6件 效果全部激活
    */
   getActiveBonuses(): Array<{ setId: string; name: string; pieces: number; bonus: Record<string, number> }> {
     const setCounts = this.getSetCounts();
@@ -121,17 +122,17 @@ export class SetBonusSystem {
       const config = SET_BONUSES[setId];
       if (!config) continue;
 
+      // 2件效果
+      if (count >= 2) {
+        active.push({ setId, name: config.name, pieces: 2, bonus: config.pieces[2] });
+      }
+      // 4件效果
+      if (count >= 4) {
+        active.push({ setId, name: config.name, pieces: 4, bonus: config.pieces[4] });
+      }
       // 6件效果
       if (count >= 6) {
         active.push({ setId, name: config.name, pieces: 6, bonus: config.pieces[6] });
-      }
-      // 4件效果
-      else if (count >= 4) {
-        active.push({ setId, name: config.name, pieces: 4, bonus: config.pieces[4] });
-      }
-      // 2件效果
-      else if (count >= 2) {
-        active.push({ setId, name: config.name, pieces: 2, bonus: config.pieces[2] });
       }
     }
 
