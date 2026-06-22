@@ -62,8 +62,19 @@ import { SkillSystem } from './systems/SkillSystem';
 import SkillPanel from './ui/SkillPanel.vue';
 // 入侵防御系统
 import { InvasionSystem } from './systems/InvasionSystem';
+import InvasionPanel from './ui/InvasionPanel.vue';
 // 每日任务系统
 import { DailyQuestSystem } from './systems/DailyQuestSystem';
+import DailyQuestPanel from './ui/DailyQuestPanel.vue';
+// 防御设施系统
+import { DefenseSystem } from './systems/DefenseSystem';
+import DefensePanel from './ui/DefensePanel.vue';
+// 套装面板
+import SetBonusPanel from './ui/SetBonusPanel.vue';
+// 成就面板
+import AchievementPanel from './ui/AchievementPanel.vue';
+// 天气面板
+import WeatherPanel from './ui/WeatherPanel.vue';
 
 // 配置
 import realmStatsData from './config/realm-stats.json';
@@ -161,6 +172,8 @@ const dungeonSystem = new DungeonSystem(state.value, events);
 const invasionSystem = new InvasionSystem(state.value, events);
 // 每日任务系统
 const dailyQuestSystem = new DailyQuestSystem(state.value, events);
+// 防御设施系统
+const defenseSystem = new DefenseSystem(state.value, events);
 
 // ==================== UI 状态 ====================
 
@@ -177,14 +190,20 @@ const routes = [
   { id: 'planet', icon: '🌍', label: '星球' },
   { id: 'equipment', icon: '🛡', label: '装备' },
   { id: 'enhance', icon: '🔨', label: '强化' },
+  { id: 'setBonus', icon: '💎', label: '套装' },
   { id: 'production', icon: '🏭', label: '生产' },
   { id: 'farm', icon: '🌱', label: '灵田' },
   { id: 'combat', icon: '⚔', label: '战斗' },
   { id: 'dungeon', icon: '🏰', label: '副本' },
+  { id: 'invasion', icon: '🏴', label: '入侵' },
+  { id: 'defense', icon: '🏗', label: '防御' },
   { id: 'quest', icon: '📜', label: '任务' },
+  { id: 'dailyQuest', icon: '📋', label: '每日' },
+  { id: 'achievement', icon: '🏆', label: '成就' },
   { id: 'skill', icon: '✨', label: '技能' },
   { id: 'tech', icon: '🔬', label: '科技' },
   { id: 'shop', icon: '🛒', label: '商店' },
+  { id: 'weather', icon: '🌤', label: '天气' },
 ];
 
 // ==================== 计算属性 ====================
@@ -588,6 +607,8 @@ onMounted(() => {
   gameLoop.register(transportSystem);
   gameLoop.register(invasionSystem);
   gameLoop.register(dailyQuestSystem);
+  gameLoop.register(dungeonSystem);
+  gameLoop.register(planetSystem);
 
   // 设置自动保存（每30秒）
   gameLoop.onAutoSave = () => {
@@ -766,6 +787,47 @@ onUnmounted(() => {
         :shopSystem="shopSystem"
         @buy="handleShopBuy"
         @sell="handleShopSell"
+      />
+      <InvasionPanel
+        v-if="currentRoute === 'invasion'"
+        :status="invasionSystem.getInvasionStatus()"
+        :streak="0"
+        :isAdmin="showAdmin"
+        @forceInvasion="invasionSystem.forceInvasion()"
+      />
+      <DailyQuestPanel
+        v-if="currentRoute === 'dailyQuest'"
+        :quests="dailyQuestSystem.getQuests()"
+        :streak="dailyQuestSystem.getStreak()"
+        :nextRefreshTime="dailyQuestSystem.getNextRefreshTime()"
+        @claimReward="(id) => dailyQuestSystem.claimReward(id)"
+        @abandonQuest="(id) => dailyQuestSystem.abandonQuest(id)"
+      />
+      <DefensePanel
+        v-if="currentRoute === 'defense'"
+        :configs="defenseSystem.getAllConfigs()"
+        :facilities="defenseSystem.getFacilities()"
+        :inventory="state.inventory.items"
+        :starCoins="state.currency.starCoins"
+        @place="(type) => defenseSystem.placeFacility(type as any, 0, 0)"
+        @upgrade="(id) => defenseSystem.upgradeFacility(id)"
+        @repair="(id) => defenseSystem.repairFacility(id)"
+      />
+      <SetBonusPanel
+        v-if="currentRoute === 'setBonus'"
+        :activeBonuses="setBonusSystem.getActiveBonuses()"
+        :allSets="[]"
+      />
+      <AchievementPanel
+        v-if="currentRoute === 'achievement'"
+        :achievements="[]"
+        :titles="[]"
+      />
+      <WeatherPanel
+        v-if="currentRoute === 'weather'"
+        :state="state"
+        :weatherSystem="weatherSystem"
+        :currentPlanet="planetSystem.getCurrentPlanet()"
       />
     </main>
 
