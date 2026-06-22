@@ -511,6 +511,12 @@ export interface PlayerState {
   // 科技树
   techTree: TechTreeState;
 
+  // 每日任务
+  dailyQuest: {
+    streak: number;
+    lastRefreshDate: string;
+  };
+
   // 其他
   stats_log: GameStats;
   settings: PlayerSettings;
@@ -719,6 +725,10 @@ export function createNewPlayerState(): PlayerState {
 
     techTree: {
       researchPoints: 0, researchStationLevel: 0, nodes: {},
+    },
+
+    dailyQuest: {
+      streak: 0, lastRefreshDate: '',
     },
 
     stats_log: {

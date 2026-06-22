@@ -269,4 +269,19 @@ export class InvasionSystem implements GameSystem {
   forceInvasion(): void {
     this.nextInvasionAt = 0;
   }
+
+  beforeSave(): void {
+    // 入侵状态为临时数据，不持久化
+    this.currentInvasion = null;
+  }
+
+  afterLoad(): void {
+    // 读档后重置入侵计时器（30分钟后触发）
+    this.nextInvasionAt = Date.now() / 1000 + this.INVASION_INTERVAL;
+  }
+
+  reset(): void {
+    this.currentInvasion = null;
+    this.nextInvasionAt = 0;
+  }
 }

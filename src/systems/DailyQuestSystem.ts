@@ -71,10 +71,6 @@ export class DailyQuestSystem implements GameSystem {
 
   /** 当前每日任务 */
   private quests: DailyQuest[] = [];
-  /** 连续完成天数 */
-  private streak = 0;
-  /** 上次刷新日期 */
-  private lastRefreshDate = '';
   /** 今日是否已领取 */
   private claimedToday = false;
 
@@ -98,9 +94,9 @@ export class DailyQuestSystem implements GameSystem {
     const today = now.toDateString();
 
     // 检查是否到了新的一天（06:00刷新）
-    if (today !== this.lastRefreshDate && now.getHours() >= 6) {
+    if (today !== this.state.dailyQuest.lastRefreshDate && now.getHours() >= 6) {
       this.refreshQuests();
-      this.lastRefreshDate = today;
+      this.state.dailyQuest.lastRefreshDate = today;
       this.claimedToday = false;
     }
   }
@@ -111,9 +107,9 @@ export class DailyQuestSystem implements GameSystem {
   private refreshQuests(): void {
     // 检查连续完成（必须全部领取才算完成）
     if (this.quests.length > 0 && this.quests.every(q => q.claimed)) {
-      this.streak += 1;
+      this.state.dailyQuest.streak += 1;
     } else {
-      this.streak = 0;
+      this.state.dailyQuest.streak = 0;
     }
 
     // Fisher-Yates 洗牌（均匀分布）
@@ -221,7 +217,7 @@ export class DailyQuestSystem implements GameSystem {
    * 检查连续完成奖励
    */
   private checkStreakReward(): void {
-    const reward = STREAK_REWARDS[this.streak];
+    const reward = STREAK_REWARDS[this.state.dailyQuest.streak];
     if (!reward) return;
 
     // 发放连续完成奖励
@@ -237,7 +233,7 @@ export class DailyQuestSystem implements GameSystem {
       }
     }
 
-    this.events.emit('dailyQuest:streakReward', { streak: this.streak, reward });
+    this.events.emit('dailyQuest:streakReward', { streak: this.state.dailyQuest.streak, reward });
   }
 
   /**
@@ -251,7 +247,7 @@ export class DailyQuestSystem implements GameSystem {
    * 获取连续完成天数
    */
   getStreak(): number {
-    return this.streak;
+    return this.state.dailyQuest.streak;
   }
 
   /**
@@ -265,5 +261,21 @@ export class DailyQuestSystem implements GameSystem {
       next.setDate(next.getDate() + 1);
     }
     return next.getTime() - now.getTime();
+  }
+
+  beforeSave(): void {
+    // 每日任务进度不持久化（每天刷新）
+  }
+
+  afterLoad(): void {
+    // 读档后检查是否需要刷新
+    this.checkRefresh();
+  }
+
+  reset(): void {
+    this.quests = [];
+    this.state.dailyQuest.streak = 0;
+    this.state.dailyQuest.lastRefreshDate = '';
+    this.claimedToday = false;
   }
 }
