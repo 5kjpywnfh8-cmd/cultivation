@@ -18,7 +18,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.1.6 | ✅ 实现设施升级系统：5级升级 | src/systems/DefenseSystem.ts | 3.1.5 | 2h |
 | 3.1.7 | ✅ 实现入侵战斗结算（简化版战力对比） | src/systems/InvasionSystem.ts | 3.1.4, 3.1.5 | 3h |
 | 3.1.8 | ✅ 实现入侵奖惩：成功/失败倍率 | src/systems/InvasionSystem.ts | 3.1.7 | 2h |
-| 3.1.9 | ❌ 实现巢穴摧毁机制（未实现） | src/systems/InvasionSystem.ts | 3.1.3 | 3h |
+| 3.1.9 | ✅ 实现巢穴摧毁机制：每星球3巢穴，摧毁停止入侵24~72h | src/systems/InvasionSystem.ts | 3.1.3 | 3h |
 | 3.1.10 | ✅ 实现离线入侵保护：离线最多4次，效率80% | src/systems/InvasionSystem.ts | 3.1.3, 1.9.5 | 2h |
 | 3.1.11 | ✅ 实现入侵防御 UI：状态/波次/奖励 | src/ui/InvasionPanel.vue | 3.1.3 | 4h |
 
@@ -73,7 +73,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.5.6 | ✅ 实现渡劫副本：9重天劫 | src/systems/DungeonSystem.ts | 2.5.2 | 4h |
 | 3.5.7 | ✅ 实现渡劫副本Boss配置：9重天劫Boss | src/config/monster-templates.json | 3.5.6 | 3h |
 | 3.5.8 | ✅ 实现飞升系统：通关渡劫→飞升丹→解锁二周目 | src/systems/QuestSystem.ts | 3.5.6 | 2h |
-| 3.5.9 | ❌ 实现任务引导 UI 增强（未实现） | src/ui/QuestPanel.vue | 3.5.1 | 2h |
+| 3.5.9 | ✅ 实现任务引导 UI 增强：导航路由+状态标签 | src/ui/QuestPanel.vue | 3.5.1 | 2h |
 
 ### 3.6 每日任务系统
 
