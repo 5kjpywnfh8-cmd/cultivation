@@ -229,7 +229,4 @@ export class FarmSystem implements GameSystem {
     return Object.values(SEED_CONFIGS);
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
-  reset(): void {}
 }

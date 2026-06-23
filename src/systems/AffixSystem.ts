@@ -108,15 +108,11 @@ export class AffixSystem implements GameSystem {
   /**
    * 随机抽取词条
    */
-  private rollAffix(quality: EquipmentQuality, slotType: 'main' | 'sub'): Affix | null {
+  private rollAffix(quality: EquipmentQuality, _slotType: 'main' | 'sub'): Affix | null {
     const qualityMul = QUALITY_MULTIPLIERS[quality] ?? { min: 0.8, max: 1.0 };
 
-    // 根据槽位类型过滤词条池
-    let pool = AFFIX_POOL;
-    if (slotType === 'sub') {
-      // 副词条从所有组中随机
-      pool = AFFIX_POOL;
-    }
+    // 根据槽位类型过滤词条池（主副词条共享池，按权重区分）
+    const pool = AFFIX_POOL;
 
     // 按权重随机选择
     const totalWeight = pool.reduce((sum, entry) => sum + entry.weight, 0);
@@ -250,7 +246,4 @@ export class AffixSystem implements GameSystem {
     return bonus;
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
-  reset(): void {}
 }

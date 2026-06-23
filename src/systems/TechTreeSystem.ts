@@ -143,8 +143,6 @@ export class TechTreeSystem implements GameSystem {
     return this.state.techTree.researchPoints >= config.cost;
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
   reset(): void {
     this.researchTimer = 0;
   }

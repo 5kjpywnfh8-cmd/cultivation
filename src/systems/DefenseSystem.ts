@@ -150,10 +150,13 @@ export class DefenseSystem implements GameSystem {
   private facilities: FacilityInstance[] = [];
   /** 设施ID计数器 */
   private idCounter = 0;
+  /** 外部配置 */
+  private externalConfigs: Record<string, FacilityConfig> | null = null;
 
-  constructor(state: PlayerState, events: EventBus) {
+  constructor(state: PlayerState, events: EventBus, config?: { facilityConfigs?: Record<string, FacilityConfig> }) {
     this.state = state;
     this.events = events;
+    if (config?.facilityConfigs) this.externalConfigs = config.facilityConfigs;
   }
 
   update(_dt: number): void {}
@@ -162,7 +165,7 @@ export class DefenseSystem implements GameSystem {
    * 放置设施
    */
   placeFacility(type: FacilityType, x: number, y: number): FacilityInstance | null {
-    const config = FACILITY_CONFIGS[type];
+    const config = (this.externalConfigs ?? FACILITY_CONFIGS)[type];
     if (!config) return null;
 
     // 检查数量上限（攻击设施共享20上限）
@@ -217,7 +220,7 @@ export class DefenseSystem implements GameSystem {
     const facility = this.facilities.find(f => f.id === facilityId);
     if (!facility || facility.level >= 5) return false;
 
-    const config = FACILITY_CONFIGS[facility.type];
+    const config = (this.externalConfigs ?? FACILITY_CONFIGS)[facility.type];
     if (!config) return false;
 
     // 计算升级费用
@@ -269,7 +272,7 @@ export class DefenseSystem implements GameSystem {
    * 获取设施数量上限
    */
   getFacilityMaxCount(type: FacilityType): number {
-    return FACILITY_CONFIGS[type]?.maxCount ?? 0;
+    return (this.externalConfigs ?? FACILITY_CONFIGS)[type]?.maxCount ?? 0;
   }
 
   /**
@@ -283,18 +286,16 @@ export class DefenseSystem implements GameSystem {
    * 获取设施配置
    */
   getFacilityConfig(type: FacilityType): FacilityConfig | null {
-    return FACILITY_CONFIGS[type] ?? null;
+    return (this.externalConfigs ?? FACILITY_CONFIGS)[type] ?? null;
   }
 
   /**
    * 获取所有设施配置
    */
   getAllConfigs(): FacilityConfig[] {
-    return Object.values(FACILITY_CONFIGS);
+    return Object.values((this.externalConfigs ?? FACILITY_CONFIGS));
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
   reset(): void {
     this.facilities = [];
     this.idCounter = 0;

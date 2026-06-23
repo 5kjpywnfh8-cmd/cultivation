@@ -461,9 +461,7 @@ export class EquipmentSystem implements GameSystem {
     };
   }
 
-  beforeSave(): void {}
   afterLoad(): void {
     this.recalculatePlayerStats();
   }
-  reset(): void {}
 }

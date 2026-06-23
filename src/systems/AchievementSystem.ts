@@ -129,9 +129,15 @@ export class AchievementSystem implements GameSystem {
   /** 当前装备的称号 */
   private equippedTitleId: string | null = null;
 
-  constructor(state: PlayerState, events: EventBus) {
+  /** 外部配置（JSON 导入） */
+  private externalAchievements: AchievementConfig[] | null = null;
+  private externalTitles: TitleConfig[] | null = null;
+
+  constructor(state: PlayerState, events: EventBus, config?: { achievements?: AchievementConfig[]; titles?: TitleConfig[] }) {
     this.state = state;
     this.events = events;
+    if (config?.achievements) this.externalAchievements = config.achievements;
+    if (config?.titles) this.externalTitles = config.titles;
     this.initAchievements();
     this.initTitles();
   }
@@ -140,7 +146,8 @@ export class AchievementSystem implements GameSystem {
    * 初始化成就
    */
   private initAchievements(): void {
-    for (const config of ACHIEVEMENT_CONFIGS) {
+    const configs = this.externalAchievements ?? ACHIEVEMENT_CONFIGS;
+    for (const config of configs) {
       this.achievements.set(config.id, {
         config,
         progress: 0,
@@ -154,7 +161,8 @@ export class AchievementSystem implements GameSystem {
    * 初始化称号
    */
   private initTitles(): void {
-    for (const config of TITLE_CONFIGS) {
+    const configs = this.externalTitles ?? TITLE_CONFIGS;
+    for (const config of configs) {
       this.titles.set(config.id, {
         config,
         unlocked: false,
@@ -207,26 +215,93 @@ export class AchievementSystem implements GameSystem {
    * 获取统计值
    */
   private getStatValue(statField: string): number {
+    const sl = this.state.stats_log as any;
+    const combat = this.state.combat;
+    const realm = this.state.realm;
+
     switch (statField) {
-      case 'totalKills': return this.state.combat.totalKills ?? 0;
-      case 'totalCrits': return this.state.combat.totalCrits ?? 0;
-      case 'totalDodges': return this.state.combat.totalDodges ?? 0;
-      case 'totalBossKills': return Object.values(this.state.combat.bossKillCounts ?? {}).reduce((a, b) => a + b, 0);
-      case 'totalCrafts': return this.state.stats_log.totalCraftCount ?? 0;
-      case 'totalEnhances': return this.state.stats_log.totalEnhanceCount ?? 0;
-      case 'highestEnhance': return this.state.stats_log.highestEnhanceLevel ?? 0;
-      case 'totalAlchemy': return this.state.stats_log.totalAlchemyCount ?? 0;
+      // 修炼
+      case 'maxRealm': return this.getRealmNumber(realm.realm);
+      case 'totalStarYuan': return typeof realm.starYuan === 'number' ? realm.starYuan : 0;
+      case 'zhujiBreakCount': return sl.zhujiBreakCount ?? 0;
+      case 'jindanBreakCount': return sl.jindanBreakCount ?? 0;
+      case 'yuanyingBreakCount': return sl.yuanyingBreakCount ?? 0;
+      case 'huashenBreakCount': return sl.huashenBreakCount ?? 0;
+      case 'consecutiveLoginDays': return sl.consecutiveLoginDays ?? 0;
+      case 'totalCultivationHours': return sl.totalCultivationHours ?? 0;
+      case 'skillKillCount': return sl.skillKillCount ?? 0;
+
+      // 战斗-击杀
+      case 'totalKills': return combat.totalKills ?? 0;
+      case 'eliteKills': return sl.eliteKills ?? 0;
+      case 'undeadKills': return sl.undeadKills ?? 0;
+      case 'thunderBeastKills': return sl.thunderBeastKills ?? 0;
+      case 'chaosKills': return sl.chaosKills ?? 0;
+
+      // 战斗-Boss
+      case 'totalBossKills': return Object.values(combat.bossKillCounts ?? {}).reduce((a: number, b: number) => a + b, 0);
+      case 'bossKill_xuantie': return combat.bossKillCounts?.xuantie_behemoth ?? 0;
+      case 'bossKill_lingzhi': return combat.bossKillCounts?.lingzhi_tree ?? 0;
+      case 'bossKill_youming': return combat.bossKillCounts?.youming_guard ?? 0;
+      case 'bossKill_tianjing': return combat.bossKillCounts?.tianjing_thunder ?? 0;
+      case 'bossKill_hundun': return combat.bossKillCounts?.hundun_lord ?? 0;
+      case 'uniqueBossKills': return Object.keys(combat.bossKillCounts ?? {}).filter(k => (combat.bossKillCounts ?? {})[k]! > 0).length;
+
+      // 战斗-技巧
+      case 'totalCrits': return combat.totalCrits ?? 0;
+      case 'totalDodges': return combat.totalDodges ?? 0;
+      case 'highestDamage': return sl.highestDamage ?? 0;
+      case 'noDamageBossKills': return sl.noDamageBossKills ?? 0;
+      case 'fastestBossKill': return sl.fastestBossKill ?? 999;
+      case 'maxComboKills': return sl.maxComboKills ?? 0;
+      case 'skillKills': return sl.skillKills ?? 0;
+
+      // 生产
+      case 'totalCrafts': return sl.totalCraftCount ?? 0;
+      case 'totalEnhances': return sl.totalEnhanceCount ?? 0;
+      case 'highestEnhance': return sl.highestEnhanceLevel ?? 0;
+      case 'totalAlchemy': return sl.totalAlchemyCount ?? 0;
+      case 'totalProduction': return sl.totalProduction ?? 0;
+      case 'maxDeviceLevel': return sl.maxDeviceLevel ?? 0;
+      case 'farmPlotCount': return (this.state.planets.lingzhi as any)?.farmPlots?.filter((p: any) => p.unlocked).length ?? 0;
+      case 'farmTotalOutput': return sl.farmTotalOutput ?? 0;
+      case 'learnedRecipes': return sl.learnedRecipes ?? 0;
+      case 'autoCollectPlanets': return Object.values(this.state.planets).filter(p => p.autoCollect).length;
+
+      // 探索
       case 'unlockedPlanets': return Object.values(this.state.planets).filter(p => p.unlocked).length;
-      case 'abyssFloor': return this.state.combat.dungeons.find(d => d.id === ('abyss_rift' as any))?.highestFloor ?? 0;
-      case 'tribulationStage': return this.state.combat.dungeons.find(d => d.id === ('tribulation' as any))?.highestFloor ?? 0;
+      case 'abyssFloor': return combat.dungeons.find(d => d.id === 'abyssRift')?.highestFloor ?? 0;
+      case 'tribulationStage': return combat.dungeons.find(d => d.id === 'tribulation')?.highestFloor ?? 0;
+      case 'specialWeatherGathers': return sl.specialWeatherGathers ?? 0;
+      case 'chestsOpened': return sl.chestsOpened ?? 0;
+      case 'fullMapPlanets': return sl.fullMapPlanets ?? 0;
+      case 'ancientRuinsFound': return sl.ancientRuinsFound ?? 0;
+
+      // 收集
       case 'collectedItems': return Object.keys(this.state.inventory.items).length;
       case 'learnedSkills': return Object.values(this.state.skills).filter(s => s.status === 'learned').length;
       case 'researchedTechs': return Object.values(this.state.techTree.nodes ?? {}).filter(n => n.researched).length;
-      case 'totalDungeonClears': return this.state.stats_log.totalDungeonClears ?? 0;
-      case 'totalInvasionClears': return (this.state.stats_log as any).totalInvasionClears ?? 0;
+      case 'uniqueEquipmentCollected': return sl.uniqueEquipmentCollected ?? 0;
+      case 'completedSets': return sl.completedSets ?? 0;
+      case 'uniqueMaterialTypes': return sl.uniqueMaterialTypes ?? 0;
+      case 'uniqueBossCatalogs': return sl.uniqueBossCatalogs ?? 0;
+
+      // 强化
+      case 'totalAffixesObtained': return sl.totalAffixesObtained ?? 0;
+      case 'minEquippedEnhance': return sl.minEquippedEnhance ?? 0;
+      case 'consecutiveEnhanceSuccess': return sl.consecutiveEnhanceSuccess ?? 0;
+      case 'minEquipQualityFine': return sl.minEquipQualityFine ?? 0;
+      case 'legendarySetCount': return sl.legendarySetCount ?? 0;
+      case 'reforgeCount': return sl.reforgeCount ?? 0;
+      case 'totalEnhanceStonesUsed': return sl.totalEnhanceStonesUsed ?? 0;
+
+      // 挑战
+      case 'totalDungeonClears': return sl.totalDungeonClears ?? 0;
+      case 'totalInvasionClears': return sl.totalInvasionClears ?? 0;
       case 'dailyQuestStreak': return this.state.dailyQuest?.streak ?? 0;
-      case 'maxRealm': return this.getRealmNumber(this.state.realm.realm);
-      case 'totalStarYuan': return typeof this.state.realm.starYuan === 'number' ? this.state.realm.starYuan : 0;
+      case 'completedChallenges': return sl.completedChallenges ?? 0;
+      case 'endlessFloor': return sl.endlessFloor ?? 0;
+
       default: return 0;
     }
   }
@@ -334,8 +409,6 @@ export class AchievementSystem implements GameSystem {
     return bonus;
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
   reset(): void {
     this.achievements.clear();
     this.titles.clear();

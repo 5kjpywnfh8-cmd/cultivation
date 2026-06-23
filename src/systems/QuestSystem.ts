@@ -133,7 +133,4 @@ export class QuestSystem implements GameSystem {
     return this.state.quests.quests[questId]?.status ?? 'locked';
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
-  reset(): void {}
 }

@@ -57,10 +57,13 @@ export class InvasionSystem implements GameSystem {
   private nextInvasionAt = 0;
   /** 当前入侵状态 */
   private currentInvasion: InvasionState | null = null;
+  /** 外部配置 */
+  private externalTypes: Record<InvasionType, InvasionConfig> | null = null;
 
-  constructor(state: PlayerState, events: EventBus) {
+  constructor(state: PlayerState, events: EventBus, config?: { invasionTypes?: Record<InvasionType, InvasionConfig> }) {
     this.state = state;
     this.events = events;
+    if (config?.invasionTypes) this.externalTypes = config.invasionTypes;
   }
 
   /**
@@ -101,7 +104,8 @@ export class InvasionSystem implements GameSystem {
     else if (roll < 0.9) type = 'elite';
     else type = 'boss';
 
-    const config = INVASION_TYPES[type];
+    const types = this.externalTypes ?? INVASION_TYPES;
+    const config = types[type];
 
     // 生成怪物
     const monsters = [];

@@ -340,12 +340,12 @@ export class DungeonSystem implements GameSystem {
       starCoins: 1000000 * trial,
       dao_fragment: trial,
     };
-    const spiritStones = 10 + trial * 5;
+    let spiritStones = 10 + trial * 5;
 
     // 第9重特殊奖励
     if (trial === 9) {
       rewards.tiandao_key = 1;
-      spiritStones + 50;
+      spiritStones += 50;
     }
 
     // 发放奖励
@@ -412,7 +412,4 @@ export class DungeonSystem implements GameSystem {
     });
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
-  reset(): void {}
 }

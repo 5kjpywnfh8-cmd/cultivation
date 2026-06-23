@@ -312,7 +312,4 @@ export class ProductionSystem implements GameSystem {
     return device.level * config.qualityBonusPerLevel;
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
-  reset(): void {}
 }

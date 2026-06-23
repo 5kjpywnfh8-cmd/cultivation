@@ -347,8 +347,6 @@ export class BossSystem implements GameSystem {
     return Math.min(afterSoftCap, hardCap);
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
   reset(): void {
     this.currentBattle = null;
   }

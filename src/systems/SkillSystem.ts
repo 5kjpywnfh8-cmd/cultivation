@@ -434,7 +434,4 @@ export class SkillSystem implements GameSystem {
     });
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
-  reset(): void {}
 }

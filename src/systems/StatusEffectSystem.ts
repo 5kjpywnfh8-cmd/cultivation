@@ -283,8 +283,6 @@ export class StatusEffectSystem implements GameSystem {
     return target === 'player' ? [...this.playerEffects] : [...this.bossEffects];
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
   reset(): void {
     this.playerEffects = [];
     this.bossEffects = [];

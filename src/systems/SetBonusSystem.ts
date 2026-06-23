@@ -82,9 +82,11 @@ const SET_BONUSES: Record<string, SetBonusConfig> = {
 
 export class SetBonusSystem {
   private state: PlayerState;
+  private externalBonuses: Record<string, SetBonusConfig> | null = null;
 
-  constructor(state: PlayerState) {
+  constructor(state: PlayerState, config?: { setBonuses?: Record<string, SetBonusConfig> }) {
     this.state = state;
+    if (config?.setBonuses) this.externalBonuses = config.setBonuses;
   }
 
   /**
@@ -117,9 +119,10 @@ export class SetBonusSystem {
   getActiveBonuses(): Array<{ setId: string; name: string; pieces: number; bonus: Record<string, number> }> {
     const setCounts = this.getSetCounts();
     const active: Array<{ setId: string; name: string; pieces: number; bonus: Record<string, number> }> = [];
+    const bonuses = this.externalBonuses ?? SET_BONUSES;
 
     for (const [setId, count] of Object.entries(setCounts)) {
-      const config = SET_BONUSES[setId];
+      const config = bonuses[setId];
       if (!config) continue;
 
       // 2件效果
@@ -153,6 +156,13 @@ export class SetBonusSystem {
     }
 
     return totals;
+  }
+
+  /**
+   * 获取所有套装配置
+   */
+  getAllSetConfigs(): SetBonusConfig[] {
+    return Object.values(SET_BONUSES);
   }
 
   /**

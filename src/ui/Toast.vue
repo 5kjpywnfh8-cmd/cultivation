@@ -10,7 +10,6 @@ interface ToastItem {
   id: number;
   text: string;
   type: 'info' | 'success' | 'error' | 'warning';
-  duration?: number;
 }
 
 defineProps<{
@@ -21,7 +20,7 @@ const emit = defineEmits<{
   (e: 'dismiss', id: number): void;
 }>();
 
-function typeIcon(type: string): string {
+function typeIcon(type: ToastItem['type']): string {
   switch (type) {
     case 'success': return '✓';
     case 'error': return '✕';

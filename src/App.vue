@@ -88,6 +88,11 @@ import enhanceConfig from './config/enhance-config.json';
 import questConfig from './config/quest-config.json';
 import techTreeConfig from './config/tech-tree.json';
 import skillTemplates from './config/skill-templates.json';
+import invasionWavesConfig from './config/invasion-waves.json';
+import defenseFacilitiesConfig from './config/defense-facilities.json';
+import achievementConfig from './config/achievement-config.json';
+import titleConfig from './config/title-config.json';
+import setBonusConfig from './config/set-bonus.json';
 import type { PlanetConfigData, MonsterTemplatesData, EnhanceConfigData } from './config/types';
 
 // 冻结配置对象，防止意外修改
@@ -117,7 +122,9 @@ const resourceSystem = new ResourceSystem(
   planetData.planets,
 );
 const affixSystem = new AffixSystem(state.value, events);
-const setBonusSystem = new SetBonusSystem(state.value);
+const setBonusSystem = new SetBonusSystem(state.value, {
+  setBonuses: setBonusConfig.setBonuses as any,
+});
 const equipmentSystem = new EquipmentSystem(
   state.value, events,
   equipmentTemplates.templates as Record<string, { id: string; name: string; slot: 'weapon' | 'helmet' | 'armor' | 'gauntlet' | 'boot' | 'talisman'; realm: string; requiredMaterials: Record<string, number>; requiredStarCoins: number }>,
@@ -171,13 +178,20 @@ equipmentSystem.getPassiveBonus = (effectType: string) => skillSystem.getPassive
 // 副本系统
 const dungeonSystem = new DungeonSystem(state.value, events);
 // 入侵防御系统
-const invasionSystem = new InvasionSystem(state.value, events);
+const invasionSystem = new InvasionSystem(state.value, events, {
+  invasionTypes: invasionWavesConfig.invasionTypes as any,
+});
 // 每日任务系统
 const dailyQuestSystem = new DailyQuestSystem(state.value, events);
 // 防御设施系统
-const defenseSystem = new DefenseSystem(state.value, events);
+const defenseSystem = new DefenseSystem(state.value, events, {
+  facilityConfigs: defenseFacilitiesConfig.facilityConfigs as any,
+});
 // 成就系统
-const achievementSystem = new AchievementSystem(state.value, events);
+const achievementSystem = new AchievementSystem(state.value, events, {
+  achievements: Object.values(achievementConfig.achievements).flat() as any,
+  titles: titleConfig.titles as any,
+});
 
 // ==================== UI 状态 ====================
 
@@ -515,8 +529,8 @@ function handleImportSave() {
       const imported = saveSystem.importSave(json);
       if (imported) {
         Object.assign(state.value, imported);
-        realmSystem.afterLoad();
-        equipmentSystem.afterLoad();
+        realmSystem.afterLoad?.();
+        equipmentSystem.afterLoad?.();
         showToast('存档导入成功', 'success');
       } else {
         showToast('存档导入失败：格式无效', 'error');
@@ -586,16 +600,18 @@ onMounted(() => {
   if (saved) {
     Object.assign(state.value, saved);
     // 所有系统执行 afterLoad 回调
-    realmSystem.afterLoad();
-    planetSystem.afterLoad();
-    resourceSystem.afterLoad();
-    equipmentSystem.afterLoad();
-    enhanceSystem.afterLoad();
-    combatSystem.afterLoad();
-    shopSystem.afterLoad();
-    saveSystem.afterLoad();
-    transportSystem.afterLoad();
-    tutorialSystem.afterLoad();
+    realmSystem.afterLoad?.();
+    planetSystem.afterLoad?.();
+    invasionSystem.afterLoad?.();
+    dailyQuestSystem.afterLoad?.();
+    resourceSystem.afterLoad?.();
+    equipmentSystem.afterLoad?.();
+    enhanceSystem.afterLoad?.();
+    combatSystem.afterLoad?.();
+    shopSystem.afterLoad?.();
+    saveSystem.afterLoad?.();
+    transportSystem.afterLoad?.();
+    tutorialSystem.afterLoad?.();
 
     // 计算并显示离线收益
     calculateAndShowOfflineRewards();
@@ -617,6 +633,7 @@ onMounted(() => {
   gameLoop.register(dailyQuestSystem);
   gameLoop.register(dungeonSystem);
   gameLoop.register(planetSystem);
+  gameLoop.register(achievementSystem);
 
   // 设置自动保存（每30秒）
   gameLoop.onAutoSave = () => {
@@ -799,7 +816,7 @@ onUnmounted(() => {
       <InvasionPanel
         v-if="currentRoute === 'invasion'"
         :status="invasionSystem.getInvasionStatus()"
-        :streak="0"
+        :streak="invasionSystem.getInvasionStatus().active ? 1 : 0"
         :isAdmin="showAdmin"
         @forceInvasion="invasionSystem.forceInvasion()"
       />
@@ -824,7 +841,7 @@ onUnmounted(() => {
       <SetBonusPanel
         v-if="currentRoute === 'setBonus'"
         :activeBonuses="setBonusSystem.getActiveBonuses()"
-        :allSets="[]"
+        :allSets="setBonusSystem.getAllSetConfigs()"
       />
       <AchievementPanel
         v-if="currentRoute === 'achievement'"

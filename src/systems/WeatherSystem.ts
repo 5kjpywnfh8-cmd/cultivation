@@ -206,8 +206,6 @@ export class WeatherSystem implements GameSystem {
     return WEATHER_CONFIGS;
   }
 
-  beforeSave(): void {}
-  afterLoad(): void {}
   reset(): void {
     this.updateTimer = 0;
   }
