@@ -113,6 +113,22 @@ export class SetBonusSystem {
   }
 
   /**
+   * 获取套装图纸
+   *
+   * 套装图纸通过商店购买或Boss掉落获得
+   */
+  getSetBlueprints(): Array<{ setId: string; name: string; blueprintId: string; price: number; currency: string }> {
+    return [
+      { setId: 'xuantie', name: '玄铁套装图纸', blueprintId: 'bp_xuantie_set', price: 1000, currency: 'starCoins' },
+      { setId: 'hejin', name: '合金套装图纸', blueprintId: 'bp_hejin_set', price: 8000, currency: 'starCoins' },
+      { setId: 'youming', name: '幽冥套装图纸', blueprintId: 'bp_youming_set', price: 30000, currency: 'starCoins' },
+      { setId: 'tianjing', name: '天晶套装图纸', blueprintId: 'bp_tianjing_set', price: 100000, currency: 'starCoins' },
+      { setId: 'hundun', name: '混沌套装图纸', blueprintId: 'bp_hundun_set', price: 500000, currency: 'starCoins' },
+      { setId: 'tiandao', name: '天道套装图纸', blueprintId: 'bp_tiandao_set', price: 80, currency: 'spiritStones' },
+    ];
+  }
+
+  /**
    * 获取套装最低品质（混合品质规则）
    *
    * 同套装6件可混合品质（如3稀有+3史诗），套装效果按最低品质件计算加成
