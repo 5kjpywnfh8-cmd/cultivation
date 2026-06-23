@@ -57,7 +57,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 |------|------|---------|------|------|
 | 3.4.1 | ✅ 编写套装配置表 set-bonus.json，6套套装效果 | src/config/set-bonus.json | 无 | 3h |
 | 3.4.2 | ✅ 实现 SetBonusSystem：2/4/6件触发效果 | src/systems/SetBonusSystem.ts | 3.4.1, 1.5.4 | 3h |
-| 3.4.3 | ❌ 实现套装混合品质规则（未实现） | src/systems/SetBonusSystem.ts | 3.4.2 | 1h |
+| 3.4.3 | ✅ 实现套装混合品质规则：按最低品质计算加成 | src/systems/SetBonusSystem.ts | 3.4.2 | 1h |
 | 3.4.4 | ❌ 实现套装图纸获取（未实现） | src/systems/ShopSystem.ts, src/systems/BossSystem.ts | 3.4.1 | 2h |
 | 3.4.5 | ✅ 实现套装 UI：进度/效果/图鉴 | src/ui/SetBonusPanel.vue | 3.4.2 | 2h |
 
