@@ -48,8 +48,8 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.3.7 | ✅ 实现雷属性标签系统 | src/systems/SkillSystem.ts | 3.3.1 | 1h |
 | 3.3.8 | ✅ 实现万法归宗技能逻辑：复制上一技能，倍率上限500% | src/systems/SkillSystem.ts | 3.3.3 | 2h |
 | 3.3.9 | ✅ 实现功法残页合成系统：残页合成学习技能 | src/systems/SkillSystem.ts | 2.5.4 | 2h |
-| 3.3.10 | ❌ 实现道韵殿商店（未实现） | src/systems/ShopSystem.ts | 3.3.3 | 2h |
-| 3.3.11 | ❌ 实现道韵获取系统（未实现） | src/systems/CurrencySystem.ts | 3.3.10 | 1h |
+| 3.3.10 | ✅ 实现道韵殿商店：12种商品，道韵货币购买 | src/systems/ShopSystem.ts | 3.3.3 | 2h |
+| 3.3.11 | ✅ 实现道韵获取系统：混沌星Boss 60%概率1~2道韵 | src/systems/CombatSystem.ts | 3.3.10 | 1h |
 
 ### 3.4 装备套装系统
 
