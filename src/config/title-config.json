@@ -1,0 +1,76 @@
+{
+  "_comment": "称号配置表 - 数据源：09-成就系统.md 第十节",
+  "version": 1,
+  "titles": [
+    {
+      "id": "title_1",
+      "name": "矿脉征服者",
+      "description": "完成玄铁星全部成就",
+      "requiredAchievements": ["explore_1", "boss_1"],
+      "bonus": { "attackPct": 0.05 }
+    },
+    {
+      "id": "title_2",
+      "name": "灵植大师",
+      "description": "种植100次",
+      "requiredAchievements": ["prod_5"],
+      "bonus": { "hpPct": 0.05 }
+    },
+    {
+      "id": "title_3",
+      "name": "星际旅者",
+      "description": "解锁所有星球",
+      "requiredAchievements": ["explore_1"],
+      "bonus": { "gatherSpeed": 0.10 }
+    },
+    {
+      "id": "title_4",
+      "name": "装备大师",
+      "description": "打造200件装备",
+      "requiredAchievements": ["prod_1"],
+      "bonus": { "defensePct": 0.05 }
+    },
+    {
+      "id": "title_5",
+      "name": "功法宗师",
+      "description": "学会16个技能",
+      "requiredAchievements": ["collect_2"],
+      "bonus": { "attackPct": 0.08 }
+    },
+    {
+      "id": "title_6",
+      "name": "挑战之王",
+      "description": "通关渡劫副本",
+      "requiredAchievements": ["challenge_5"],
+      "bonus": { "allStatsPct": 0.10 }
+    },
+    {
+      "id": "title_7",
+      "name": "修仙传说",
+      "description": "达到渡劫期",
+      "requiredAchievements": ["cult_5"],
+      "bonus": { "allStatsPct": 0.15 }
+    },
+    {
+      "id": "title_8",
+      "name": "日常达人",
+      "description": "连续30天每日任务",
+      "requiredAchievements": ["challenge_3"],
+      "bonus": { "starYuanGain": 0.20 }
+    },
+    {
+      "id": "title_9",
+      "name": "混沌主宰",
+      "description": "完成混沌星全部成就",
+      "requiredAchievements": ["explore_1", "boss_5"],
+      "bonus": { "allStatsPct": 0.12 }
+    },
+    {
+      "id": "title_10",
+      "name": "天道之子",
+      "description": "完成全部挑战成就",
+      "requiredAchievements": ["challenge_1", "challenge_2", "challenge_3", "challenge_4", "challenge_5", "challenge_6", "challenge_7"],
+      "bonus": { "allStatsPct": 0.20 }
+    }
+  ]
+}

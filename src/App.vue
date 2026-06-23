@@ -76,6 +76,7 @@ import { AchievementSystem } from './systems/AchievementSystem';
 import AchievementPanel from './ui/AchievementPanel.vue';
 // 天气面板
 import WeatherPanel from './ui/WeatherPanel.vue';
+import Toast from './ui/Toast.vue';
 
 // 配置
 import realmStatsData from './config/realm-stats.json';
@@ -182,7 +183,7 @@ const achievementSystem = new AchievementSystem(state.value, events);
 
 const currentRoute = ref('realm');
 const showAdmin = ref(false);
-const toastMessages = ref<{ id: number; text: string; type: string }[]>([]);
+const toastMessages = ref<{ id: number; text: string; type: 'info' | 'success' | 'error' | 'warning' }[]>([]);
 let toastId = 0;
 
 // 管理员系统
@@ -300,12 +301,16 @@ function handleCraft(templateId: string) {
 
 // ==================== Toast ====================
 
-function showToast(text: string, type = 'info', duration = 2000) {
+function showToast(text: string, type: 'info' | 'success' | 'error' | 'warning' = 'info', duration = 2000) {
   const id = ++toastId;
   toastMessages.value.push({ id, text, type });
   setTimeout(() => {
     toastMessages.value = toastMessages.value.filter(t => t.id !== id);
   }, duration);
+}
+
+function dismissToast(id: number) {
+  toastMessages.value = toastMessages.value.filter(t => t.id !== id);
 }
 
 // ==================== 生产系统 ====================
@@ -867,17 +872,8 @@ onUnmounted(() => {
       @close="handleAdminClose"
     />
 
-    <!-- Toast容器 -->
-    <div class="toast-container">
-      <div
-        v-for="toast in toastMessages"
-        :key="toast.id"
-        class="toast"
-        :class="'toast-' + toast.type"
-      >
-        {{ toast.text }}
-      </div>
-    </div>
+    <!-- Toast通知 -->
+    <Toast :messages="toastMessages" @dismiss="dismissToast" />
   </div>
 </template>
 
@@ -1066,53 +1062,6 @@ body {
 .btn-bottombar:hover {
   background: #2a4a3a;
   border-color: #64ffda;
-}
-
-/* Toast */
-.toast-container {
-  position: fixed;
-  top: 60px;
-  right: 16px;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.toast {
-  padding: 10px 16px;
-  border-radius: 6px;
-  font-size: 14px;
-  animation: toast-in 0.3s ease;
-}
-
-.toast-info {
-  background: #1e2a4a;
-  color: #e0e0e0;
-  border: 1px solid #2a2a4a;
-}
-
-.toast-success {
-  background: #1a3a2a;
-  color: #6bcb77;
-  border: 1px solid #2a5a3a;
-}
-
-.toast-error {
-  background: #3a1a1a;
-  color: #ff6b6b;
-  border: 1px solid #5a2a2a;
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateX(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 /* 响应式：平板 */

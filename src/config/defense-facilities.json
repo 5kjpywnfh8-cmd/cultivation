@@ -1,0 +1,157 @@
+{
+  "_comment": "防御设施配置表 - 数据源：06-战斗与Boss系统.md 4.4-4.5节",
+  "version": 1,
+  "facilityConfigs": {
+    "arrow_tower": {
+      "id": "arrow_tower",
+      "name": "箭塔",
+      "description": "基础攻击设施，远程攻击单体目标",
+      "type": "physical",
+      "maxCount": 20,
+      "baseAttack": 50,
+      "baseRange": 5,
+      "baseFireRate": 1.0,
+      "baseDurability": 2000,
+      "baseCost": { "iron_ore": 50, "copper_ore": 30 },
+      "upgradeCostMultiplier": 1.5,
+      "upgradeTable": {
+        "1": { "attack": 50, "range": 5, "fireRate": 1.0, "durability": 2000 },
+        "2": { "attack": 100, "range": 5, "fireRate": 0.9, "durability": 4000, "extraEffect": "穿透：对后方目标造成50%伤害" },
+        "3": { "attack": 180, "range": 6, "fireRate": 0.8, "durability": 7000, "extraEffect": "暴击：10%概率双倍伤害" },
+        "4": { "attack": 300, "range": 6, "fireRate": 0.7, "durability": 12000, "extraEffect": "多重射击：同时攻击2个目标" },
+        "5": { "attack": 500, "range": 7, "fireRate": 0.5, "durability": 20000, "extraEffect": "箭雨：每10秒全射程范围攻击，伤害*300%" }
+      }
+    },
+    "flame_tower": {
+      "id": "flame_tower",
+      "name": "火焰塔",
+      "description": "范围攻击，对区域内敌人造成持续伤害",
+      "type": "elemental",
+      "maxCount": 20,
+      "baseAttack": 80,
+      "baseRange": 3,
+      "baseFireRate": 1.5,
+      "baseDurability": 2500,
+      "baseCost": { "fire_crystal": 40, "iron_ore": 30 },
+      "upgradeCostMultiplier": 1.5,
+      "specialEffect": "burn",
+      "upgradeTable": {
+        "1": { "attack": 80, "range": 3, "fireRate": 1.5, "durability": 2500, "extraEffect": "灼烧：每秒目标最大生命值2%，5秒" },
+        "2": { "attack": 150, "range": 3, "fireRate": 1.4, "durability": 5000, "extraEffect": "灼烧提升至3%" },
+        "3": { "attack": 260, "range": 4, "fireRate": 1.2, "durability": 8000, "extraEffect": "蔓延：灼烧传播至相邻怪物" },
+        "4": { "attack": 420, "range": 4, "fireRate": 1.0, "durability": 14000, "extraEffect": "火焰风暴：每15秒4格范围冲击" },
+        "5": { "attack": 700, "range": 5, "fireRate": 0.8, "durability": 24000, "extraEffect": "焚天烈焰：持续攻击递增20%（最高200%）" }
+      }
+    },
+    "ice_tower": {
+      "id": "ice_tower",
+      "name": "冰冻塔",
+      "description": "减速敌人移动速度",
+      "type": "elemental",
+      "maxCount": 20,
+      "baseAttack": 40,
+      "baseRange": 3,
+      "baseFireRate": 2.0,
+      "baseDurability": 2000,
+      "baseCost": { "ice_stone": 40, "copper_ore": 30 },
+      "upgradeCostMultiplier": 1.5,
+      "specialEffect": "slow",
+      "upgradeTable": {
+        "1": { "attack": 40, "range": 3, "fireRate": 2.0, "durability": 2000, "extraEffect": "减速50%，3秒" },
+        "2": { "attack": 80, "range": 3, "fireRate": 1.8, "durability": 4000, "extraEffect": "减速提升至60%" },
+        "3": { "attack": 140, "range": 4, "fireRate": 1.5, "durability": 7000, "extraEffect": "冰冻：10%概率冰冻2秒" },
+        "4": { "attack": 240, "range": 4, "fireRate": 1.2, "durability": 12000, "extraEffect": "冰霜新星：每20秒范围冰冻3秒" },
+        "5": { "attack": 400, "range": 5, "fireRate": 1.0, "durability": 20000, "extraEffect": "绝对零度：冰冻概率30%，持续+1秒" }
+      }
+    },
+    "thunder_tower": {
+      "id": "thunder_tower",
+      "name": "雷电塔",
+      "description": "高伤害单体攻击，链式弹射",
+      "type": "elemental",
+      "maxCount": 20,
+      "baseAttack": 120,
+      "baseRange": 5,
+      "baseFireRate": 2.5,
+      "baseDurability": 3000,
+      "baseCost": { "sky_crystal": 40, "thunder_marrow": 20 },
+      "upgradeCostMultiplier": 1.5,
+      "specialEffect": "chain",
+      "upgradeTable": {
+        "1": { "attack": 120, "range": 5, "fireRate": 2.5, "durability": 3000, "extraEffect": "链式弹射2个目标，衰减30%" },
+        "2": { "attack": 220, "range": 5, "fireRate": 2.2, "durability": 6000, "extraEffect": "弹射提升至3个目标" },
+        "3": { "attack": 380, "range": 6, "fireRate": 1.8, "durability": 10000, "extraEffect": "麻痹：15%概率麻痹1秒" },
+        "4": { "attack": 600, "range": 6, "fireRate": 1.5, "durability": 16000, "extraEffect": "雷暴领域：每25秒范围雷击，伤害*400%+麻痹2秒" },
+        "5": { "attack": 1000, "range": 7, "fireRate": 1.0, "durability": 26000, "extraEffect": "天雷灭世：必定弹射5目标，麻痹概率30%" }
+      }
+    },
+    "shield_generator": {
+      "id": "shield_generator",
+      "name": "护盾发生器",
+      "description": "为周围设施提供护盾，吸收伤害",
+      "type": "support",
+      "maxCount": 5,
+      "baseAttack": 0,
+      "baseRange": 1,
+      "baseFireRate": 0,
+      "baseDurability": 1500,
+      "baseCost": { "sky_crystal": 30, "chaos_stone": 20 },
+      "upgradeCostMultiplier": 1.5,
+      "specialEffect": "shield",
+      "upgradeTable": {
+        "1": { "shieldValue": 2000, "regenTime": 30, "range": 1, "durability": 1500 },
+        "2": { "shieldValue": 5000, "regenTime": 25, "range": 2, "durability": 3000, "extraEffect": "覆盖范围扩大至2格" },
+        "3": { "shieldValue": 12000, "regenTime": 20, "range": 2, "durability": 5000, "extraEffect": "护盾破碎时对周围怪物造成护盾值*50%伤害" },
+        "4": { "shieldValue": 25000, "regenTime": 15, "range": 3, "durability": 8000, "extraEffect": "覆盖范围3格，护盾回复速度+100%" },
+        "5": { "shieldValue": 50000, "regenTime": 10, "range": 3, "durability": 12000, "extraEffect": "覆盖范围设施攻击+20%，护盾值翻倍" }
+      }
+    },
+    "wall": {
+      "id": "wall",
+      "name": "围墙",
+      "description": "阻挡怪物前进，高耐久度",
+      "type": "block",
+      "maxCount": 30,
+      "baseAttack": 0,
+      "baseRange": 0,
+      "baseFireRate": 0,
+      "baseDurability": 3000,
+      "baseCost": { "iron_ore": 30, "refined_iron": 20 },
+      "upgradeCostMultiplier": 1.3,
+      "upgradeTable": {
+        "1": { "durability": 3000, "extraEffect": "阻挡怪物通行" },
+        "2": { "durability": 8000, "extraEffect": "反伤：被攻击时对怪物造成攻击*10%伤害" },
+        "3": { "durability": 20000, "extraEffect": "受到Boss伤害降低30%" },
+        "4": { "durability": 50000, "extraEffect": "自修复：每秒回复1%最大生命" },
+        "5": { "durability": 120000, "extraEffect": "不朽壁垒：被摧毁后10秒自动重建（每次入侵1次）" }
+      }
+    },
+    "trap": {
+      "id": "trap",
+      "name": "陷阱",
+      "description": "怪物踩踏时触发，造成高额伤害",
+      "type": "trap",
+      "maxCount": 15,
+      "baseAttack": 200,
+      "baseRange": 1,
+      "baseFireRate": 0,
+      "baseDurability": 100,
+      "baseCost": { "refined_iron": 20, "chaos_stone": 10 },
+      "upgradeCostMultiplier": 1.2,
+      "specialEffect": "burst",
+      "upgradeTable": {
+        "1": { "damage": 200, "durability": 100, "extraEffect": "减速50%，3秒" },
+        "2": { "damage": 500, "durability": 100, "extraEffect": "附加眩晕1.5秒" },
+        "3": { "damage": 1200, "durability": 100, "extraEffect": "可触发2次后消耗" },
+        "4": { "damage": 3000, "durability": 100, "extraEffect": "陷阱不可见，怪物无法规避" },
+        "5": { "damage": 8000, "durability": 100, "extraEffect": "可触发3次+爆炸范围扩大至2格" }
+      }
+    }
+  },
+  "facilityLimits": {
+    "attackFacilitiesMax": 20,
+    "shieldGeneratorMax": 5,
+    "trapMax": 15,
+    "wallMax": 30
+  }
+}

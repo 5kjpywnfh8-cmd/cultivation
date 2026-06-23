@@ -1,0 +1,99 @@
+{
+  "_comment": "成就配置表 - 数据源：09-成就系统.md",
+  "version": 1,
+  "stages": {
+    "bronze": { "name": "铜", "multiplier": 1 },
+    "silver": { "name": "银", "multiplier": 2 },
+    "gold": { "name": "金", "multiplier": 3 }
+  },
+  "achievements": {
+    "cultivation": [
+      { "id": "cult_1", "name": "初入修途", "description": "达到筑基期", "icon": "🌱", "statField": "maxRealm", "thresholds": [1, 1, 1], "rewardPerStage": 0.05 },
+      { "id": "cult_2", "name": "金丹大道", "description": "达到金丹期", "icon": "💎", "statField": "maxRealm", "thresholds": [1, 1, 1], "rewardPerStage": 0.08 },
+      { "id": "cult_3", "name": "元婴老祖", "description": "达到元婴期", "icon": "👻", "statField": "maxRealm", "thresholds": [1, 1, 1], "rewardPerStage": 0.10 },
+      { "id": "cult_4", "name": "化神大能", "description": "达到化神期", "icon": "🌟", "statField": "maxRealm", "thresholds": [1, 1, 1], "rewardPerStage": 0.12 },
+      { "id": "cult_5", "name": "渡劫飞升", "description": "达到渡劫期", "icon": "⚡", "statField": "maxRealm", "thresholds": [1, 1, 1], "rewardPerStage": 0.15 },
+      { "id": "cult_6", "name": "星元积累I", "description": "累计获得1万星元", "icon": "✨", "statField": "totalStarYuan", "thresholds": [10000, 100000, 1000000], "rewardPerStage": 0.03 },
+      { "id": "cult_7", "name": "星元积累II", "description": "累计获得1亿星元", "icon": "💫", "statField": "totalStarYuan", "thresholds": [100000000, 1000000000, 10000000000], "rewardPerStage": 0.05 },
+      { "id": "cult_8", "name": "筑基先锋", "description": "筑基突破1/3/5次", "icon": "🏰", "statField": "zhujiBreakCount", "thresholds": [1, 3, 5], "rewardPerStage": 0.03 },
+      { "id": "cult_9", "name": "金丹无暇", "description": "金丹突破1/3/5次", "icon": "🔮", "statField": "jindanBreakCount", "thresholds": [1, 3, 5], "rewardPerStage": 0.03 },
+      { "id": "cult_10", "name": "元婴觉醒", "description": "元婴突破1/3/5次", "icon": "👁", "statField": "yuanyingBreakCount", "thresholds": [1, 3, 5], "rewardPerStage": 0.03 },
+      { "id": "cult_11", "name": "化神通达", "description": "化神突破1/3/5次", "icon": "🌈", "statField": "huashenBreakCount", "thresholds": [1, 3, 5], "rewardPerStage": 0.02 },
+      { "id": "cult_12", "name": "渡劫证道", "description": "渡劫副本通关1/5/9重", "icon": "🌩", "statField": "tribulationStage", "thresholds": [1, 5, 9], "rewardPerStage": 0.03 },
+      { "id": "cult_13", "name": "日课不断", "description": "连续登录7/30/100天", "icon": "📅", "statField": "consecutiveLoginDays", "thresholds": [7, 30, 100], "rewardPerStage": 0.05 },
+      { "id": "cult_14", "name": "修炼达人", "description": "累计修炼100/500/1000小时", "icon": "⏰", "statField": "totalCultivationHours", "thresholds": [100, 500, 1000], "rewardPerStage": 0.05 },
+      { "id": "cult_15", "name": "功法大师", "description": "技能击杀100/500/2000只", "icon": "📖", "statField": "skillKillCount", "thresholds": [100, 500, 2000], "rewardPerStage": 0.05 }
+    ],
+    "combat_kill": [
+      { "id": "combat_1", "name": "初战告捷", "description": "击杀100/1000/10000只怪物", "icon": "⚔", "statField": "totalKills", "thresholds": [100, 1000, 10000], "rewardPerStage": 0.03 },
+      { "id": "combat_2", "name": "异兽猎人", "description": "击杀精英50/200/500只", "icon": "🐉", "statField": "eliteKills", "thresholds": [50, 200, 500], "rewardPerStage": 0.05 },
+      { "id": "combat_3", "name": "亡灵克星", "description": "击杀亡灵100/500/2000只", "icon": "💀", "statField": "undeadKills", "thresholds": [100, 500, 2000], "rewardPerStage": 0.10 },
+      { "id": "combat_4", "name": "雷兽猎手", "description": "击杀雷兽50/200/500只", "icon": "⚡", "statField": "thunderBeastKills", "thresholds": [50, 200, 500], "rewardPerStage": 0.10 },
+      { "id": "combat_5", "name": "混沌行者", "description": "击杀混沌生物100/500/2000只", "icon": "🌀", "statField": "chaosKills", "thresholds": [100, 500, 2000], "rewardPerStage": 0.10 }
+    ],
+    "combat_boss": [
+      { "id": "boss_1", "name": "矿脉征服者", "description": "击杀玄铁Boss 1/10/50次", "icon": "👹", "statField": "bossKill_xuantie", "thresholds": [1, 10, 50], "rewardPerStage": 0.10 },
+      { "id": "boss_2", "name": "妖树克星", "description": "击杀灵植Boss 1/10/50次", "icon": "🌳", "statField": "bossKill_lingzhi", "thresholds": [1, 10, 50], "rewardPerStage": 0.10 },
+      { "id": "boss_3", "name": "冥王之敌", "description": "击杀幽冥Boss 1/10/50次", "icon": "👻", "statField": "bossKill_youming", "thresholds": [1, 10, 50], "rewardPerStage": 0.10 },
+      { "id": "boss_4", "name": "雷霆战神", "description": "击杀天晶Boss 1/10/50次", "icon": "🌩", "statField": "bossKill_tianjing", "thresholds": [1, 10, 50], "rewardPerStage": 0.10 },
+      { "id": "boss_5", "name": "混沌终结者", "description": "击杀混沌Boss 1/10/50次", "icon": "🌑", "statField": "bossKill_hundun", "thresholds": [1, 10, 50], "rewardPerStage": 0.10 },
+      { "id": "boss_6", "name": "Boss猎人", "description": "击杀不同Boss 5/10/50种", "icon": "🎯", "statField": "uniqueBossKills", "thresholds": [5, 10, 50], "rewardPerStage": 0.15 }
+    ],
+    "combat_technique": [
+      { "id": "tech_1", "name": "暴击大师", "description": "触发100/1000/10000次暴击", "icon": "💥", "statField": "totalCrits", "thresholds": [100, 1000, 10000], "rewardPerStage": 0.03 },
+      { "id": "tech_2", "name": "一击必杀", "description": "单次伤害达到1万/100万/1000万", "icon": "💢", "statField": "highestDamage", "thresholds": [10000, 1000000, 10000000], "rewardPerStage": 0.10 },
+      { "id": "tech_3", "name": "闪避达人", "description": "闪避100/1000/5000次攻击", "icon": "💨", "statField": "totalDodges", "thresholds": [100, 1000, 5000], "rewardPerStage": 0.03 },
+      { "id": "tech_4", "name": "无伤战神", "description": "无伤击杀Boss 1/5/20次", "icon": "🛡", "statField": "noDamageBossKills", "thresholds": [1, 5, 20], "rewardPerStage": 0.05 },
+      { "id": "tech_5", "name": "速杀之王", "description": "30/15/5秒内击杀Boss", "icon": "⏱", "statField": "fastestBossKill", "thresholds": [30, 15, 5], "rewardPerStage": 0.08 },
+      { "id": "tech_6", "name": "连击之王", "description": "连击10/50/100只怪物", "icon": "🔥", "statField": "maxComboKills", "thresholds": [10, 50, 100], "rewardPerStage": 0.05 },
+      { "id": "tech_7", "name": "技能达人", "description": "技能击杀500/2000/5000只", "icon": "✨", "statField": "skillKills", "thresholds": [500, 2000, 5000], "rewardPerStage": 0.05 }
+    ],
+    "production": [
+      { "id": "prod_1", "name": "初学炼器", "description": "打造10/100/500件装备", "icon": "🔨", "statField": "totalCrafts", "thresholds": [10, 100, 500], "rewardPerStage": 0.05 },
+      { "id": "prod_2", "name": "炼丹新手", "description": "炼制10/100/500颗丹药", "icon": "💊", "statField": "totalAlchemy", "thresholds": [10, 100, 500], "rewardPerStage": 0.05 },
+      { "id": "prod_3", "name": "生产大师", "description": "生产100/1000/5000次", "icon": "🏭", "statField": "totalProduction", "thresholds": [100, 1000, 5000], "rewardPerStage": 0.10 },
+      { "id": "prod_4", "name": "设备升级师", "description": "设备升至3/5/6级", "icon": "⏫", "statField": "maxDeviceLevel", "thresholds": [3, 5, 6], "rewardPerStage": 0.15 },
+      { "id": "prod_5", "name": "灵田之主", "description": "开辟6/9/12块灵田", "icon": "🌱", "statField": "farmPlotCount", "thresholds": [6, 9, 12], "rewardPerStage": 0.20 },
+      { "id": "prod_6", "name": "强化新手", "description": "强化成功10/50/200次", "icon": "🔼", "statField": "totalEnhances", "thresholds": [10, 50, 200], "rewardPerStage": 0.03 },
+      { "id": "prod_7", "name": "强化大师", "description": "强化到+10/+15/+20", "icon": "⏫", "statField": "highestEnhance", "thresholds": [10, 15, 20], "rewardPerStage": 0.05 },
+      { "id": "prod_8", "name": "灵田丰收", "description": "灵田总产出1000/5000/20000", "icon": "🌾", "statField": "farmTotalOutput", "thresholds": [1000, 5000, 20000], "rewardPerStage": 0.10 },
+      { "id": "prod_9", "name": "配方收集", "description": "学会10/20/30个配方", "icon": "📋", "statField": "learnedRecipes", "thresholds": [10, 20, 30], "rewardPerStage": 0.05 },
+      { "id": "prod_10", "name": "自动化大师", "description": "自动采集3/5/10个星球", "icon": "🤖", "statField": "autoCollectPlanets", "thresholds": [3, 5, 10], "rewardPerStage": 0.20 }
+    ],
+    "exploration": [
+      { "id": "explore_1", "name": "星际旅者", "description": "解锁3/5/10个星球", "icon": "🌍", "statField": "unlockedPlanets", "thresholds": [3, 5, 10], "rewardPerStage": 0.10 },
+      { "id": "explore_2", "name": "深渊探索者", "description": "深渊裂隙通关10/30/50层", "icon": "🕳", "statField": "abyssFloor", "thresholds": [10, 30, 50], "rewardPerStage": 0.05 },
+      { "id": "explore_3", "name": "天气猎人", "description": "特殊天气采集50/200/500次", "icon": "🌦", "statField": "specialWeatherGathers", "thresholds": [50, 200, 500], "rewardPerStage": 0.25 },
+      { "id": "explore_4", "name": "宝箱猎人", "description": "开启50/200/500个宝箱", "icon": "📦", "statField": "chestsOpened", "thresholds": [50, 200, 500], "rewardPerStage": 0.20 },
+      { "id": "explore_5", "name": "地图全开", "description": "完成3/5/10个星球地图100%", "icon": "🗺", "statField": "fullMapPlanets", "thresholds": [3, 5, 10], "rewardPerStage": 0.05 },
+      { "id": "explore_6", "name": "远古遗迹", "description": "发现1/3/5处远古遗迹", "icon": "🏛", "statField": "ancientRuinsFound", "thresholds": [1, 3, 5], "rewardPerStage": 0.10 }
+    ],
+    "collection": [
+      { "id": "collect_1", "name": "收藏家", "description": "收集20/50/100种不同物品", "icon": "📦", "statField": "collectedItems", "thresholds": [20, 50, 100], "rewardPerStage": 0.03 },
+      { "id": "collect_2", "name": "技能收集者", "description": "学会8/12/16个技能", "icon": "📚", "statField": "learnedSkills", "thresholds": [8, 12, 16], "rewardPerStage": 0.05 },
+      { "id": "collect_3", "name": "科技先驱", "description": "研究10/18/28个科技", "icon": "🔬", "statField": "researchedTechs", "thresholds": [10, 18, 28], "rewardPerStage": 0.05 },
+      { "id": "collect_4", "name": "装备收藏家", "description": "收集10/30/50种装备", "icon": "🛡", "statField": "uniqueEquipmentCollected", "thresholds": [10, 30, 50], "rewardPerStage": 0.10 },
+      { "id": "collect_5", "name": "套装大师", "description": "激活1/3/6个套装效果", "icon": "💎", "statField": "completedSets", "thresholds": [1, 3, 6], "rewardPerStage": 0.10 },
+      { "id": "collect_6", "name": "材料大师", "description": "收集20/50/100种材料", "icon": "🧪", "statField": "uniqueMaterialTypes", "thresholds": [20, 50, 100], "rewardPerStage": 0.15 },
+      { "id": "collect_7", "name": "Boss图鉴", "description": "图鉴收录5/10/15种Boss", "icon": "📖", "statField": "uniqueBossCatalogs", "thresholds": [5, 10, 15], "rewardPerStage": 0.10 }
+    ],
+    "enhance": [
+      { "id": "enhance_1", "name": "词条收集者", "description": "拥有10/50/200个词条", "icon": "🏷", "statField": "totalAffixesObtained", "thresholds": [10, 50, 200], "rewardPerStage": 0.10 },
+      { "id": "enhance_2", "name": "全身强化", "description": "穿戴装备最低强化6/9/12", "icon": "⚔", "statField": "minEquippedEnhance", "thresholds": [6, 9, 12], "rewardPerStage": 0.05 },
+      { "id": "enhance_3", "name": "强化无失败", "description": "连续强化成功10/30/50次", "icon": "🎯", "statField": "consecutiveEnhanceSuccess", "thresholds": [10, 30, 50], "rewardPerStage": 0.03 },
+      { "id": "enhance_4", "name": "全套精良", "description": "全身精良/稀有/史诗", "icon": "✨", "statField": "minEquipQualityFine", "thresholds": [1, 2, 3], "rewardPerStage": 0.03 },
+      { "id": "enhance_5", "name": "全套传说", "description": "全身传说1/3/5件", "icon": "🌟", "statField": "legendarySetCount", "thresholds": [1, 3, 5], "rewardPerStage": 0.03 },
+      { "id": "enhance_6", "name": "重铸大师", "description": "重铸10/50/200次", "icon": "🔄", "statField": "reforgeCount", "thresholds": [10, 50, 200], "rewardPerStage": 0.10 },
+      { "id": "enhance_7", "name": "强化石大师", "description": "使用500/2000/10000强化石", "icon": "💎", "statField": "totalEnhanceStonesUsed", "thresholds": [500, 2000, 10000], "rewardPerStage": 0.05 }
+    ],
+    "challenge": [
+      { "id": "challenge_1", "name": "副本征服者", "description": "通关副本10/50/100次", "icon": "🏰", "statField": "totalDungeonClears", "thresholds": [10, 50, 100], "rewardPerStage": 0.03 },
+      { "id": "challenge_2", "name": "入侵防御者", "description": "成功防御入侵5/20/50次", "icon": "🛡", "statField": "totalInvasionClears", "thresholds": [5, 20, 50], "rewardPerStage": 0.03 },
+      { "id": "challenge_3", "name": "日常达人", "description": "连续完成每日任务7/14/30天", "icon": "📋", "statField": "dailyQuestStreak", "thresholds": [7, 14, 30], "rewardPerStage": 0.05 },
+      { "id": "challenge_4", "name": "深渊征服者", "description": "深渊裂隙通关10/20/30层", "icon": "🕳", "statField": "abyssFloor", "thresholds": [10, 20, 30], "rewardPerStage": 0.20 },
+      { "id": "challenge_5", "name": "渡劫之路", "description": "渡劫副本通关3/6/9重", "icon": "⚡", "statField": "tribulationStage", "thresholds": [3, 6, 9], "rewardPerStage": 0.20 },
+      { "id": "challenge_6", "name": "挑战之王", "description": "完成10/20/30种挑战", "icon": "👑", "statField": "completedChallenges", "thresholds": [10, 20, 30], "rewardPerStage": 0.15 },
+      { "id": "challenge_7", "name": "无尽挑战", "description": "无尽模式通关50/100/200层", "icon": "♾", "statField": "endlessFloor", "thresholds": [50, 100, 200], "rewardPerStage": 0.20 }
+    ]
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "_comment": "套装效果配置表 - 数据源：04-装备系统.md 第六节",
+  "version": 1,
+  "setBonuses": {
+    "xuantie": {
+      "id": "xuantie",
+      "name": "玄铁套装",
+      "realm": "练气期",
+      "blueprintSource": { "shop": 1000, "currency": "starCoins" },
+      "pieces": {
+        "2": { "atkPct": 0.10, "defPct": 0.10 },
+        "4": { "hpPct": 0.20, "gatherSpeed": 0.15 },
+        "6": { "allStatsPct": 0.15, "starYuanGain": 0.10 }
+      }
+    },
+    "hejin": {
+      "id": "hejin",
+      "name": "合金套装",
+      "realm": "筑基期",
+      "blueprintSource": { "shop": 8000, "currency": "starCoins" },
+      "pieces": {
+        "2": { "atkPct": 0.12, "defPct": 0.12 },
+        "4": { "hpPct": 0.25, "critRate": 0.03 },
+        "6": { "allStatsPct": 0.18, "starYuanGain": 0.15, "prodSpeed": 0.10 }
+      }
+    },
+    "youming": {
+      "id": "youming",
+      "name": "幽冥套装",
+      "realm": "金丹期",
+      "blueprintSource": { "shop": 30000, "currency": "starCoins", "bossDrop": { "boss": "冥王守卫", "rate": 0.10 } },
+      "pieces": {
+        "2": { "atkPct": 0.15, "defPct": 0.15 },
+        "4": { "hpPct": 0.30, "critDmg": 0.15, "penetration": 0.05 },
+        "6": { "allStatsPct": 0.20, "starYuanGain": 0.20, "undeadDmg": 0.20 }
+      }
+    },
+    "tianjing": {
+      "id": "tianjing",
+      "name": "天晶套装",
+      "realm": "元婴期",
+      "blueprintSource": { "shop": 100000, "currency": "starCoins", "spiritStones": 25, "bossDrop": { "boss": "雷狱天君", "rate": 0.30 } },
+      "pieces": {
+        "2": { "atkPct": 0.18, "defPct": 0.18 },
+        "4": { "hpPct": 0.35, "critRate": 0.05, "critDmg": 0.20 },
+        "6": { "allStatsPct": 0.25, "starYuanGain": 0.25, "cdr": 0.10, "thunderDmg": 0.30 }
+      }
+    },
+    "hundun": {
+      "id": "hundun",
+      "name": "混沌套装",
+      "realm": "化神期",
+      "blueprintSource": { "shop": 500000, "currency": "starCoins", "spiritStones": 40, "bossDrop": { "boss": "混沌主宰", "rate": 0.25 } },
+      "pieces": {
+        "2": { "atkPct": 0.20, "defPct": 0.20 },
+        "4": { "hpPct": 0.40, "critRate": 0.08, "penetration": 0.10 },
+        "6": { "allStatsPct": 0.30, "starYuanGain": 0.30, "skillDmg": 0.20, "dmgReduction": 0.10 }
+      }
+    },
+    "tiandao": {
+      "id": "tiandao",
+      "name": "天道套装",
+      "realm": "渡劫期",
+      "blueprintSource": { "tribulationClear": true },
+      "pieces": {
+        "2": { "atkPct": 0.25, "defPct": 0.25 },
+        "4": { "hpPct": 0.50, "critRate": 0.10, "critDmg": 0.30, "penetration": 0.15 },
+        "6": { "allStatsPct": 0.40, "starYuanGain": 0.50, "cdr": 0.15 }
+      }
+    }
+  }
+}

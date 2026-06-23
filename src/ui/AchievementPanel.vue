@@ -31,7 +31,7 @@
             <div class="progress-bar">
               <div class="progress-fill" :style="{ width: getProgress(achievement) + '%' }"></div>
             </div>
-            <span class="progress-text">{{ achievement.progress }}/{{ achievement.config.thresholds[2] }}</span>
+            <span class="progress-text">{{ achievement.progress }}/{{ achievement.config.thresholds[2] ?? 0 }}</span>
           </div>
         </div>
         <div class="achievement-reward">

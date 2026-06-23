@@ -1,0 +1,138 @@
+{
+  "_comment": "入侵波次配置表 - 数据源：06-战斗与Boss系统.md 4节",
+  "version": 1,
+  "invasionTypes": {
+    "normal": {
+      "type": "normal",
+      "probability": 0.70,
+      "monsterCount": 3,
+      "monsterHpMul": 1.0,
+      "monsterAtkMul": 1.0,
+      "rewardMul": 1.0,
+      "baseRewardStarCoinsMul": 200,
+      "spiritStoneRange": [1, 2],
+      "extraDrops": {
+        "enhance_stone": { "probability": 0.50, "min": 1, "max": 3 }
+      }
+    },
+    "elite": {
+      "type": "elite",
+      "probability": 0.20,
+      "monsterCount": 2,
+      "monsterHpMul": 1.5,
+      "monsterAtkMul": 1.5,
+      "rewardMul": 1.5,
+      "baseRewardStarCoinsMul": 500,
+      "spiritStoneRange": [3, 5],
+      "extraDrops": {
+        "enhance_stone": { "probability": 0.70, "min": 2, "max": 5 },
+        "planet_material": { "probability": 0.60, "min": 2, "max": 4 }
+      }
+    },
+    "boss": {
+      "type": "boss",
+      "probability": 0.10,
+      "monsterCount": 1,
+      "monsterHpMul": 2.0,
+      "monsterAtkMul": 2.0,
+      "rewardMul": 3.0,
+      "baseRewardStarCoinsMul": 1000,
+      "spiritStoneRange": [8, 12],
+      "extraDrops": {
+        "rare_material": { "probability": 0.80, "min": 1, "max": 2 }
+      }
+    }
+  },
+  "invasionInterval": 1800,
+  "warningTime": 300,
+  "offlineEfficiencyPenalty": 0.20,
+  "monsterAttributeFormula": {
+    "hp": "baseHp * typeMul * (1 + defendedWaveCount * 0.02)",
+    "attack": "baseAtk * typeMul * (1 + defendedWaveCount * 0.02)"
+  },
+  "consecutiveDefenseBonus": {
+    "5": 1.2,
+    "10": 1.5,
+    "20": 2.0,
+    "50": 3.0
+  },
+  "defeatPenalty": {
+    "resourceLossPercent": 0.30,
+    "facilityDurabilityLossPercent": 0.20,
+    "nextInvasionInterval": 900
+  },
+  "invasionMonsters": {
+    "lingzhi": {
+      "realm": "筑基期",
+      "monsters": [
+        { "name": "荆棘行者", "hpMul": 1.0, "atkMul": 1.0, "defense": 10, "moveSpeed": "slow", "type": "normal" },
+        { "name": "毒孢子", "hpMul": 0.6, "atkMul": 0.7, "defense": 5, "moveSpeed": "fast", "type": "normal" },
+        { "name": "藤蔓巨蟒", "hpMul": 4.0, "atkMul": 2.3, "defense": 30, "moveSpeed": "medium", "type": "elite" },
+        { "name": "万藤幼树", "hpMul": 10.0, "atkMul": 4.3, "defense": 50, "moveSpeed": "slow", "type": "boss" }
+      ]
+    },
+    "youming": {
+      "realm": "金丹期",
+      "monsters": [
+        { "name": "怨魂", "hpMul": 1.2, "atkMul": 1.2, "defense": 30, "moveSpeed": "fast", "type": "normal" },
+        { "name": "骷髅战士", "hpMul": 1.5, "atkMul": 1.0, "defense": 60, "moveSpeed": "medium", "type": "normal" },
+        { "name": "幽冥骑士", "hpMul": 6.0, "atkMul": 3.5, "defense": 150, "moveSpeed": "fast", "type": "elite" },
+        { "name": "冥王先锋", "hpMul": 20.0, "atkMul": 8.0, "defense": 400, "moveSpeed": "slow", "type": "boss" }
+      ]
+    },
+    "tianjing": {
+      "realm": "元婴期",
+      "monsters": [
+        { "name": "雷灵蜂", "hpMul": 2.5, "atkMul": 3.0, "defense": 80, "moveSpeed": "fast", "type": "normal" },
+        { "name": "晶石傀儡", "hpMul": 4.0, "atkMul": 2.5, "defense": 200, "moveSpeed": "slow", "type": "normal" },
+        { "name": "雷暴兽", "hpMul": 15.0, "atkMul": 12.0, "defense": 600, "moveSpeed": "medium", "type": "elite" },
+        { "name": "天晶巨龙", "hpMul": 60.0, "atkMul": 30.0, "defense": 1500, "moveSpeed": "slow", "type": "boss" }
+      ]
+    },
+    "huoshan": {
+      "realm": "金丹期",
+      "monsters": [
+        { "name": "熔岩虫", "hpMul": 1.5, "atkMul": 1.5, "defense": 40, "moveSpeed": "medium", "type": "normal" },
+        { "name": "火焰精灵", "hpMul": 2.0, "atkMul": 1.8, "defense": 20, "moveSpeed": "fast", "type": "normal" },
+        { "name": "熔岩巨兽", "hpMul": 8.0, "atkMul": 5.0, "defense": 250, "moveSpeed": "slow", "type": "elite" },
+        { "name": "火山之王", "hpMul": 35.0, "atkMul": 15.0, "defense": 800, "moveSpeed": "slow", "type": "boss" }
+      ]
+    },
+    "hundun": {
+      "realm": "化神期",
+      "monsters": [
+        { "name": "虚空虫", "hpMul": 5.0, "atkMul": 8.0, "defense": 300, "moveSpeed": "fast", "type": "normal" },
+        { "name": "混沌元素", "hpMul": 8.0, "atkMul": 6.0, "defense": 500, "moveSpeed": "medium", "type": "normal" },
+        { "name": "空间撕裂者", "hpMul": 30.0, "atkMul": 35.0, "defense": 1500, "moveSpeed": "fast", "type": "elite" },
+        { "name": "混沌领主", "hpMul": 150.0, "atkMul": 80.0, "defense": 4000, "moveSpeed": "medium", "type": "boss" }
+      ]
+    },
+    "bingfeng": {
+      "realm": "化神期",
+      "monsters": [
+        { "name": "冰晶蝙蝠", "hpMul": 6.0, "atkMul": 10.0, "defense": 400, "moveSpeed": "fast", "type": "normal" },
+        { "name": "雪巨人", "hpMul": 10.0, "atkMul": 8.0, "defense": 800, "moveSpeed": "slow", "type": "normal" },
+        { "name": "冰龙幼崽", "hpMul": 40.0, "atkMul": 40.0, "defense": 2000, "moveSpeed": "medium", "type": "elite" },
+        { "name": "冰封霸主", "hpMul": 200.0, "atkMul": 100.0, "defense": 5000, "moveSpeed": "slow", "type": "boss" }
+      ]
+    },
+    "fukong": {
+      "realm": "化神期",
+      "monsters": [
+        { "name": "风灵", "hpMul": 8.0, "atkMul": 20.0, "defense": 600, "moveSpeed": "fast", "type": "normal" },
+        { "name": "浮空水母", "hpMul": 12.0, "atkMul": 15.0, "defense": 1000, "moveSpeed": "medium", "type": "normal" },
+        { "name": "风暴巨鹰", "hpMul": 50.0, "atkMul": 60.0, "defense": 3000, "moveSpeed": "fast", "type": "elite" },
+        { "name": "天空领主", "hpMul": 300.0, "atkMul": 150.0, "defense": 8000, "moveSpeed": "medium", "type": "boss" }
+      ]
+    },
+    "shenyuan": {
+      "realm": "化神期",
+      "monsters": [
+        { "name": "深渊虫", "hpMul": 10.0, "atkMul": 30.0, "defense": 1500, "moveSpeed": "medium", "type": "normal" },
+        { "name": "虚空行者", "hpMul": 15.0, "atkMul": 25.0, "defense": 800, "moveSpeed": "fast", "type": "normal" },
+        { "name": "深渊守卫", "hpMul": 80.0, "atkMul": 100.0, "defense": 5000, "moveSpeed": "slow", "type": "elite" },
+        { "name": "深渊之主", "hpMul": 500.0, "atkMul": 250.0, "defense": 12000, "moveSpeed": "slow", "type": "boss" }
+      ]
+    }
+  }
+}
