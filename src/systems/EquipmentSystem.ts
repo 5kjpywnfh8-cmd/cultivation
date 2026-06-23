@@ -117,7 +117,12 @@ export class EquipmentSystem implements GameSystem {
    * @param templateId 装备模板ID
    * @returns 打造的装备，失败返回 null
    */
-  craft(templateId: string): Equipment | null {
+  /**
+   * 打造装备
+   * @param templateId 模板ID
+   * @param useCatalyst 是否使用催化剂（提升品质概率）
+   */
+  craft(templateId: string, useCatalyst = false): Equipment | null {
     const template = this.templates[templateId];
     if (!template) return null;
 
@@ -137,6 +142,14 @@ export class EquipmentSystem implements GameSystem {
     // 检查星币
     if (this.state.currency.starCoins < template.requiredStarCoins) return null;
 
+    // 检查催化剂
+    if (useCatalyst) {
+      const catalyst = this.state.inventory.items['catalyst'];
+      if (!catalyst || catalyst.quantity < 1) {
+        useCatalyst = false; // 没有催化剂则不使用
+      }
+    }
+
     // 扣除材料
     for (const [matId, amount] of Object.entries(template.requiredMaterials)) {
       const item = this.state.inventory.items[matId];
@@ -150,8 +163,21 @@ export class EquipmentSystem implements GameSystem {
     // 扣除星币
     this.state.currency.starCoins -= template.requiredStarCoins;
 
-    // 随机品质
-    const quality = this.rollQuality();
+    // 扣除催化剂
+    let catalystBonus = 0;
+    if (useCatalyst) {
+      const catalyst = this.state.inventory.items['catalyst'];
+      if (catalyst) {
+        catalyst.quantity -= 1;
+        if (catalyst.quantity <= 0) {
+          delete this.state.inventory.items['catalyst'];
+        }
+        catalystBonus = 0.15; // 催化剂提升15%品质概率
+      }
+    }
+
+    // 随机品质（催化剂提升高品质概率）
+    const quality = this.rollQuality(catalystBonus);
 
     // 生成装备
     const equipment: Equipment = {
@@ -421,8 +447,12 @@ export class EquipmentSystem implements GameSystem {
   /**
    * 随机品质
    */
-  private rollQuality(): EquipmentQuality {
-    const roll = Math.random();
+  /**
+   * 随机品质
+   * @param bonus 额外高品质概率加成（催化剂等）
+   */
+  private rollQuality(bonus = 0): EquipmentQuality {
+    const roll = Math.random() - bonus;
     let cumulative = 0;
     for (const entry of CRAFT_PROBABILITIES) {
       cumulative += entry.chance;

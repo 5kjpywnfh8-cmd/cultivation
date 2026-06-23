@@ -152,21 +152,35 @@ export class EnhanceSystem implements GameSystem {
       // 强化失败
       const penalty = this.getFailurePenalty(equipment.enhanceLevel);
       const oldLevel = equipment.enhanceLevel;
-      equipment.enhanceLevel = Math.max(0, equipment.enhanceLevel - penalty);
+
+      // 保护符：+12以上失败防降级
+      let protectedPenalty = penalty;
+      if (penalty > 0 && equipment.enhanceLevel >= 12) {
+        const protectionCharm = this.state.inventory.items['protection_charm'];
+        if (protectionCharm && protectionCharm.quantity > 0) {
+          protectionCharm.quantity -= 1;
+          if (protectionCharm.quantity <= 0) {
+            delete this.state.inventory.items['protection_charm'];
+          }
+          protectedPenalty = 0; // 保护符防止降级
+        }
+      }
+
+      equipment.enhanceLevel = Math.max(0, equipment.enhanceLevel - protectedPenalty);
 
       this.events.emit('equipment:enhanceFailed', {
         equipment,
         oldLevel,
         newLevel: equipment.enhanceLevel,
-        penalty,
+        penalty: protectedPenalty,
       });
 
       return {
         success: false,
         newLevel: equipment.enhanceLevel,
         cost,
-        message: penalty > 0
-          ? `强化失败！+${oldLevel} → +${equipment.enhanceLevel}（降${penalty}级）`
+        message: protectedPenalty > 0
+          ? `强化失败！+${oldLevel} → +${equipment.enhanceLevel}（降${protectedPenalty}级）`
           : '强化失败！',
       };
     }
