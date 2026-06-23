@@ -104,6 +104,15 @@
     "9.6": { "id": "9.6", "chapter": 9, "name": "无限深渊", "description": "深渊裂隙通关第50层", "objectives": [{ "type": "dungeon_floor", "target": "abyss_50", "count": 1 }], "rewards": { "starCoins": 200000000 }, "unlockCondition": { "questId": "9.5" } },
     "9.7": { "id": "9.7", "chapter": 9, "name": "无限套装", "description": "穿戴任意6件套装效果", "objectives": [{ "type": "set_bonus", "target": "any_6piece", "count": 1 }], "rewards": { "starCoins": 500000000 }, "unlockCondition": { "questId": "9.6" } },
     "9.8": { "id": "9.8", "chapter": 9, "name": "无限挑战", "description": "击杀所有Boss", "objectives": [{ "type": "kill_all_boss", "target": "all", "count": 1 }], "rewards": { "starCoins": 1000000000 }, "unlockCondition": { "questId": "9.7" } },
-    "9.9": { "id": "9.9", "chapter": 9, "name": "无限传说", "description": "完成所有主线任务", "objectives": [{ "type": "quest_complete", "target": "all_chapters", "count": 1 }], "rewards": { "starCoins": 5000000000 }, "unlockCondition": { "questId": "9.8" } }
+    "9.9": { "id": "9.9", "chapter": 9, "name": "无限传说", "description": "完成所有主线任务", "objectives": [{ "type": "quest_complete", "target": "all_chapters", "count": 1 }], "rewards": { "starCoins": 5000000000 }, "unlockCondition": { "questId": "9.8" } },
+
+    "10.1": { "id": "10.1", "chapter": 10, "name": "天道之钥", "description": "获取天道之钥", "objectives": [{ "type": "gather", "target": "tiandao_key", "count": 1 }], "rewards": { "starCoins": 10000000 }, "unlockCondition": { "questId": "9.9" } },
+    "10.2": { "id": "10.2", "chapter": 10, "name": "渡劫准备", "description": "收集渡劫材料", "objectives": [{ "type": "gather", "target": "dujie_material", "count": 10 }], "rewards": { "starCoins": 15000000 }, "unlockCondition": { "questId": "10.1" } },
+    "10.3": { "id": "10.3", "chapter": 10, "name": "渡劫副本", "description": "进入渡劫副本", "objectives": [{ "type": "dungeon", "target": "tribulation", "count": 1 }], "rewards": { "spiritStones": 50 }, "unlockCondition": { "questId": "10.2" } },
+    "10.4": { "id": "10.4", "chapter": 10, "name": "第一重天劫", "description": "渡劫副本通关第1重", "objectives": [{ "type": "dungeon_floor", "target": "dujie_1", "count": 1 }], "rewards": { "starCoins": 20000000 }, "unlockCondition": { "questId": "10.3" } },
+    "10.5": { "id": "10.5", "chapter": 10, "name": "第五重天劫", "description": "渡劫副本通关第5重", "objectives": [{ "type": "dungeon_floor", "target": "dujie_5", "count": 1 }], "rewards": { "starCoins": 30000000 }, "unlockCondition": { "questId": "10.4" } },
+    "10.6": { "id": "10.6", "chapter": 10, "name": "第九重天劫", "description": "渡劫副本通关第9重", "objectives": [{ "type": "dungeon_floor", "target": "dujie_9", "count": 1 }], "rewards": { "spiritStones": 100, "items": { "ascension_material": 1 } }, "unlockCondition": { "questId": "10.5" } },
+    "10.7": { "id": "10.7", "chapter": 10, "name": "飞升", "description": "使用飞升丹完成飞升", "objectives": [{ "type": "use_item", "target": "ascension_pill", "count": 1 }], "rewards": { "starCoins": 50000000 }, "unlockCondition": { "questId": "10.6" } },
+    "10.8": { "id": "10.8", "chapter": 10, "name": "新的旅程", "description": "解锁二周目", "objectives": [{ "type": "cycle", "target": "cycle_2", "count": 1 }], "rewards": { "starCoins": 100000000 }, "unlockCondition": { "questId": "10.7" } }
   }
 }
