@@ -286,8 +286,46 @@ export class InvasionSystem implements GameSystem {
   }
 
   afterLoad(): void {
-    // 读档后重置入侵计时器（30分钟后触发）
-    this.nextInvasionAt = Date.now() / 1000 + this.INVASION_INTERVAL;
+    // 离线入侵保护：离线期间最多触发4次入侵，防御效率降低20%
+    const now = Date.now() / 1000;
+    const lastOnline = this.state.lastOnlineAt / 1000;
+    const offlineSeconds = now - lastOnline;
+
+    if (offlineSeconds > this.INVASION_INTERVAL) {
+      // 计算离线期间可能触发的入侵次数
+      const maxOfflineInvasions = 4;
+      const possibleInvasions = Math.min(
+        Math.floor(offlineSeconds / this.INVASION_INTERVAL),
+        maxOfflineInvasions
+      );
+
+      if (possibleInvasions > 0) {
+        // 离线防御：成功率80%（效率降低20%）
+        const defenseSuccessRate = 0.8;
+        let successCount = 0;
+
+        for (let i = 0; i < possibleInvasions; i++) {
+          if (Math.random() < defenseSuccessRate) {
+            successCount++;
+          }
+        }
+
+        // 发放离线防御奖励
+        if (successCount > 0) {
+          const baseReward = 100 + this.state.realm.level * 20;
+          this.state.currency.starCoins += baseReward * successCount;
+          this.state.currency.spiritStones += successCount;
+        }
+
+        this.events.emit('invasion:offlineDefense', {
+          invasions: possibleInvasions,
+          successes: successCount,
+        });
+      }
+    }
+
+    // 重置入侵计时器（30分钟后触发）
+    this.nextInvasionAt = now + this.INVASION_INTERVAL;
   }
 
   reset(): void {

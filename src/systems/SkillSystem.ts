@@ -33,6 +33,8 @@ export class SkillSystem implements GameSystem {
   private state: PlayerState;
   private events: EventBus;
   private skillConfigs: Record<string, SkillConfig>;
+  /** 上一个使用的主动技能ID（用于万法归宗） */
+  private lastUsedSkillId: string | null = null;
 
   constructor(state: PlayerState, events: EventBus, skillConfigs: Record<string, SkillConfig>) {
     this.state = state;
@@ -372,8 +374,50 @@ export class SkillSystem implements GameSystem {
       }
     }
 
+    // 记录上一个使用的技能（用于万法归宗）
+    this.lastUsedSkillId = skillId;
+
     this.events.emit('skill:used', { skillId, damage, isCrit, effects });
     return { damage, isCrit, effects, effectData } as { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> };
+  }
+
+  /**
+   * 万法归宗：复制上一个主动技能的效果和伤害
+   * 倍率上限500%，复制技能冷却减半
+   */
+  useWanfaGuizong(defenderDefense = 0): { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> } | null {
+    if (!this.lastUsedSkillId) return null;
+
+    const lastConfig = this.skillConfigs[this.lastUsedSkillId];
+    if (!lastConfig || lastConfig.type !== 'active') return null;
+
+    // 复制倍率，上限500%
+    const copiedMultiplier = Math.min(lastConfig.damageMultiplier ?? 1.0, 5.0);
+
+    // 使用复制的配置计算伤害
+    const attack = this.state.stats.attack;
+    const critRate = this.state.stats.critRate ?? 0;
+    const critDamage = this.state.stats.critDamage ?? 0;
+    const penetration = this.state.stats.penetration ?? 0;
+
+    const effectivePenetration = this.applyCap(penetration, 0.30, 0.75);
+    const effectiveDefense = defenderDefense * (1 - effectivePenetration);
+    const attackerLevel = this.state.realm.level;
+    const reductionRate = effectiveDefense / (effectiveDefense + 1000 + attackerLevel * 50);
+
+    const effectiveCritRate = this.applyCap(critRate, 0.30, 0.80);
+    const isCrit = Math.random() < effectiveCritRate;
+    const effectiveCritDmg = this.applyCap(critDamage, 1.00, 3.00);
+    const critMultiplier = isCrit ? (1.5 + effectiveCritDmg) : 1.0;
+
+    let damage = attack * copiedMultiplier * (1 - reductionRate) * critMultiplier;
+    damage = Math.max(attack * 0.01, damage);
+    damage = Math.floor(damage);
+
+    const effects: string[] = [`复制: ${lastConfig.name}`, `倍率: ${copiedMultiplier * 100}%`];
+    const effectData: Array<{ type: string; value: number }> = [];
+
+    return { damage, isCrit, effects, effectData };
   }
 
   /**
