@@ -19,7 +19,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.1.7 | ✅ 实现入侵战斗结算（简化版战力对比） | src/systems/InvasionSystem.ts | 3.1.4, 3.1.5 | 3h |
 | 3.1.8 | ✅ 实现入侵奖惩：成功/失败倍率 | src/systems/InvasionSystem.ts | 3.1.7 | 2h |
 | 3.1.9 | ❌ 实现巢穴摧毁机制（未实现） | src/systems/InvasionSystem.ts | 3.1.3 | 3h |
-| 3.1.10 | ❌ 实现离线入侵保护（未实现） | src/systems/InvasionSystem.ts | 3.1.3, 1.9.5 | 2h |
+| 3.1.10 | ✅ 实现离线入侵保护：离线最多4次，效率80% | src/systems/InvasionSystem.ts | 3.1.3, 1.9.5 | 2h |
 | 3.1.11 | ✅ 实现入侵防御 UI：状态/波次/奖励 | src/ui/InvasionPanel.vue | 3.1.3 | 4h |
 
 ### 3.2 成就系统
@@ -46,8 +46,8 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.3.5 | ✅ 实现技能槽扩展 | src/systems/SkillSystem.ts | 2.9.1 | 1h |
 | 3.3.6 | ✅ 实现打断机制：Boss蓄力→虚弱 | src/systems/SkillSystem.ts, src/systems/BossSystem.ts | 3.3.1 | 2h |
 | 3.3.7 | ✅ 实现雷属性标签系统 | src/systems/SkillSystem.ts | 3.3.1 | 1h |
-| 3.3.8 | ❌ 实现万法归宗技能逻辑（未实现） | src/systems/SkillSystem.ts | 3.3.3 | 2h |
-| 3.3.9 | ❌ 实现功法残页合成系统（未实现） | src/systems/SkillSystem.ts | 2.5.4 | 2h |
+| 3.3.8 | ✅ 实现万法归宗技能逻辑：复制上一技能，倍率上限500% | src/systems/SkillSystem.ts | 3.3.3 | 2h |
+| 3.3.9 | ✅ 实现功法残页合成系统：残页合成学习技能 | src/systems/SkillSystem.ts | 2.5.4 | 2h |
 | 3.3.10 | ❌ 实现道韵殿商店（未实现） | src/systems/ShopSystem.ts | 3.3.3 | 2h |
 | 3.3.11 | ❌ 实现道韵获取系统（未实现） | src/systems/CurrencySystem.ts | 3.3.10 | 1h |
 
@@ -82,7 +82,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.6.1 | ✅ 实现 DailyQuestSystem：每日06:00刷新3个任务 | src/systems/DailyQuestSystem.ts | 1.1.2 | 3h |
 | 3.6.2 | ✅ 实现每日任务池：7类任务，奖励按境界等级动态计算 | src/systems/DailyQuestSystem.ts | 3.6.1 | 2h |
 | 3.6.3 | ✅ 实现连续完成奖励：3/7/14/30天 | src/systems/DailyQuestSystem.ts | 3.6.1 | 1h |
-| 3.6.4 | ❌ 实现每日/每周限定商品（未实现） | src/systems/ShopSystem.ts | 3.6.1 | 2h |
+| 3.6.4 | ✅ 实现每周限定商品：稀有材料箱/设备升级券/功法残页 | src/systems/ShopSystem.ts | 3.6.1 | 2h |
 | 3.6.5 | ✅ 实现每日任务 UI：任务列表/进度/奖励/放弃 | src/ui/DailyQuestPanel.vue | 3.6.1 | 2h |
 
 ### 3.7 图纸系统与装备进化
