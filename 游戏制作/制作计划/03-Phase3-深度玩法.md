@@ -68,7 +68,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.5.1 | ✅ 编写任务配置续：第五章12个任务 | src/config/quest-config.json | Phase 2.6 | 2h |
 | 3.5.2 | ✅ 编写任务配置续：第六章7个+第七章9个 | src/config/quest-config.json | 无 | 2h |
 | 3.5.3 | ✅ 编写任务配置续：第八章9个+第九章11个 | src/config/quest-config.json | 无 | 2h |
-| 3.5.4 | ❌ 编写任务配置续：第十章8个（未实现） | src/config/quest-config.json | 无 | 2h |
+| 3.5.4 | ✅ 编写任务配置续：第十章8个（天道之钥→新的旅程） | src/config/quest-config.json | 无 | 2h |
 | 3.5.5 | ✅ 实现周常副本：深渊裂隙层进 | src/systems/DungeonSystem.ts | 2.5.7 | 3h |
 | 3.5.6 | ✅ 实现渡劫副本：9重天劫 | src/systems/DungeonSystem.ts | 2.5.2 | 4h |
 | 3.5.7 | ❌ 实现渡劫副本Boss配置（简化版） | src/config/monster-templates.json | 3.5.6 | 3h |
