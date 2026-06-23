@@ -33,7 +33,7 @@ const CYCLE_CONFIGS: Record<number, CycleConfig> = {
   1: { monsterHpMul: 1.0, monsterAtkMul: 1.0, monsterDefMul: 1.0, bossHpMul: 1.0, bossAtkMul: 1.0, bossDefMul: 1.0, dropMul: 1.0, starYuanMul: 1.0 },
   2: { monsterHpMul: 2.0, monsterAtkMul: 2.0, monsterDefMul: 2.0, bossHpMul: 2.5, bossAtkMul: 2.5, bossDefMul: 2.5, dropMul: 1.5, starYuanMul: 2.0 },
   3: { monsterHpMul: 4.0, monsterAtkMul: 4.0, monsterDefMul: 4.0, bossHpMul: 5.0, bossAtkMul: 5.0, bossDefMul: 5.0, dropMul: 2.0, starYuanMul: 4.0 },
-  4: { monsterHpMul: 8.0, monsterAtkMul: 8.0, monsterDefMul: 8.0, bossHpMul: 10.0, bossAtkMul: 10.0, bossDefMul: 10.0, dropMul: 3.5, starYuanMul: 8.0 },
+  4: { monsterHpMul: 8.0, monsterAtkMul: 8.0, monsterDefMul: 8.0, bossHpMul: 10.0, bossAtkMul: 10.0, bossDefMul: 10.0, dropMul: 3.0, starYuanMul: 8.0 },
   5: { monsterHpMul: 12.0, monsterAtkMul: 12.0, monsterDefMul: 12.0, bossHpMul: 15.0, bossAtkMul: 15.0, bossDefMul: 15.0, dropMul: 5.0, starYuanMul: 16.0 },
 };
 
@@ -142,6 +142,8 @@ export class CycleSystem implements GameSystem {
     this.state.cycle.monsterHpMultiplier = config.monsterHpMul;
     this.state.cycle.monsterMultiplier = config.monsterAtkMul;
     this.state.cycle.bossHpMultiplier = config.bossHpMul;
+    this.state.cycle.bossAttackMultiplier = config.bossAtkMul;
+    this.state.cycle.bossDefenseMultiplier = config.bossDefMul;
     this.state.cycle.dropMultiplier = config.dropMul;
     this.state.cycle.starYuanMultiplier = config.starYuanMul;
 
@@ -159,7 +161,7 @@ export class CycleSystem implements GameSystem {
       deviceLevels: Object.fromEntries(
         Object.entries(this.state.devices).map(([k, v]) => [k, v.level])
       ),
-      starCoins: Math.min(this.state.currency.starCoins, 50000000),
+      starCoins: Math.min(Math.floor(this.state.currency.starCoins * 0.5), 50000000),
       spiritStones: this.state.currency.spiritStones,
       daoYun: this.state.currency.daoYun,
     };

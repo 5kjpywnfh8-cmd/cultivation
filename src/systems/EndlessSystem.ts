@@ -193,6 +193,9 @@ export class EndlessSystem implements GameSystem {
       this.state.endless.highestFloor = floor;
     }
 
+    // 授予天赋点（每层3点）
+    this.state.endless.totalTalentPoints += 3;
+
     // 发放奖励
     const rewards: Record<string, number> = {};
     if (isBoss) {

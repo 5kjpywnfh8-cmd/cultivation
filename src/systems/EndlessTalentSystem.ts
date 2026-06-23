@@ -29,25 +29,25 @@ interface TalentNodeConfig {
 
 /** 天赋配置表 */
 const TALENT_CONFIGS: TalentNodeConfig[] = [
-  // 攻击树
+  // 攻击树（按设计文档 10-二周目与无尽模式.md）
   { id: 'atk_1', name: '攻击强化', description: '攻击+{value}%', branch: 'attack', maxLevel: 50, costPerLevel: 5, effectPerLevel: 2, effectType: 'attackPct', prerequisites: [] },
   { id: 'atk_2', name: '暴击强化', description: '暴击率+{value}%', branch: 'attack', maxLevel: 30, costPerLevel: 8, effectPerLevel: 1, effectType: 'critRate', prerequisites: ['atk_1'] },
-  { id: 'atk_3', name: '暴击伤害', description: '暴击伤害+{value}%', branch: 'attack', maxLevel: 30, costPerLevel: 8, effectPerLevel: 3, effectType: 'critDmg', prerequisites: ['atk_2'] },
+  { id: 'atk_3', name: '暴击伤害', description: '暴击伤害+{value}%', branch: 'attack', maxLevel: 30, costPerLevel: 6, effectPerLevel: 3, effectType: 'critDmg', prerequisites: ['atk_2'] },
   { id: 'atk_4', name: '穿透强化', description: '穿透+{value}%', branch: 'attack', maxLevel: 30, costPerLevel: 10, effectPerLevel: 2, effectType: 'penetration', prerequisites: ['atk_1'] },
-  { id: 'atk_5', name: '终极攻击', description: '全攻击属性+{value}%', branch: 'attack', maxLevel: 20, costPerLevel: 12, effectPerLevel: 5, effectType: 'allAttack', prerequisites: ['atk_3', 'atk_4'] },
+  { id: 'atk_5', name: '技能伤害', description: '技能伤害+{value}%', branch: 'attack', maxLevel: 25, costPerLevel: 12, effectPerLevel: 3, effectType: 'skillDmg', prerequisites: ['atk_3'] },
 
   // 防御树
   { id: 'def_1', name: '防御强化', description: '防御+{value}%', branch: 'defense', maxLevel: 50, costPerLevel: 5, effectPerLevel: 2, effectType: 'defensePct', prerequisites: [] },
-  { id: 'def_2', name: '生命强化', description: '生命+{value}%', branch: 'defense', maxLevel: 30, costPerLevel: 8, effectPerLevel: 3, effectType: 'hpPct', prerequisites: ['def_1'] },
-  { id: 'def_3', name: '闪避强化', description: '闪避率+{value}%', branch: 'defense', maxLevel: 20, costPerLevel: 10, effectPerLevel: 1, effectType: 'dodge', prerequisites: ['def_1'] },
-  { id: 'def_4', name: '终极防御', description: '全防御属性+{value}%', branch: 'defense', maxLevel: 20, costPerLevel: 12, effectPerLevel: 5, effectType: 'allDefense', prerequisites: ['def_2', 'def_3'] },
+  { id: 'def_2', name: '生命强化', description: '生命+{value}%', branch: 'defense', maxLevel: 50, costPerLevel: 5, effectPerLevel: 2, effectType: 'hpPct', prerequisites: ['def_1'] },
+  { id: 'def_3', name: '减伤强化', description: '减伤+{value}%', branch: 'defense', maxLevel: 25, costPerLevel: 10, effectPerLevel: 1, effectType: 'dmgReduction', prerequisites: ['def_2'] },
+  { id: 'def_4', name: '闪避强化', description: '闪避率+{value}%', branch: 'defense', maxLevel: 30, costPerLevel: 8, effectPerLevel: 1, effectType: 'dodge', prerequisites: ['def_1'] },
 
   // 辅助树
   { id: 'sup_1', name: '采集强化', description: '采集速度+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'gatherSpeed', prerequisites: [] },
   { id: 'sup_2', name: '生产强化', description: '生产速度+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'prodSpeed', prerequisites: ['sup_1'] },
-  { id: 'sup_3', name: '星元强化', description: '星元获取+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 8, effectPerLevel: 5, effectType: 'starYuanGain', prerequisites: ['sup_1'] },
-  { id: 'sup_4', name: '掉落强化', description: '掉落率+{value}%', branch: 'support', maxLevel: 20, costPerLevel: 10, effectPerLevel: 2, effectType: 'dropRate', prerequisites: ['sup_2'] },
-  { id: 'sup_5', name: '终极辅助', description: '全辅助属性+{value}%', branch: 'support', maxLevel: 20, costPerLevel: 12, effectPerLevel: 5, effectType: 'allSupport', prerequisites: ['sup_3', 'sup_4'] },
+  { id: 'sup_3', name: '星元强化', description: '星元获取+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'starYuanGain', prerequisites: ['sup_1'] },
+  { id: 'sup_4', name: '掉落强化', description: '掉落率+{value}%', branch: 'support', maxLevel: 25, costPerLevel: 8, effectPerLevel: 2, effectType: 'dropRate', prerequisites: ['sup_2'] },
+  { id: 'sup_5', name: '星币强化', description: '星币获取+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'starCoinGain', prerequisites: ['sup_1'] },
 ];
 
 export class EndlessTalentSystem implements GameSystem {
@@ -68,9 +68,9 @@ export class EndlessTalentSystem implements GameSystem {
    */
   getTalentNodes(): Array<TalentNodeConfig & { level: number; canUpgrade: boolean; cost: number }> {
     const talents = this.state.endless?.talents ?? {};
-    const score = this.state.endless?.score ?? 0;
+    const totalPoints = this.state.endless?.totalTalentPoints ?? 0;
     const spentPoints = this.state.endless?.spentTalentPoints ?? 0;
-    const availablePoints = score - spentPoints;
+    const availablePoints = totalPoints - spentPoints;
 
     return TALENT_CONFIGS.map(config => {
       const state = talents[config.id];
@@ -109,9 +109,9 @@ export class EndlessTalentSystem implements GameSystem {
 
     if (level >= config.maxLevel) return false;
 
-    const score = this.state.endless?.score ?? 0;
+    const totalPoints = this.state.endless?.totalTalentPoints ?? 0;
     const spentPoints = this.state.endless?.spentTalentPoints ?? 0;
-    const availablePoints = score - spentPoints;
+    const availablePoints = totalPoints - spentPoints;
 
     if (availablePoints < config.costPerLevel) return false;
     if (!this.arePrerequisitesMet(config)) return false;
@@ -158,7 +158,7 @@ export class EndlessTalentSystem implements GameSystem {
    * 获取天赋点信息
    */
   getTalentPointsInfo(): { total: number; spent: number; available: number } {
-    const total = this.state.endless?.score ?? 0;
+    const total = this.state.endless?.totalTalentPoints ?? 0;
     const spent = this.state.endless?.spentTalentPoints ?? 0;
     return { total, spent, available: total - spent };
   }
