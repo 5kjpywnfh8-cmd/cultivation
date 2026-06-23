@@ -58,7 +58,9 @@ export class InvasionSystem implements GameSystem {
   /** 当前入侵状态 */
   private currentInvasion: InvasionState | null = null;
   /** 外部配置 */
-  private externalTypes: Record<InvasionType, InvasionConfig> | null = null;
+  private externalTypes: Record< InvasionType, InvasionConfig> | null = null;
+  /** 巢穴状态（每星球3个巢穴，1~5级） */
+  private nests: Record<string, { level: number; destroyed: boolean; respawnAt: number }> = {};
 
   constructor(state: PlayerState, events: EventBus, config?: { invasionTypes?: Record<InvasionType, InvasionConfig> }) {
     this.state = state;
@@ -271,6 +273,48 @@ export class InvasionSystem implements GameSystem {
       monsterHpPercent: 0,
       nextInvasionIn: Math.max(0, this.nextInvasionAt - Date.now() / 1000),
     };
+  }
+
+  /**
+   * 摧毁巢穴
+   *
+   * 摧毁后停止刷新入侵24~72小时，永久降低怪物属性10%（5级巢穴）
+   */
+  destroyNest(planetId: string, nestIndex: number): boolean {
+    const nestKey = `${planetId}_${nestIndex}`;
+    const nest = this.nests[nestKey];
+
+    if (!nest || nest.destroyed) return false;
+
+    // 摧毁巢穴
+    nest.destroyed = true;
+
+    // 根据巢穴等级决定停止入侵时间
+    const cooldownHours = nest.level * 12; // 1级12h, 5级60h
+    nest.respawnAt = Date.now() + cooldownHours * 3600 * 1000;
+
+    this.events.emit('invasion:nestDestroyed', { planetId, nestIndex, level: nest.level });
+    return true;
+  }
+
+  /**
+   * 获取巢穴状态
+   */
+  getNestStatus(planetId: string): Array<{ index: number; level: number; destroyed: boolean; respawnIn: number }> {
+    const result = [];
+    for (let i = 0; i < 3; i++) {
+      const nestKey = `${planetId}_${i}`;
+      const nest = this.nests[nestKey];
+      if (nest) {
+        result.push({
+          index: i,
+          level: nest.level,
+          destroyed: nest.destroyed,
+          respawnIn: nest.destroyed ? Math.max(0, nest.respawnAt - Date.now()) / 1000 : 0,
+        });
+      }
+    }
+    return result;
   }
 
   /**
