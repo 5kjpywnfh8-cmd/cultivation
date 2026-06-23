@@ -30,7 +30,16 @@ const QUALITY_COEFFICIENTS: Record<EquipmentQuality, number> = {
   legendary: 3.0,
   mythic: 4.0,
   ancient: 5.0,
+  infinite: 10.0, // 基础值，实际按品质等级计算
 };
+
+/**
+ * 计算无限品质系数
+ * 公式：1 + 0.5 × min(L, 10) + 0.3 × max(0, L-10)
+ */
+function getInfiniteQualityCoeff(qualityLevel: number): number {
+  return 1 + 0.5 * Math.min(qualityLevel, 10) + 0.3 * Math.max(0, qualityLevel - 10);
+}
 
 /** 打造概率表 */
 const CRAFT_PROBABILITIES: { quality: EquipmentQuality; chance: number }[] = [
@@ -61,6 +70,7 @@ const SELL_PRICES: Record<EquipmentQuality, number> = {
   legendary: 30000,
   mythic: 100000,
   ancient: 500000,
+  infinite: 2000000,
 };
 
 /** 装备模板配置 */
@@ -302,12 +312,15 @@ export class EquipmentSystem implements GameSystem {
    * 公式：装备基础属性 = 品质系数 × 部位系数 × 境界基数
    * 境界基数取当前境界的1阶属性（练气=15/8/50，筑基=120/60/400，等）
    */
-  calculateEquipStats(quality: EquipmentQuality, slot: EquipmentSlot): {
+  calculateEquipStats(quality: EquipmentQuality, slot: EquipmentSlot, qualityLevel = 0): {
     attack: number;
     defense: number;
     hp: number;
   } {
-    const qualityCoeff = QUALITY_COEFFICIENTS[quality];
+    // 无限品质使用动态公式
+    const qualityCoeff = quality === 'infinite'
+      ? getInfiniteQualityCoeff(qualityLevel)
+      : QUALITY_COEFFICIENTS[quality];
     const partCoeff = PART_COEFFICIENTS[slot];
 
     // 境界基数（按当前境界取值）

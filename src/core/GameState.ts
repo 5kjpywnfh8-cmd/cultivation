@@ -30,7 +30,8 @@ export type EquipmentQuality =
   | 'epic'
   | 'legendary'
   | 'mythic'
-  | 'ancient';
+  | 'ancient'
+  | 'infinite';
 
 export type AffixType =
   | 'atkPct' | 'defPct' | 'hpPct'

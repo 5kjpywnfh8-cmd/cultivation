@@ -52,6 +52,7 @@ const QUALITY_COLORS: Record<EquipmentQuality, string> = {
   legendary: '#ff9800',
   mythic: '#f44336',
   ancient: '#ffd700',
+  infinite: '#00ffff',
 };
 
 const QUALITY_LABELS: Record<EquipmentQuality, string> = {
@@ -62,6 +63,7 @@ const QUALITY_LABELS: Record<EquipmentQuality, string> = {
   legendary: '传说',
   mythic: '神话',
   ancient: '太古',
+  infinite: '无限',
 };
 
 const activeTab = ref<'equipped' | 'craft' | 'inventory'>('equipped');
@@ -87,7 +89,7 @@ const inventoryEquipments = computed(() => {
     .filter(eq => !equippedIds.has(eq.id))
     .sort((a, b) => {
       const qualityOrder: Record<EquipmentQuality, number> = {
-        common: 0, fine: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, ancient: 6,
+        common: 0, fine: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, ancient: 6, infinite: 7,
       };
       return qualityOrder[b.quality] - qualityOrder[a.quality];
     });

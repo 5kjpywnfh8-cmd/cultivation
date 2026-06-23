@@ -1,0 +1,160 @@
+{
+  "_comment": "无尽天赋配置表 - 数据源：10-二周目与无尽模式.md",
+  "version": 1,
+  "talents": [
+    {
+      "id": "atk_1",
+      "name": "攻击强化",
+      "description": "攻击+{value}%",
+      "branch": "attack",
+      "maxLevel": 50,
+      "costPerLevel": 5,
+      "effectPerLevel": 2,
+      "effectType": "attackPct",
+      "prerequisites": []
+    },
+    {
+      "id": "atk_2",
+      "name": "暴击强化",
+      "description": "暴击率+{value}%",
+      "branch": "attack",
+      "maxLevel": 30,
+      "costPerLevel": 8,
+      "effectPerLevel": 1,
+      "effectType": "critRate",
+      "prerequisites": ["atk_1"]
+    },
+    {
+      "id": "atk_3",
+      "name": "暴击伤害",
+      "description": "暴击伤害+{value}%",
+      "branch": "attack",
+      "maxLevel": 30,
+      "costPerLevel": 8,
+      "effectPerLevel": 3,
+      "effectType": "critDmg",
+      "prerequisites": ["atk_2"]
+    },
+    {
+      "id": "atk_4",
+      "name": "穿透强化",
+      "description": "穿透+{value}%",
+      "branch": "attack",
+      "maxLevel": 30,
+      "costPerLevel": 10,
+      "effectPerLevel": 2,
+      "effectType": "penetration",
+      "prerequisites": ["atk_1"]
+    },
+    {
+      "id": "atk_5",
+      "name": "终极攻击",
+      "description": "全攻击属性+{value}%",
+      "branch": "attack",
+      "maxLevel": 20,
+      "costPerLevel": 12,
+      "effectPerLevel": 5,
+      "effectType": "allAttack",
+      "prerequisites": ["atk_3", "atk_4"]
+    },
+    {
+      "id": "def_1",
+      "name": "防御强化",
+      "description": "防御+{value}%",
+      "branch": "defense",
+      "maxLevel": 50,
+      "costPerLevel": 5,
+      "effectPerLevel": 2,
+      "effectType": "defensePct",
+      "prerequisites": []
+    },
+    {
+      "id": "def_2",
+      "name": "生命强化",
+      "description": "生命+{value}%",
+      "branch": "defense",
+      "maxLevel": 30,
+      "costPerLevel": 8,
+      "effectPerLevel": 3,
+      "effectType": "hpPct",
+      "prerequisites": ["def_1"]
+    },
+    {
+      "id": "def_3",
+      "name": "闪避强化",
+      "description": "闪避率+{value}%",
+      "branch": "defense",
+      "maxLevel": 20,
+      "costPerLevel": 10,
+      "effectPerLevel": 1,
+      "effectType": "dodge",
+      "prerequisites": ["def_1"]
+    },
+    {
+      "id": "def_4",
+      "name": "终极防御",
+      "description": "全防御属性+{value}%",
+      "branch": "defense",
+      "maxLevel": 20,
+      "costPerLevel": 12,
+      "effectPerLevel": 5,
+      "effectType": "allDefense",
+      "prerequisites": ["def_2", "def_3"]
+    },
+    {
+      "id": "sup_1",
+      "name": "采集强化",
+      "description": "采集速度+{value}%",
+      "branch": "support",
+      "maxLevel": 30,
+      "costPerLevel": 5,
+      "effectPerLevel": 3,
+      "effectType": "gatherSpeed",
+      "prerequisites": []
+    },
+    {
+      "id": "sup_2",
+      "name": "生产强化",
+      "description": "生产速度+{value}%",
+      "branch": "support",
+      "maxLevel": 30,
+      "costPerLevel": 5,
+      "effectPerLevel": 3,
+      "effectType": "prodSpeed",
+      "prerequisites": ["sup_1"]
+    },
+    {
+      "id": "sup_3",
+      "name": "星元强化",
+      "description": "星元获取+{value}%",
+      "branch": "support",
+      "maxLevel": 30,
+      "costPerLevel": 8,
+      "effectPerLevel": 5,
+      "effectType": "starYuanGain",
+      "prerequisites": ["sup_1"]
+    },
+    {
+      "id": "sup_4",
+      "name": "掉落强化",
+      "description": "掉落率+{value}%",
+      "branch": "support",
+      "maxLevel": 20,
+      "costPerLevel": 10,
+      "effectPerLevel": 2,
+      "effectType": "dropRate",
+      "prerequisites": ["sup_2"]
+    },
+    {
+      "id": "sup_5",
+      "name": "终极辅助",
+      "description": "全辅助属性+{value}%",
+      "branch": "support",
+      "maxLevel": 20,
+      "costPerLevel": 12,
+      "effectPerLevel": 5,
+      "effectType": "allSupport",
+      "prerequisites": ["sup_3", "sup_4"]
+    }
+  ]
+}
