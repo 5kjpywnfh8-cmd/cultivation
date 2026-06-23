@@ -444,6 +444,13 @@ export class CombatSystem implements GameSystem {
       this.state.combat.bossKillCounts[bossId] =
         (this.state.combat.bossKillCounts[bossId] ?? 0) + 1;
 
+      // 道韵掉落（混沌星Boss 60%概率1~2道韵）
+      if (bossId.includes('hundun') && Math.random() < 0.6) {
+        const daoYunDrop = Math.random() < 0.5 ? 1 : 2;
+        this.state.currency.daoYun += daoYunDrop;
+        result.drops['daoYun'] = daoYunDrop;
+      }
+
       this.events.emit('combat:victory', {
         targetId: bossId,
         drops: result.drops,

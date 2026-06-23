@@ -226,6 +226,47 @@ export class ShopSystem implements GameSystem {
   }
 
   /**
+   * 获取道韵殿商品
+   */
+  getDaoYunItems(): Array<{ id: string; name: string; price: number; type: string; description: string }> {
+    return [
+      // 顶级材料
+      { id: 'chaos_origin', name: '混沌本源', price: 2, type: 'material', description: '顶级合成材料' },
+      { id: 'mythic_blueprint_fragment', name: '神话图纸碎片', price: 3, type: 'material', description: '合成神话图纸' },
+      { id: 'dao_crystal', name: '道韵结晶', price: 5, type: 'material', description: '道韵凝结体' },
+      { id: 'tiandao_key', name: '天道之钥', price: 8, type: 'material', description: '渡劫副本钥匙' },
+
+      // 顶级功法
+      { id: 'skill_book_immortal_sword_array', name: '诛仙剑阵秘籍', price: 8, type: 'skill', description: '1000%伤害，破防50%' },
+      { id: 'skill_book_tian_dao_reincarnation', name: '天道轮回秘籍', price: 10, type: 'skill', description: '死亡复活' },
+      { id: 'skill_book_chaos_dao', name: '混沌大道秘籍', price: 15, type: 'skill', description: '全属性+25%，冷却-20%' },
+      { id: 'skill_book_tian_gui_xu', name: '天地归虚秘籍', price: 10, type: 'skill', description: '无敌5秒+回血20%' },
+      { id: 'skill_book_wan_fa_gui_zong', name: '万法归宗秘籍', price: 12, type: 'skill', description: '复制上一技能' },
+      { id: 'skill_book_jing_hua_zhi_guang', name: '净化之光秘籍', price: 5, type: 'skill', description: '解控+免疫3秒' },
+
+      // 终极装备
+      { id: 'mythic_blueprint', name: '神话图纸', price: 10, type: 'blueprint', description: '神话品质装备图纸' },
+      { id: 'quality_catalyst', name: '品质催化剂', price: 3, type: 'material', description: '提升打造品质概率' },
+    ];
+  }
+
+  /**
+   * 购买道韵殿商品
+   */
+  buyDaoYunItem(itemId: string): boolean {
+    const items = this.getDaoYunItems();
+    const item = items.find(i => i.id === itemId);
+    if (!item) return false;
+
+    if (this.state.currency.daoYun < item.price) return false;
+
+    this.state.currency.daoYun -= item.price;
+    addToInventory(this.state, item.id, item.name, 1, item.type as any);
+
+    return true;
+  }
+
+  /**
    * 获取每周限定商品
    */
   getWeeklyItems(): Array<{ id: string; name: string; price: number; currency: string; limit: number; bought: number }> {
