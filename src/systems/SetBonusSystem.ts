@@ -113,29 +113,65 @@ export class SetBonusSystem {
   }
 
   /**
+   * 获取套装最低品质（混合品质规则）
+   *
+   * 同套装6件可混合品质（如3稀有+3史诗），套装效果按最低品质件计算加成
+   */
+  getSetMinQuality(setId: string): string | null {
+    const qualities: string[] = [];
+
+    for (const slot of ['weapon', 'helmet', 'armor', 'gauntlet', 'boot', 'talisman'] as EquipmentSlot[]) {
+      const equipId = this.state.equippedGear[slot];
+      if (!equipId) continue;
+
+      const equip = this.state.allEquipment[equipId];
+      if (!equip) continue;
+
+      const currentSetId = this.extractSetId(equip.templateId);
+      if (currentSetId === setId) {
+        qualities.push(equip.quality);
+      }
+    }
+
+    if (qualities.length === 0) return null;
+
+    // 品质排序（从低到高）
+    const qualityOrder: Record<string, number> = {
+      common: 0, fine: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, ancient: 6, infinite: 7,
+    };
+
+    return qualities.reduce((min, q) =>
+      (qualityOrder[q] ?? 0) < (qualityOrder[min] ?? 0) ? q : min
+    );
+  }
+
+  /**
    * 获取当前激活的套装效果（所有层级叠加）
    * 6件 = 2件 + 4件 + 6件 效果全部激活
+   * 混合品质时按最低品质计算加成
    */
-  getActiveBonuses(): Array<{ setId: string; name: string; pieces: number; bonus: Record<string, number> }> {
+  getActiveBonuses(): Array<{ setId: string; name: string; pieces: number; bonus: Record<string, number>; minQuality: string | null }> {
     const setCounts = this.getSetCounts();
-    const active: Array<{ setId: string; name: string; pieces: number; bonus: Record<string, number> }> = [];
+    const active: Array<{ setId: string; name: string; pieces: number; bonus: Record<string, number>; minQuality: string | null }> = [];
     const bonuses = this.externalBonuses ?? SET_BONUSES;
 
     for (const [setId, count] of Object.entries(setCounts)) {
       const config = bonuses[setId];
       if (!config) continue;
 
+      const minQuality = this.getSetMinQuality(setId);
+
       // 2件效果
       if (count >= 2) {
-        active.push({ setId, name: config.name, pieces: 2, bonus: config.pieces[2] });
+        active.push({ setId, name: config.name, pieces: 2, bonus: config.pieces[2], minQuality });
       }
       // 4件效果
       if (count >= 4) {
-        active.push({ setId, name: config.name, pieces: 4, bonus: config.pieces[4] });
+        active.push({ setId, name: config.name, pieces: 4, bonus: config.pieces[4], minQuality });
       }
       // 6件效果
       if (count >= 6) {
-        active.push({ setId, name: config.name, pieces: 6, bonus: config.pieces[6] });
+        active.push({ setId, name: config.name, pieces: 6, bonus: config.pieces[6], minQuality });
       }
     }
 
