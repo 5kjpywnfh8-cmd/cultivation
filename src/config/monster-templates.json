@@ -260,6 +260,171 @@
       ],
       "refreshInterval": 1200,
       "unlockCondition": { "level": 41 }
+    },
+
+    "tribulation_1": {
+      "id": "tribulation_1",
+      "name": "风劫使者",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 51,
+      "stats": { "attack": 35000, "defense": 30000, "hp": 12000000 },
+      "skills": [
+        { "id": "wind_slash", "name": "风刃", "damageMultiplier": 2.0, "cooldown": 4, "priority": 1 },
+        { "id": "tornado", "name": "龙卷风", "damageMultiplier": 3.5, "effectType": "knockback", "effectDuration": 2, "cooldown": 12, "priority": 2 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 500000, "max": 1000000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 10, "max": 20 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 51 }
+    },
+    "tribulation_2": {
+      "id": "tribulation_2",
+      "name": "雷劫使者",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 52,
+      "stats": { "attack": 40000, "defense": 35000, "hp": 15000000 },
+      "skills": [
+        { "id": "thunder_strike", "name": "天雷", "damageMultiplier": 2.5, "effectType": "paralyze", "effectDuration": 1, "cooldown": 5, "priority": 1 },
+        { "id": "chain_lightning", "name": "连锁闪电", "damageMultiplier": 3.0, "cooldown": 10, "priority": 2 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 800000, "max": 1500000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 15, "max": 25 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 52 }
+    },
+    "tribulation_3": {
+      "id": "tribulation_3",
+      "name": "火劫使者",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 53,
+      "stats": { "attack": 45000, "defense": 40000, "hp": 18000000 },
+      "skills": [
+        { "id": "fire_blast", "name": "烈焰冲击", "damageMultiplier": 2.8, "effectType": "burn", "effectDuration": 4, "cooldown": 6, "priority": 1 },
+        { "id": "inferno", "name": "地狱火", "damageMultiplier": 4.0, "cooldown": 15, "priority": 2 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 1200000, "max": 2000000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 20, "max": 30 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 53 }
+    },
+    "tribulation_4": {
+      "id": "tribulation_4",
+      "name": "冰劫使者",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 54,
+      "stats": { "attack": 50000, "defense": 45000, "hp": 20000000 },
+      "skills": [
+        { "id": "frost_nova", "name": "冰霜新星", "damageMultiplier": 2.5, "effectType": "slow", "effectDuration": 4, "cooldown": 8, "priority": 1 },
+        { "id": "absolute_zero", "name": "绝对零度", "damageMultiplier": 5.0, "effectType": "freeze", "effectDuration": 2, "cooldown": 20, "priority": 2 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 1500000, "max": 2500000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 25, "max": 35 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 54 }
+    },
+    "tribulation_5": {
+      "id": "tribulation_5",
+      "name": "地劫使者",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 55,
+      "stats": { "attack": 55000, "defense": 50000, "hp": 22000000 },
+      "skills": [
+        { "id": "earthquake", "name": "地震", "damageMultiplier": 3.0, "effectType": "stun", "effectDuration": 2, "cooldown": 10, "priority": 1 },
+        { "id": "rock_tomb", "name": "岩石之墓", "damageMultiplier": 4.0, "effectType": "bind", "effectDuration": 3, "cooldown": 18, "priority": 2 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 2000000, "max": 3000000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 30, "max": 40 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 55 }
+    },
+    "tribulation_6": {
+      "id": "tribulation_6",
+      "name": "天劫使者",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 56,
+      "stats": { "attack": 60000, "defense": 55000, "hp": 25000000 },
+      "skills": [
+        { "id": "divine_judgment", "name": "天罚", "damageMultiplier": 3.5, "cooldown": 8, "priority": 1 },
+        { "id": "celestial_smite", "name": "天雷轰顶", "damageMultiplier": 6.0, "effectType": "stun", "effectDuration": 2, "cooldown": 20, "priority": 2 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 2500000, "max": 4000000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 35, "max": 50 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 56 }
+    },
+    "tribulation_7": {
+      "id": "tribulation_7",
+      "name": "心魔化身",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 57,
+      "stats": { "attack": 65000, "defense": 60000, "hp": 27000000 },
+      "skills": [
+        { "id": "mind_break", "name": "心灵破碎", "damageMultiplier": 2.5, "effectType": "fear", "effectDuration": 3, "cooldown": 10, "priority": 1 },
+        { "id": "shadow_strike", "name": "暗影突袭", "damageMultiplier": 5.0, "cooldown": 15, "priority": 2 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 3000000, "max": 5000000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 40, "max": 60 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 57 }
+    },
+    "tribulation_8": {
+      "id": "tribulation_8",
+      "name": "天道守卫",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 58,
+      "stats": { "attack": 70000, "defense": 65000, "hp": 28000000 },
+      "skills": [
+        { "id": "shield_bash", "name": "盾击", "damageMultiplier": 2.0, "effectType": "stun", "effectDuration": 2, "cooldown": 6, "priority": 1 },
+        { "id": "divine_shield", "name": "神圣护盾", "defenseMultiplier": 3.0, "duration": 8, "cooldown": 20, "priority": 2 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 4000000, "max": 6000000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 50, "max": 70 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 58 }
+    },
+    "tribulation_9": {
+      "id": "tribulation_9",
+      "name": "天道化身",
+      "planet": "tribulation",
+      "type": "boss",
+      "level": 59,
+      "stats": { "attack": 75000, "defense": 70000, "hp": 30000000 },
+      "skills": [
+        { "id": "heavenly_strike", "name": "天道一击", "damageMultiplier": 4.0, "cooldown": 5, "priority": 1 },
+        { "id": "cosmic_collapse", "name": "宇宙崩塌", "damageMultiplier": 6.0, "effectType": "stun", "effectDuration": 3, "cooldown": 15, "priority": 2 },
+        { "id": "divine_wrath", "name": "天道之怒", "damageMultiplier": 8.0, "cooldown": 30, "priority": 3 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 5000000, "max": 10000000 },
+        { "id": "spiritStones", "chance": 1.0, "min": 80, "max": 100 },
+        { "id": "dao_fragment", "chance": 1.0, "min": 1, "max": 3 }
+      ],
+      "refreshInterval": 86400,
+      "unlockCondition": { "level": 59 }
     }
   }
 }
