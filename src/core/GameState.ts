@@ -417,6 +417,7 @@ export interface GameStats {
   consecutiveLoginDays: number;
   skillKillCount: number;
   killByType: Record<string, number>;
+  gameCompleted: boolean;
   noHitBossKills: number;
   speedKillBoss: number;
   fastestDungeonClear: number;
@@ -743,6 +744,7 @@ export function createNewPlayerState(): PlayerState {
       killByType: {}, noHitBossKills: 0, speedKillBoss: 0, fastestDungeonClear: 999999,
       uniqueEquipmentsCollected: 0, qualityEquipments: {}, setsCompleted: 0, uniqueMaterialsCollected: 0,
       totalAreasExplored: 0, areasExploredPerPlanet: {},
+      gameCompleted: false,
     },
 
     settings: {

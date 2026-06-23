@@ -133,4 +133,43 @@ export class QuestSystem implements GameSystem {
     return this.state.quests.quests[questId]?.status ?? 'locked';
   }
 
+  /**
+   * 飞升系统
+   *
+   * 通关渡劫第9重→获得飞升丹材料→使用飞升丹→游戏通关→解锁二周目
+   */
+  ascend(): boolean {
+    // 检查是否通关渡劫副本第9重
+    const tribulation = this.state.combat.dungeons.find(d => d.id === 'tribulation');
+    if (!tribulation || tribulation.highestFloor < 9) return false;
+
+    // 检查是否有飞升丹材料
+    const ascensionMaterial = this.state.inventory.items['ascension_material'];
+    if (!ascensionMaterial || ascensionMaterial.quantity < 1) return false;
+
+    // 消耗材料
+    ascensionMaterial.quantity -= 1;
+    if (ascensionMaterial.quantity <= 0) {
+      delete this.state.inventory.items['ascension_material'];
+    }
+
+    // 标记游戏通关
+    this.state.stats_log.gameCompleted = true;
+
+    // 解锁二周目入口
+    if (this.state.cycle) {
+      this.state.cycle.endlessUnlocked = true;
+    }
+
+    this.events.emit('quest:ascended', { cycle: this.state.cycle?.currentCycle ?? 1 });
+    return true;
+  }
+
+  /**
+   * 是否已通关
+   */
+  isGameCompleted(): boolean {
+    return this.state.stats_log.gameCompleted ?? false;
+  }
+
 }
