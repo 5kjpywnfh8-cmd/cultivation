@@ -90,7 +90,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
 |------|------|---------|------|------|
 | 3.7.1 | ❌ 实现图纸系统 BlueprintSystem（未实现，但craft()有蓝图检查） | src/systems/BlueprintSystem.ts | 1.5.3 | 2h |
-| 3.7.2 | ❌ 实现图纸获取渠道（未实现） | src/systems/BlueprintSystem.ts | 3.7.1 | 1h |
+| 3.7.2 | ✅ 实现图纸获取渠道：Boss掉落 | src/config/monster-templates.json | 3.7.1 | 1h |
 | 3.7.3 | ❌ 实现催化剂系统（未实现） | src/systems/CraftingSystem.ts | 3.7.1 | 1h |
 | 3.7.4 | ❌ 实现保护符系统（未实现） | src/systems/EnhanceSystem.ts | 2.4.1 | 1h |
 
