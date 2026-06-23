@@ -76,6 +76,11 @@ import { AchievementSystem } from './systems/AchievementSystem';
 import AchievementPanel from './ui/AchievementPanel.vue';
 // 天气面板
 import WeatherPanel from './ui/WeatherPanel.vue';
+// 二周目系统
+import { CycleSystem } from './systems/CycleSystem';
+// 无尽模式系统
+import { EndlessSystem } from './systems/EndlessSystem';
+import EndlessPanel from './ui/EndlessPanel.vue';
 import Toast from './ui/Toast.vue';
 
 // 配置
@@ -192,6 +197,10 @@ const achievementSystem = new AchievementSystem(state.value, events, {
   achievements: Object.values(achievementConfig.achievements).flat() as any,
   titles: titleConfig.titles as any,
 });
+// 二周目系统
+const cycleSystem = new CycleSystem(state.value, events);
+// 无尽模式系统
+const endlessSystem = new EndlessSystem(state.value, events);
 
 // ==================== UI 状态 ====================
 
@@ -222,6 +231,8 @@ const routes = [
   { id: 'tech', icon: '🔬', label: '科技' },
   { id: 'shop', icon: '🛒', label: '商店' },
   { id: 'weather', icon: '🌤', label: '天气' },
+  { id: 'cycle', icon: '🔄', label: '周目' },
+  { id: 'endless', icon: '♾', label: '无尽' },
 ];
 
 // ==================== 计算属性 ====================
@@ -284,6 +295,17 @@ function handleChallengeDungeon(dungeonId: string) {
       showToast(`副本通关！获得 ${result.spiritStones} 灵石`, 'success');
     } else {
       showToast('副本失败，战力不足', 'error');
+    }
+  }
+}
+
+function handleEndlessChallenge() {
+  const result = endlessSystem.challengeNextFloor();
+  if (result) {
+    if (result.victory) {
+      showToast(`第 ${result.floor} 层通关！`, 'success');
+    } else {
+      showToast(`第 ${result.floor} 层失败，从第 ${Math.floor((result.floor - 1) / 10) * 10} 层重新开始`, 'error');
     }
   }
 }
@@ -853,6 +875,20 @@ onUnmounted(() => {
         :state="state"
         :weatherSystem="weatherSystem"
         :currentPlanet="planetSystem.getCurrentPlanet()"
+      />
+      <div v-if="currentRoute === 'cycle'" class="cycle-panel">
+        <h3>二周目系统</h3>
+        <div class="cycle-info">
+          <p>当前周目：{{ cycleSystem.getCycleName() }}</p>
+          <p>难度：{{ cycleSystem.getCycleDifficulty() }}</p>
+          <p v-if="cycleSystem.canStartNewCycle()" class="can-cycle">✨ 可以进入新周目</p>
+          <p v-else class="cannot-cycle">通关渡劫副本第9重后解锁</p>
+        </div>
+      </div>
+      <EndlessPanel
+        v-if="currentRoute === 'endless'"
+        :status="endlessSystem.getEndlessStatus()"
+        @challenge="handleEndlessChallenge"
       />
     </main>
 
