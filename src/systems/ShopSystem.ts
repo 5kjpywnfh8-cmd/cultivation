@@ -225,6 +225,30 @@ export class ShopSystem implements GameSystem {
     };
   }
 
+  /**
+   * 获取每周限定商品
+   */
+  getWeeklyItems(): Array<{ id: string; name: string; price: number; currency: string; limit: number; bought: number }> {
+    const now = new Date();
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - now.getDay());
+    weekStart.setHours(0, 0, 0, 0);
+
+    const weeklyPurchases: Record<string, number> = {};
+    const lastRefresh = this.state.shop.weeklyRefreshedAt ?? 0;
+
+    // 每周刷新
+    if (lastRefresh < weekStart.getTime()) {
+      this.state.shop.weeklyRefreshedAt = weekStart.getTime();
+    }
+
+    return [
+      { id: 'weekly_spirit_box', name: '稀有材料箱', price: 5, currency: 'spiritStones', limit: 3, bought: weeklyPurchases['weekly_spirit_box'] ?? 0 },
+      { id: 'weekly_device_ticket', name: '设备升级券', price: 3, currency: 'spiritStones', limit: 2, bought: weeklyPurchases['weekly_device_ticket'] ?? 0 },
+      { id: 'weekly_fragment', name: '功法残页', price: 10000, currency: 'starCoins', limit: 5, bought: weeklyPurchases['weekly_fragment'] ?? 0 },
+    ];
+  }
+
   beforeSave(): void {}
   afterLoad(): void {}
   reset(): void {}

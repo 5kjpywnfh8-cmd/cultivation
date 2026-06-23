@@ -83,6 +83,57 @@ export class SkillSystem implements GameSystem {
   }
 
   /**
+   * 通过残页合成功法
+   *
+   * 残页需求：御剑术5页/雷霆万钧8页/破空斩10页/诛仙剑阵10页/天道轮回20页
+   */
+  synthesizeSkill(skillId: string): boolean {
+    const config = this.skillConfigs[skillId];
+    if (!config) return false;
+
+    const existing = this.state.skills[skillId];
+    if (existing?.status === 'learned') return false;
+
+    // 残页需求表
+    const fragmentRequirements: Record<string, number> = {
+      sword_dance: 5,
+      thunder_strike: 8,
+      sky_break: 10,
+      immortal_sword_array: 10,
+      tian_dao_reincarnation: 20,
+    };
+
+    const required = fragmentRequirements[skillId] ?? 10;
+    const fragmentId = `skill_fragment_${skillId}`;
+    const fragmentItem = this.state.inventory.items[fragmentId];
+
+    if (!fragmentItem || fragmentItem.quantity < required) return false;
+
+    // 消耗残页
+    fragmentItem.quantity -= required;
+    if (fragmentItem.quantity <= 0) {
+      delete this.state.inventory.items[fragmentId];
+    }
+
+    // 学习技能
+    this.state.skills[skillId] = {
+      id: skillId,
+      name: config.name,
+      type: config.type,
+      status: 'learned',
+      trainLevel: 0,
+      evolutionLevel: 0,
+      fragmentCount: 0,
+      fragmentRequired: 0,
+      cooldownEndsAt: 0,
+    };
+
+    this.state.stats_log.learnedSkillCount += 1;
+    this.events.emit('skill:learned', { skillId, method: 'synthesis' });
+    return true;
+  }
+
+  /**
    * 修炼技能（消耗功法残页提升等级）
    *
    * 每次修炼消耗 fragmentRequired 个残页，提升 evolutionLevel
