@@ -29,10 +29,16 @@ description: 扩充游戏配置表（装备、怪物、材料等）
 | 商店 | shop-config.json | 按商品类型生成 |
 | 任务 | quest-config.json | 按章节生成 |
 
+【自动提交】
+完成扩充后自动提交到git：
+1. `git add src/config/` 添加配置变更
+2. `git commit -m "@feat: 扩充配置表 - 类型 数量"` 提交
+
 【输出】
 - 新增条目数量
 - 配置文件路径
 - 扩充内容摘要（前10条示例）
+- Git提交结果
 
 示例调用：
 - `/expand 装备 100件`
