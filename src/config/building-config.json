@@ -1,0 +1,188 @@
+{
+  "_comment": "建筑配置表 - 数据源：02-星球与资源系统.md 8.7节",
+  "version": 1,
+  "buildings": {
+    "miner": {
+      "id": "miner",
+      "name": "矿机",
+      "icon": "⛏",
+      "description": "自动采集矿脉资源",
+      "buildOn": ["mine"],
+      "cost": { "iron_ore": 15, "copper_ore": 10 },
+      "hp": 300,
+      "baseEfficiency": 0.5,
+      "output": "auto_collect_mine",
+      "upgradeCost": {
+        "2": { "iron_ore": 30, "copper_ore": 20, "starCoins": 1000 },
+        "3": { "iron_ore": 60, "copper_ore": 40, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 0.75, "3": 1.0 },
+      "specialEffect3": "采集时10%概率双倍产出",
+      "repairCost": { "iron_ore": 5 },
+      "storageCapacity": 1800
+    },
+    "farm_building": {
+      "id": "farm_building",
+      "name": "灵田设施",
+      "icon": "🌾",
+      "description": "自动种植和收获灵草",
+      "buildOn": ["farm"],
+      "cost": { "wood_crystal": 10, "spirit_liquid": 5 },
+      "hp": 300,
+      "baseEfficiency": 0.5,
+      "output": "auto_collect_farm",
+      "upgradeCost": {
+        "2": { "wood_crystal": 20, "spirit_liquid": 10, "starCoins": 1000 },
+        "3": { "wood_crystal": 40, "spirit_liquid": 20, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 0.75, "3": 1.0 },
+      "specialEffect3": "种植收获时间-30%",
+      "repairCost": { "wood_crystal": 3 },
+      "storageCapacity": 1800
+    },
+    "smelter": {
+      "id": "smelter",
+      "name": "熔炼炉",
+      "icon": "🔥",
+      "description": "就地加工矿石为锭材",
+      "buildOn": ["empty"],
+      "cost": { "iron_ore": 20, "copper_ore": 15 },
+      "hp": 500,
+      "baseEfficiency": 0.5,
+      "output": "auto_smelt",
+      "upgradeCost": {
+        "2": { "iron_ore": 40, "copper_ore": 30, "starCoins": 1000 },
+        "3": { "iron_ore": 80, "copper_ore": 60, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 0.75, "3": 1.0 },
+      "specialEffect3": "加工时15%概率产出精炼品质",
+      "repairCost": { "iron_ore": 10, "copper_ore": 5 },
+      "storageCapacity": 1800
+    },
+    "distiller": {
+      "id": "distiller",
+      "name": "蒸馏器",
+      "icon": "💧",
+      "description": "就地提纯灵液为精华",
+      "buildOn": ["empty"],
+      "cost": { "wood_crystal": 15, "spirit_liquid": 10 },
+      "hp": 500,
+      "baseEfficiency": 0.5,
+      "output": "auto_distill",
+      "upgradeCost": {
+        "2": { "wood_crystal": 30, "spirit_liquid": 20, "starCoins": 1000 },
+        "3": { "wood_crystal": 60, "spirit_liquid": 40, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 0.75, "3": 1.0 },
+      "specialEffect3": "提纯时15%概率产出浓缩品质",
+      "repairCost": { "wood_crystal": 8, "spirit_liquid": 4 },
+      "storageCapacity": 1800
+    },
+    "teleport_pad": {
+      "id": "teleport_pad",
+      "name": "传送阵",
+      "icon": "🌀",
+      "description": "创建新的传送点",
+      "buildOn": ["empty"],
+      "cost": { "chaos_stone": 3, "star_dust": 50 },
+      "hp": 200,
+      "baseEfficiency": 0,
+      "output": "create_teleport",
+      "upgradeCost": {},
+      "upgradeEfficiency": {},
+      "specialEffect3": "",
+      "repairCost": { "chaos_stone": 1, "star_dust": 20 },
+      "storageCapacity": 0
+    },
+    "defense_tower": {
+      "id": "defense_tower",
+      "name": "防御塔",
+      "icon": "🏰",
+      "description": "攻击范围内怪物，保护3×3区域",
+      "buildOn": ["empty"],
+      "cost": { "iron_ore": 20, "alloy_ingot": 5 },
+      "hp": 500,
+      "baseEfficiency": 0,
+      "output": "defense",
+      "attackRange": 1,
+      "attackInterval": 2,
+      "attackDamageRatio": 0.5,
+      "upgradeCost": {
+        "2": { "iron_ore": 40, "alloy_ingot": 10, "starCoins": 1000 },
+        "3": { "iron_ore": 80, "alloy_ingot": 20, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 1.25, "3": 1.5 },
+      "upgradeRange": { "2": 2, "3": 2 },
+      "specialEffect3": "攻击附带减速（怪物移动速度-30%）",
+      "repairCost": { "iron_ore": 15, "alloy_ingot": 3 },
+      "maintenanceCost": { "alloy_ingot": 1 },
+      "storageCapacity": 0
+    },
+    "warehouse": {
+      "id": "warehouse",
+      "name": "仓库",
+      "icon": "📦",
+      "description": "扩大资源暂存容量+2小时",
+      "buildOn": ["empty"],
+      "cost": { "wood_crystal": 15, "iron_ore": 10 },
+      "hp": 400,
+      "baseEfficiency": 0,
+      "output": "storage_expand",
+      "storageBonus": 7200,
+      "upgradeCost": {
+        "2": { "wood_crystal": 30, "iron_ore": 20, "starCoins": 1000 },
+        "3": { "wood_crystal": 60, "iron_ore": 40, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 1.5, "3": 2.0 },
+      "specialEffect3": "暂存容量额外+50%",
+      "repairCost": { "wood_crystal": 5, "iron_ore": 3 },
+      "storageCapacity": 0
+    },
+    "watchtower": {
+      "id": "watchtower",
+      "name": "瞭望塔",
+      "icon": "🔭",
+      "description": "扩大视野范围+1格",
+      "buildOn": ["empty"],
+      "cost": { "iron_ore": 12, "copper_ore": 8 },
+      "hp": 300,
+      "baseEfficiency": 0,
+      "output": "vision_expand",
+      "visionBonus": 1,
+      "upgradeCost": {
+        "2": { "iron_ore": 24, "copper_ore": 16, "starCoins": 1000 },
+        "3": { "iron_ore": 48, "copper_ore": 32, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 2, "3": 3 },
+      "specialEffect3": "视野范围额外+2格",
+      "repairCost": { "iron_ore": 4, "copper_ore": 2 },
+      "storageCapacity": 0
+    }
+  },
+  "synergy": {
+    "miner_smelter": { "from": "miner", "to": "smelter", "bonus": 0.20, "desc": "矿机产出直接进入熔炼炉" },
+    "farm_distiller": { "from": "farm_building", "to": "distiller", "bonus": 0.20, "desc": "灵草产出直接进入蒸馏器" },
+    "smelter_defense": { "from": "smelter", "to": "defense_tower", "bonus": 0.20, "desc": "防御塔维护消耗-20%" },
+    "smelter_miner": { "from": "smelter", "to": "miner", "bonus": 0.20, "desc": "熔炼炉效率+20%" },
+    "distiller_farm": { "from": "distiller", "to": "farm_building", "bonus": 0.20, "desc": "蒸馏器效率+20%" },
+    "defense_smelter": { "from": "defense_tower", "to": "smelter", "bonus": 0.20, "desc": "防御塔攻击力+20%" }
+  },
+  "invasion": {
+    "checkInterval": 600,
+    "baseChance": 0.30,
+    "chanceIncrement": 0.05,
+    "warningTime": 30,
+    "waveConfigs": [
+      { "wave": 1, "levelOffset": -2, "hpMul": 0.5, "atkMul": 0.3, "speed": 5, "count": 3 },
+      { "wave": 2, "levelOffset": -1, "hpMul": 0.8, "atkMul": 0.5, "speed": 5, "count": 4 },
+      { "wave": 3, "levelOffset": 0, "hpMul": 1.0, "atkMul": 0.8, "speed": 4, "count": 5 },
+      { "wave": 4, "levelOffset": 1, "hpMul": 1.5, "atkMul": 1.0, "speed": 4, "count": 6 }
+    ],
+    "rewards": {
+      "starCoinsPerWave": 500,
+      "enhancementStonesPerWave": 2,
+      "dropChance": 0.30,
+      "dropItems": ["alloy_ingot", "refined_alloy"]
+    }
+  }
+}

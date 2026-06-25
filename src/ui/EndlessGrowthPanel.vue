@@ -110,7 +110,7 @@ function getEffectName(type: string): string {
   gap: 16px;
   margin-bottom: 16px;
   padding: 8px;
-  background: #1a1a2a;
+  background: var(--bg-body);
   border-radius: 6px;
   font-size: 13px;
 }
@@ -123,13 +123,13 @@ function getEffectName(type: string): string {
 
 .talent-branch {
   padding: 12px;
-  background: #1a1a2a;
+  background: var(--bg-body);
   border-radius: 8px;
 }
 
 .branch-title {
   margin: 0 0 10px;
-  color: #ffcc00;
+  color: var(--color-gold);
   font-size: 14px;
 }
 
@@ -142,52 +142,52 @@ function getEffectName(type: string): string {
 .talent-node {
   width: 140px;
   padding: 8px;
-  background: #222;
-  border: 1px solid #444;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .talent-node.unlocked {
-  border-color: #4a6a4a;
-  background: #1a2a1a;
+  border-color: var(--border-success);
+  background: var(--bg-success);
 }
 
 .talent-node.maxed {
-  border-color: #ffcc00;
-  background: #2a2a1a;
+  border-color: var(--color-gold);
+  background: var(--bg-warning);
 }
 
 .talent-node.available {
-  border-color: #80ff80;
+  border-color: var(--color-success-light);
   cursor: pointer;
 }
 
 .talent-node.available:hover {
-  background: #2a4a2a;
+  background: var(--bg-success-strong);
 }
 
 .node-name {
   font-weight: bold;
-  color: #e0e0ff;
+  color: var(--text-highlight);
   font-size: 12px;
 }
 
 .node-level {
-  color: #aaa;
+  color: var(--text-dim);
   font-size: 11px;
   margin-top: 2px;
 }
 
 .node-effect {
-  color: #80ff80;
+  color: var(--color-success-light);
   font-size: 10px;
   margin-top: 4px;
 }
 
 .node-cost {
-  color: #ffcc00;
+  color: var(--color-gold);
   font-size: 10px;
   margin-top: 4px;
 }
@@ -195,13 +195,13 @@ function getEffectName(type: string): string {
 .talent-effects {
   margin-top: 16px;
   padding: 12px;
-  background: #1a2a1a;
+  background: var(--bg-success);
   border-radius: 8px;
 }
 
 .talent-effects h4 {
   margin: 0 0 8px;
-  color: #ffcc00;
+  color: var(--color-gold);
 }
 
 .effect-list {
@@ -212,17 +212,17 @@ function getEffectName(type: string): string {
 
 .effect-item {
   padding: 4px 8px;
-  background: #2a4a2a;
+  background: var(--bg-success-strong);
   border-radius: 4px;
   font-size: 11px;
 }
 
 .effect-name {
-  color: #aaa;
+  color: var(--text-dim);
 }
 
 .effect-value {
-  color: #80ff80;
+  color: var(--color-success-light);
   margin-left: 4px;
 }
 </style>

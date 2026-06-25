@@ -7,6 +7,7 @@
 
 import type { PlayerState, RealmName, PlanetId } from '../core/GameState';
 import { getItemName } from '../utils/names';
+import { BalanceCheckSystem } from './BalanceCheckSystem';
 
 /** 星球解锁等级映射 */
 function getPlanetUnlockLevel(planetId: PlanetId): number {
@@ -23,15 +24,19 @@ export interface AdminCommand {
   id: string;
   name: string;
   description: string;
-  category: 'resource' | 'realm' | 'unlock' | 'combat' | 'reset' | 'debug';
+  category: 'resource' | 'realm' | 'unlock' | 'combat' | 'reset' | 'debug' | 'balance';
   execute: (state: PlayerState) => string;
 }
 
 export class AdminSystem {
   private state: PlayerState;
+  private shopConfig: any;
+  private monsterData: any;
 
-  constructor(state: PlayerState) {
+  constructor(state: PlayerState, shopConfig?: any, monsterData?: any) {
     this.state = state;
+    this.shopConfig = shopConfig;
+    this.monsterData = monsterData;
   }
 
   /**
@@ -137,6 +142,9 @@ export class AdminSystem {
           state.realm.tier = 1;
           state.realm.starYuan = 0;
           state.realm.starYuanToNext = 120000;
+          state.baseStats.attack = 800;
+          state.baseStats.defense = 400;
+          state.baseStats.hp = 3000;
           state.stats.attack = 800;
           state.stats.defense = 400;
           state.stats.hp = 3000;
@@ -163,6 +171,9 @@ export class AdminSystem {
           state.realm.tier = 1;
           state.realm.starYuan = 0;
           state.realm.starYuanToNext = 2000000;
+          state.baseStats.attack = 5000;
+          state.baseStats.defense = 2500;
+          state.baseStats.hp = 20000;
           state.stats.attack = 5000;
           state.stats.defense = 2500;
           state.stats.hp = 20000;
@@ -189,6 +200,9 @@ export class AdminSystem {
           state.realm.tier = 1;
           state.realm.starYuan = 0;
           state.realm.starYuanToNext = 40000000;
+          state.baseStats.attack = 35000;
+          state.baseStats.defense = 18000;
+          state.baseStats.hp = 150000;
           state.stats.attack = 35000;
           state.stats.defense = 18000;
           state.stats.hp = 150000;
@@ -246,7 +260,16 @@ export class AdminSystem {
         description: '清除存档，重新开始',
         category: 'reset',
         execute: (state) => {
+          // 清除主存档和所有备份
           localStorage.removeItem('xingyan_xiantu_save');
+          const keysToRemove: string[] = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key?.startsWith('xingyan_backup_')) keysToRemove.push(key);
+          }
+          keysToRemove.forEach(k => localStorage.removeItem(k));
+
+          const now = Date.now();
           // 重置关键字段
           state.realm = { realm: '练气', tier: 1, level: 1, starYuan: 0, starYuanToNext: 100 };
           state.stats = { attack: 15, defense: 8, hp: 50, critRate: 0, critDamage: 0, penetration: 0, dodgeRate: 0, hpRegen: 1, currentHp: 50 };
@@ -254,6 +277,10 @@ export class AdminSystem {
           state.currency = { starCoins: 0, spiritStones: 0, daoYun: 0 };
           state.inventory = { items: {}, capacity: 0 };
           state.tutorialCompleted = false;
+          // 重置时间戳
+          state.createdAt = now;
+          state.lastSavedAt = now;
+          state.lastOnlineAt = now;
           return '游戏已重置，请刷新页面';
         },
       },
@@ -346,6 +373,41 @@ export class AdminSystem {
         execute: (state) => {
           console.log('[Admin] 存档数据:', JSON.stringify(state, null, 2));
           return '已导出到控制台（F12）';
+        },
+      },
+
+      // 经济平衡校验
+      {
+        id: 'balance_check',
+        name: '经济平衡校验',
+        description: '校验商店价格和货币产出/消耗平衡',
+        category: 'balance',
+        execute: (_state) => {
+          if (!this.shopConfig || !this.monsterData) {
+            return '错误：未加载商店或怪物配置数据';
+          }
+          const checker = new BalanceCheckSystem(this.shopConfig, this.monsterData);
+          const report = checker.generateReport();
+          console.log(report);
+          const results = checker.runAllChecks();
+          const errors = results.filter(r => r.level === 'error').length;
+          const warnings = results.filter(r => r.level === 'warning').length;
+          return `校验完成：${errors}错误 ${warnings}警告（详细报告见F12控制台）`;
+        },
+      },
+      {
+        id: 'balance_check_json',
+        name: '经济平衡校验(JSON)',
+        description: '输出JSON格式的校验结果',
+        category: 'balance',
+        execute: (_state) => {
+          if (!this.shopConfig || !this.monsterData) {
+            return '错误：未加载商店或怪物配置数据';
+          }
+          const checker = new BalanceCheckSystem(this.shopConfig, this.monsterData);
+          const results = checker.runAllChecks();
+          console.log('[Admin] 经济平衡校验JSON:', JSON.stringify(results, null, 2));
+          return `已输出${results.length}条校验结果到控制台`;
         },
       },
     ];

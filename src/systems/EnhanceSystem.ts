@@ -153,16 +153,18 @@ export class EnhanceSystem implements GameSystem {
       const penalty = this.getFailurePenalty(equipment.enhanceLevel);
       const oldLevel = equipment.enhanceLevel;
 
-      // 保护符：+12以上失败防降级
+      // 保护符：仅对+101以上（存在惩罚的区间）生效
+      // +101~+200 惩罚降1级 → 保护符效果：不降级（penalty=0）
+      // +201+ 惩罚降2级 → 保护符效果：只降1级（penalty-1）
       let protectedPenalty = penalty;
-      if (penalty > 0 && equipment.enhanceLevel >= 12) {
+      if (penalty > 0 && equipment.enhanceLevel > this.config.failurePenalty.safeLevel) {
         const protectionCharm = this.state.inventory.items['protection_charm'];
         if (protectionCharm && protectionCharm.quantity > 0) {
           protectionCharm.quantity -= 1;
           if (protectionCharm.quantity <= 0) {
             delete this.state.inventory.items['protection_charm'];
           }
-          protectedPenalty = 0; // 保护符防止降级
+          protectedPenalty = penalty - 1; // 保护符减少1级惩罚
         }
       }
 
@@ -202,7 +204,7 @@ export class EnhanceSystem implements GameSystem {
 
     // 衰减公式：1.25^50 × (1 + (level-50) × 0.05)
     const baseCoeff = Math.pow(this.config.enhanceCoefficientBase, decayLevel);
-    return baseCoeff * (1 + (level - decayLevel) * decayRate);
+    return Math.min(baseCoeff * (1 + (level - decayLevel) * decayRate), Number.MAX_SAFE_INTEGER);
   }
 
   /**
@@ -224,9 +226,12 @@ export class EnhanceSystem implements GameSystem {
   getEnhanceCost(level: number): { stones: number; starCoins: number } {
     const realmLevel = this.state.realm.level;
     const { stonesBase, stonesPerEnhanceLevel, starCoinsBase, starCoinsRealmPower, starCoinsEnhanceMultiplier } = this.config.costFormula;
+    const rawStarCoins = starCoinsBase * Math.pow(realmLevel, starCoinsRealmPower) * Math.pow(starCoinsEnhanceMultiplier, level);
+    // 防溢出：超过 MAX_SAFE_INTEGER 时截断，确保成本检查不会因 Infinity 绕过
+    const starCoins = Math.floor(Math.min(rawStarCoins, Number.MAX_SAFE_INTEGER));
     return {
       stones: Math.ceil(realmLevel * (stonesBase + level * stonesPerEnhanceLevel)),
-      starCoins: Math.floor(starCoinsBase * Math.pow(realmLevel, starCoinsRealmPower) * Math.pow(starCoinsEnhanceMultiplier, level)),
+      starCoins,
     };
   }
 
@@ -252,7 +257,8 @@ export class EnhanceSystem implements GameSystem {
     const cycle = this.state.cycle.currentCycle;
     if (cycle === 1) return this.config.maxEnhanceLevel.cycle1 ?? 15;
     if (cycle <= 5) return this.config.maxEnhanceLevel.cycle2to5 ?? 30;
-    return 999; // 无尽模式无上限
+    const endless = this.config.maxEnhanceLevel.endless ?? -1;
+    return endless < 0 ? Number.MAX_SAFE_INTEGER : endless;
   }
 
   /**

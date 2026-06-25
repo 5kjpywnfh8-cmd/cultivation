@@ -88,26 +88,26 @@ function getNodeClass(node: { researched: boolean; canUnlock: boolean }) {
 
 <style scoped>
 .tech-panel { padding: 16px; }
-.research-bar { display: flex; justify-content: space-between; align-items: center; background: #1a1a2e; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
+.research-bar { display: flex; justify-content: space-between; align-items: center; background: var(--bg-body); padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
 .research-info { display: flex; flex-direction: column; gap: 4px; }
-.research-rate { font-size: 13px; color: #4caf50; }
+.research-rate { font-size: 13px; color: var(--color-success); }
 .research-points { font-size: 15px; }
-.research-points strong { color: #f0c040; }
+.research-points strong { color: var(--color-gold-warm); }
 .tree-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.branch-column { background: #1a1a2e; border-radius: 8px; overflow: hidden; }
+.branch-column { background: var(--bg-body); border-radius: 8px; overflow: hidden; }
 .branch-header { padding: 10px 16px; font-weight: 600; border-bottom: 3px solid; text-align: center; }
 .branch-nodes { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.tech-node { background: #252540; border: 1px solid #333; border-radius: 6px; padding: 10px; text-align: center; }
-.node-researched { border-color: #4caf50; opacity: 0.8; }
-.node-available { border-color: #f0c040; box-shadow: 0 0 8px rgba(240, 192, 64, 0.3); }
+.tech-node { background: var(--bg-card-alt); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px; text-align: center; }
+.node-researched { border-color: var(--color-success); opacity: 0.8; }
+.node-available { border-color: var(--color-gold-warm); box-shadow: 0 0 8px rgba(240, 192, 64, 0.3); }
 .node-locked { opacity: 0.5; }
-.node-tier { font-size: 11px; color: #888; margin-bottom: 4px; }
+.node-tier { font-size: 11px; color: var(--text-dimmer); margin-bottom: 4px; }
 .node-name { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
-.node-cost { font-size: 12px; color: #aaa; margin-bottom: 8px; }
+.node-cost { font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
 .btn { padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
-.btn-research { background: #f0c040; color: #1a1a2e; font-weight: 600; }
-.btn-research:hover { background: #f5d060; }
-.node-done { font-size: 12px; color: #4caf50; }
+.btn-research { background: var(--color-gold-warm); color: var(--bg-body); font-weight: 600; }
+.btn-research:hover { background: var(--color-gold-hover); }
+.node-done { font-size: 12px; color: var(--color-success); }
 
 @media (max-width: 768px) {
   .tree-grid { grid-template-columns: 1fr; }

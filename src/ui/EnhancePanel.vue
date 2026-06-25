@@ -155,7 +155,7 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
 
 .enhance-panel h3 {
   font-size: 18px;
-  color: #e0e0e0;
+  color: var(--text-light);
   margin-bottom: 16px;
 }
 
@@ -166,7 +166,7 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
 }
 
 .enhance-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 14px;
   border-radius: 8px;
   display: flex;
@@ -184,17 +184,17 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
 
 .equip-name {
   font-size: 16px;
-  color: #e0e0e0;
+  color: var(--text-light);
 }
 
 .equip-level {
   font-size: 16px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   font-weight: bold;
 }
 
 .equip-level.max {
-  color: #ffd700;
+  color: var(--color-gold);
 }
 
 .enhance-details {
@@ -206,15 +206,15 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
 
 .detail {
   font-size: 13px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .detail.warning {
-  color: #ff6b6b;
+  color: var(--color-danger);
 }
 
 .equip-enhance {
-  color: #64ffda;
+  color: var(--accent-cyan);
   margin-left: 4px;
 }
 
@@ -222,11 +222,11 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
   display: flex;
   gap: 8px;
   font-size: 12px;
-  color: #64ffda;
+  color: var(--accent-cyan);
 }
 
 .stat {
-  background: #1a3a2a;
+  background: var(--bg-success);
   padding: 1px 6px;
   border-radius: 3px;
 }
@@ -242,28 +242,28 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
   font-size: 11px;
   padding: 2px 6px;
   border-radius: 3px;
-  background: #1a3a2a;
-  color: #6bcb77;
+  background: var(--bg-success);
+  color: var(--color-success);
 }
 
 .affix-tag.negative {
-  background: #3a1a1a;
-  color: #ff6b6b;
+  background: var(--bg-danger);
+  color: var(--color-danger);
 }
 
 .btn-enhance {
   padding: 8px 20px;
-  background: #2a4a3a;
-  border: 1px solid #64ffda;
+  background: var(--bg-success-strong);
+  border: 1px solid var(--accent-cyan);
   border-radius: 6px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   cursor: pointer;
   font-size: 14px;
   white-space: nowrap;
 }
 
 .btn-enhance:hover:not(:disabled) {
-  background: #3a5a4a;
+  background: var(--bg-success-stronger);
 }
 
 .btn-enhance:disabled {
@@ -274,7 +274,7 @@ function formatAffix(affix: { type: string; value: number; isNegative: boolean }
 .empty-state {
   text-align: center;
   padding: 24px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 768px) {

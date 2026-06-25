@@ -124,6 +124,42 @@
       "baseTime": 30,
       "unlockCondition": { "level": 41 }
     },
+    "iron_blade": {
+      "id": "iron_blade",
+      "name": "铁刃",
+      "device": "forge",
+      "inputs": { "iron_ore": 5, "copper_ore": 3 },
+      "output": { "iron_blade": 1 },
+      "baseTime": 15,
+      "unlockCondition": null
+    },
+    "copper_ring": {
+      "id": "copper_ring",
+      "name": "铜环",
+      "device": "forge",
+      "inputs": { "copper_ore": 8 },
+      "output": { "copper_ring": 1 },
+      "baseTime": 12,
+      "unlockCondition": null
+    },
+    "alloy_plate": {
+      "id": "alloy_plate",
+      "name": "合金板",
+      "device": "forge",
+      "inputs": { "alloy_ingot": 2, "iron_ore": 3 },
+      "output": { "alloy_plate": 1 },
+      "baseTime": 20,
+      "unlockCondition": { "level": 11 }
+    },
+    "reinforced_armor_part": {
+      "id": "reinforced_armor_part",
+      "name": "强化甲片",
+      "device": "forge",
+      "inputs": { "alloy_plate": 1, "wood_crystal": 2 },
+      "output": { "reinforced_armor_part": 1 },
+      "baseTime": 25,
+      "unlockCondition": { "level": 21 }
+    },
     "equipment_core": {
       "id": "equipment_core",
       "name": "装备核心",

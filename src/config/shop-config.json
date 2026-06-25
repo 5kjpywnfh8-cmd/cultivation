@@ -1,55 +1,30 @@
 {
-  "_comment": "商店商品配置表 - 数据源：05-商店系统.md",
-  "version": 3,
+  "_comment": "商店商品配置表 - 数据源：05-商店系统.md（价格修正版）",
+  "version": 4,
   "categories": {
     "resources": {
       "name": "资源补给区",
       "items": {
-        "iron_ore_pack": { "id": "iron_ore_pack", "name": "铁矿×50", "type": "resource", "giveItems": { "iron_ore": 50 }, "price": { "starCoins": 20 }, "unlockCondition": { "level": 1 } },
-        "copper_ore_pack": { "id": "copper_ore_pack", "name": "铜矿×50", "type": "resource", "giveItems": { "copper_ore": 50 }, "price": { "starCoins": 30 }, "unlockCondition": { "level": 1 } },
-        "star_dust_pack": { "id": "star_dust_pack", "name": "星尘×50", "type": "resource", "giveItems": { "star_dust": 50 }, "price": { "starCoins": 50 }, "unlockCondition": { "level": 1 } },
-        "spirit_liquid_pack": { "id": "spirit_liquid_pack", "name": "灵液×30", "type": "resource", "giveItems": { "spirit_liquid": 30 }, "price": { "starCoins": 150 }, "unlockCondition": { "level": 11 } },
-        "spore_pack": { "id": "spore_pack", "name": "孢子×30", "type": "resource", "giveItems": { "spore": 30 }, "price": { "starCoins": 200 }, "unlockCondition": { "level": 11 } },
-        "soul_stone_pack": { "id": "soul_stone_pack", "name": "魂石×20", "type": "resource", "giveItems": { "soul_stone": 20 }, "price": { "starCoins": 800 }, "unlockCondition": { "level": 21 } },
-        "dark_moss_pack": { "id": "dark_moss_pack", "name": "暗苔×20", "type": "resource", "giveItems": { "dark_moss": 20 }, "price": { "starCoins": 600 }, "unlockCondition": { "level": 21 } },
-        "sky_crystal_pack": { "id": "sky_crystal_pack", "name": "天晶×15", "type": "resource", "giveItems": { "sky_crystal": 15 }, "price": { "starCoins": 3000 }, "unlockCondition": { "level": 31 } },
-        "thunder_marrow_pack": { "id": "thunder_marrow_pack", "name": "雷髓×15", "type": "resource", "giveItems": { "thunder_marrow": 15 }, "price": { "starCoins": 5000 }, "unlockCondition": { "level": 31 } },
-        "chaos_stone_pack": { "id": "chaos_stone_pack", "name": "混沌石×10", "type": "resource", "giveItems": { "chaos_stone": 10 }, "price": { "starCoins": 15000 }, "unlockCondition": { "level": 41 } }
+        "iron_ore_pack": { "id": "iron_ore_pack", "name": "铁矿×10", "type": "resource", "giveItems": { "iron_ore": 10 }, "price": { "starCoins": 100 }, "unlockCondition": { "level": 1 } },
+        "copper_ore_pack": { "id": "copper_ore_pack", "name": "铜矿×10", "type": "resource", "giveItems": { "copper_ore": 10 }, "price": { "starCoins": 150 }, "unlockCondition": { "level": 1 } },
+        "star_dust_pack": { "id": "star_dust_pack", "name": "星尘×10", "type": "resource", "giveItems": { "star_dust": 10 }, "price": { "starCoins": 300 }, "unlockCondition": { "level": 1 } },
+        "spirit_liquid_pack": { "id": "spirit_liquid_pack", "name": "灵液×10", "type": "resource", "giveItems": { "spirit_liquid": 10 }, "price": { "starCoins": 800 }, "unlockCondition": { "level": 11 } },
+        "spore_pack": { "id": "spore_pack", "name": "孢子×10", "type": "resource", "giveItems": { "spore": 10 }, "price": { "starCoins": 1200 }, "unlockCondition": { "level": 11 } },
+        "soul_stone_pack": { "id": "soul_stone_pack", "name": "魂石×5", "type": "resource", "giveItems": { "soul_stone": 5 }, "price": { "starCoins": 5000 }, "unlockCondition": { "level": 21 } },
+        "dark_moss_pack": { "id": "dark_moss_pack", "name": "暗苔×5", "type": "resource", "giveItems": { "dark_moss": 5 }, "price": { "starCoins": 4000 }, "unlockCondition": { "level": 21 } },
+        "sky_crystal_pack": { "id": "sky_crystal_pack", "name": "天晶×3", "type": "resource", "giveItems": { "sky_crystal": 3 }, "price": { "starCoins": 15000 }, "unlockCondition": { "level": 31 } },
+        "thunder_marrow_pack": { "id": "thunder_marrow_pack", "name": "雷髓×3", "type": "resource", "giveItems": { "thunder_marrow": 3 }, "price": { "starCoins": 25000 }, "unlockCondition": { "level": 31 } },
+        "chaos_stone_pack": { "id": "chaos_stone_pack", "name": "混沌石×2", "type": "resource", "giveItems": { "chaos_stone": 2 }, "price": { "starCoins": 50000 }, "unlockCondition": { "level": 41 } }
       }
     },
     "consumables": {
       "name": "消耗品区",
       "items": {
-        "life_pill_small": { "id": "life_pill_small", "name": "生命丹（小）", "type": "consumable", "giveItems": { "life_pill_s": 1 }, "price": { "starCoins": 200 }, "unlockCondition": { "level": 1 } },
-        "life_pill_medium": { "id": "life_pill_medium", "name": "生命丹（中）", "type": "consumable", "giveItems": { "life_pill_m": 1 }, "price": { "starCoins": 1000 }, "unlockCondition": { "level": 11 } },
-        "life_pill_large": { "id": "life_pill_large", "name": "生命丹（大）", "type": "consumable", "giveItems": { "life_pill_l": 1 }, "price": { "starCoins": 5000 }, "unlockCondition": { "level": 21 } },
-        "gather_speed_talisman": { "id": "gather_speed_talisman", "name": "采集加速符", "type": "consumable", "giveItems": { "gather_speed_talisman": 1 }, "price": { "starCoins": 3000 }, "unlockCondition": { "level": 11 } },
-        "produce_speed_talisman": { "id": "produce_speed_talisman", "name": "生产加速符", "type": "consumable", "giveItems": { "produce_speed_talisman": 1 }, "price": { "starCoins": 5000 }, "unlockCondition": { "level": 11 } }
-      }
-    },
-    "skills": {
-      "name": "功法区",
-      "items": {
-        "basic_sword_art": { "id": "basic_sword_art", "name": "基础剑诀", "type": "skill", "skillId": "basic_sword_art", "price": { "starCoins": 500 }, "unlockCondition": { "level": 1 } },
-        "gathering_art": { "id": "gathering_art", "name": "聚灵术", "type": "skill", "skillId": "gathering_art", "price": { "starCoins": 1000 }, "unlockCondition": { "level": 1 } },
-        "iron_wall_art": { "id": "iron_wall_art", "name": "铁壁功", "type": "skill", "skillId": "iron_wall_art", "price": { "starCoins": 1500 }, "unlockCondition": { "level": 5 } },
-        "wind_step": { "id": "wind_step", "name": "疾风步", "type": "skill", "skillId": "wind_step", "price": { "starCoins": 5000 }, "unlockCondition": { "level": 11 } },
-        "starfire_art": { "id": "starfire_art", "name": "星火术", "type": "skill", "skillId": "starfire_art", "price": { "starCoins": 6500 }, "unlockCondition": { "level": 11 } },
-        "ice_arts": { "id": "ice_arts", "name": "玄冰诀", "type": "skill", "skillId": "ice_arts", "price": { "starCoins": 35000 }, "unlockCondition": { "level": 21 } },
-        "ice_palm": { "id": "ice_palm", "name": "玄冰掌", "type": "skill", "skillId": "ice_palm", "price": { "starCoins": 20000 }, "unlockCondition": { "level": 21 } },
-        "thunder_guide": { "id": "thunder_guide", "name": "雷引术", "type": "skill", "skillId": "thunder_guide", "price": { "starCoins": 100000 }, "unlockCondition": { "level": 31 } },
-        "chaos_palm": { "id": "chaos_palm", "name": "混沌掌", "type": "skill", "skillId": "chaos_palm", "price": { "starCoins": 800000 }, "unlockCondition": { "level": 41 } },
-        "wanxiang_yigui": { "id": "wanxiang_yigui", "name": "万象归一", "type": "skill", "skillId": "wanxiang_yigui", "price": { "starCoins": 1000000 }, "unlockCondition": { "level": 50 } }
-      }
-    },
-    "blueprints": {
-      "name": "装备图纸区",
-      "items": {
-        "xuantie_sword_blueprint": { "id": "xuantie_sword_blueprint", "name": "玄铁剑图纸", "type": "blueprint", "giveItems": { "blueprint_xuantie_sword": 1 }, "price": { "starCoins": 1000 }, "unlockCondition": { "level": 1 } },
-        "alloy_set_blueprint": { "id": "alloy_set_blueprint", "name": "合金套装图纸", "type": "blueprint", "giveItems": { "blueprint_alloy_set": 1 }, "price": { "starCoins": 8000 }, "unlockCondition": { "level": 11 } },
-        "phantom_set_blueprint": { "id": "phantom_set_blueprint", "name": "幽冥套装图纸", "type": "blueprint", "giveItems": { "blueprint_phantom_set": 1 }, "price": { "starCoins": 30000 }, "unlockCondition": { "level": 21 } },
-        "tianjing_set_blueprint": { "id": "tianjing_set_blueprint", "name": "天晶套装图纸", "type": "blueprint", "giveItems": { "blueprint_tianjing_set": 1 }, "price": { "starCoins": 100000 }, "unlockCondition": { "level": 31 } },
-        "chaos_set_blueprint": { "id": "chaos_set_blueprint", "name": "混沌套装图纸", "type": "blueprint", "giveItems": { "blueprint_chaos_set": 1 }, "price": { "starCoins": 500000 }, "unlockCondition": { "level": 41 } }
+        "life_pill_small": { "id": "life_pill_small", "name": "生命丹（小）", "type": "consumable", "giveItems": { "life_pill_s": 1 }, "price": { "starCoins": 500 }, "unlockCondition": { "level": 1 } },
+        "life_pill_medium": { "id": "life_pill_medium", "name": "生命丹（中）", "type": "consumable", "giveItems": { "life_pill_m": 1 }, "price": { "starCoins": 3000 }, "unlockCondition": { "level": 11 } },
+        "life_pill_large": { "id": "life_pill_large", "name": "生命丹（大）", "type": "consumable", "giveItems": { "life_pill_l": 1 }, "price": { "starCoins": 15000 }, "unlockCondition": { "level": 21 } },
+        "gather_speed_talisman": { "id": "gather_speed_talisman", "name": "采集加速符", "type": "consumable", "giveItems": { "gather_speed_talisman": 1 }, "price": { "starCoins": 10000 }, "unlockCondition": { "level": 11 } },
+        "produce_speed_talisman": { "id": "produce_speed_talisman", "name": "生产加速符", "type": "consumable", "giveItems": { "produce_speed_talisman": 1 }, "price": { "starCoins": 15000 }, "unlockCondition": { "level": 11 } }
       }
     },
     "spirit_materials": {
@@ -58,64 +33,8 @@
       "items": {
         "life_dew_pack": { "id": "life_dew_pack", "name": "生命露水×5", "type": "resource", "giveItems": { "life_dew": 5 }, "price": { "spiritStones": 2 }, "unlockCondition": { "level": 1 } },
         "ghost_fire_pack": { "id": "ghost_fire_pack", "name": "幽冥火×3", "type": "resource", "giveItems": { "ghost_fire": 3 }, "price": { "spiritStones": 3 }, "unlockCondition": { "level": 21 } },
-        "arc_stone_pack": { "id": "arc_stone_pack", "name": "电弧石×3", "type": "resource", "giveItems": { "arc_stone": 3 }, "price": { "spiritStones": 4 }, "unlockCondition": { "level": 21 } },
-        "dao_fragment_pack": { "id": "dao_fragment_pack", "name": "道韵碎片×1", "type": "resource", "giveItems": { "dao_fragment": 1 }, "price": { "spiritStones": 8 }, "unlockCondition": { "level": 31 } },
-        "void_vine_pack": { "id": "void_vine_pack", "name": "虚空藤×5", "type": "resource", "giveItems": { "void_vine": 5 }, "price": { "spiritStones": 3 }, "unlockCondition": { "level": 41 } }
-      }
-    },
-    "spirit_blueprints": {
-      "name": "灵石阁-蓝图",
-      "currency": "spiritStones",
-      "items": {
-        "auto_collect_xuantie": { "id": "auto_collect_xuantie", "name": "自动采矿蓝图", "type": "blueprint", "giveItems": { "blueprint_auto_mine": 1 }, "price": { "spiritStones": 10 }, "unlockCondition": { "level": 5 } },
-        "auto_collect_lingzhi": { "id": "auto_collect_lingzhi", "name": "自动采液蓝图", "type": "blueprint", "giveItems": { "blueprint_auto_liquid": 1 }, "price": { "spiritStones": 12 }, "unlockCondition": { "level": 11 } },
-        "auto_collect_youming": { "id": "auto_collect_youming", "name": "自动采魂蓝图", "type": "blueprint", "giveItems": { "blueprint_auto_soul": 1 }, "price": { "spiritStones": 15 }, "unlockCondition": { "level": 21 } },
-        "auto_collect_tianjing": { "id": "auto_collect_tianjing", "name": "自动采晶蓝图", "type": "blueprint", "giveItems": { "blueprint_auto_crystal": 1 }, "price": { "spiritStones": 18 }, "unlockCondition": { "level": 31 } },
-        "auto_collect_hundun": { "id": "auto_collect_hundun", "name": "自动采混蓝图", "type": "blueprint", "giveItems": { "blueprint_auto_chaos": 1 }, "price": { "spiritStones": 25 }, "unlockCondition": { "level": 41 } },
-        "batch_produce": { "id": "batch_produce", "name": "批量生产蓝图", "type": "blueprint", "giveItems": { "blueprint_batch": 1 }, "price": { "spiritStones": 20 }, "unlockCondition": { "level": 21 } },
-        "stargate_blueprint": { "id": "stargate_blueprint", "name": "星际传送门蓝图", "type": "blueprint", "giveItems": { "blueprint_stargate": 1 }, "price": { "spiritStones": 30 }, "unlockCondition": { "level": 31 } },
-        "spirit_essence_pack": { "id": "spirit_essence_pack", "name": "灵石精华×3", "type": "resource", "giveItems": { "spirit_essence": 3 }, "price": { "spiritStones": 15 }, "unlockCondition": { "level": 31 } },
-        "soul_crystal_pack": { "id": "soul_crystal_pack", "name": "灵魂结晶×2", "type": "resource", "giveItems": { "soul_crystal": 2 }, "price": { "spiritStones": 20 }, "unlockCondition": { "level": 31 } },
-        "evolution_essence_pack": { "id": "evolution_essence_pack", "name": "进化精华×1", "type": "resource", "giveItems": { "evolution_essence": 1 }, "price": { "spiritStones": 5 }, "unlockCondition": { "level": 41 } }
-      }
-    },
-    "spirit_devices": {
-      "name": "灵石阁-设备升级",
-      "currency": "spiritStones",
-      "items": {
-        "device_upgrade_ticket": { "id": "device_upgrade_ticket", "name": "设备升级券（通用）", "type": "consumable", "giveItems": { "device_upgrade_ticket": 1 }, "price": { "spiritStones": 5 }, "unlockCondition": { "level": 11 } },
-        "forge_upgrade_ticket": { "id": "forge_upgrade_ticket", "name": "锻造台升级券", "type": "consumable", "giveItems": { "forge_upgrade_ticket": 1 }, "price": { "spiritStones": 8 }, "unlockCondition": { "level": 11 } },
-        "cauldron_upgrade_ticket": { "id": "cauldron_upgrade_ticket", "name": "炼丹炉升级券", "type": "consumable", "giveItems": { "cauldron_upgrade_ticket": 1 }, "price": { "spiritStones": 8 }, "unlockCondition": { "level": 11 } },
-        "space_folder_blueprint": { "id": "space_folder_blueprint", "name": "空间折叠器蓝图", "type": "blueprint", "giveItems": { "blueprint_space_folder": 1 }, "price": { "spiritStones": 30 }, "unlockCondition": { "level": 31 } }
-      }
-    },
-    "spirit_skills": {
-      "name": "灵石阁-功法进阶",
-      "currency": "spiritStones",
-      "items": {
-        "sword_dance": { "id": "sword_dance", "name": "御剑术", "type": "skill", "skillId": "sword_dance", "price": { "spiritStones": 15 }, "unlockCondition": { "level": 21 } },
-        "diamond_body": { "id": "diamond_body", "name": "金刚护体", "type": "skill", "skillId": "diamond_body", "price": { "spiritStones": 25 }, "unlockCondition": { "level": 21 } },
-        "iron_shield": { "id": "iron_shield", "name": "天罡护体", "type": "skill", "skillId": "iron_shield", "price": { "spiritStones": 20 }, "unlockCondition": { "level": 21 } },
-        "thunder_strike": { "id": "thunder_strike", "name": "雷霆万钧", "type": "skill", "skillId": "thunder_strike", "price": { "spiritStones": 30 }, "unlockCondition": { "level": 31 } },
-        "mixed_yuan": { "id": "mixed_yuan", "name": "混元功", "type": "skill", "skillId": "mixed_yuan", "price": { "spiritStones": 40 }, "unlockCondition": { "level": 31 } },
-        "void_slash": { "id": "void_slash", "name": "破空斩", "type": "skill", "skillId": "void_slash", "price": { "spiritStones": 60 }, "unlockCondition": { "level": 41 } },
-        "immortal_body": { "id": "immortal_body", "name": "不灭金身", "type": "skill", "skillId": "immortal_body", "price": { "spiritStones": 80 }, "unlockCondition": { "level": 41 } }
-      }
-    },
-    "spirit_extras": {
-      "name": "灵石阁-其他",
-      "currency": "spiritStones",
-      "items": {
-        "boss_challenge_ticket": { "id": "boss_challenge_ticket", "name": "Boss挑战券", "type": "consumable", "giveItems": { "boss_challenge_ticket": 1 }, "price": { "spiritStones": 3 }, "unlockCondition": { "level": 21 } },
-        "star_coin_exchange": { "id": "star_coin_exchange", "name": "灵石×1（10万星币兑换）", "type": "exchange", "giveItems": { "spiritStones": 1 }, "price": { "starCoins": 100000 }, "unlockCondition": { "level": 11 } }
-      }
-    },
-    "seeds": {
-      "name": "种子区",
-      "items": {
-        "spirit_grass_seed_pack": { "id": "spirit_grass_seed_pack", "name": "灵草种子×5", "type": "resource", "giveItems": { "spirit_grass_seed": 5 }, "price": { "starCoins": 500 }, "unlockCondition": { "level": 11 } },
-        "centennial_grass_seed_pack": { "id": "centennial_grass_seed_pack", "name": "百年灵草种子×3", "type": "resource", "giveItems": { "centennial_grass_seed": 3 }, "price": { "starCoins": 1500 }, "unlockCondition": { "level": 11 } },
-        "millennial_grass_seed_pack": { "id": "millennial_grass_seed_pack", "name": "千年灵草种子×1", "type": "resource", "giveItems": { "millennial_grass_seed": 1 }, "price": { "starCoins": 2000 }, "unlockCondition": { "level": 21 } }
+        "arc_stone_pack": { "id": "arc_stone_pack", "name": "电弧石×3", "type": "resource", "giveItems": { "arc_stone": 3 }, "price": { "spiritStones": 5 }, "unlockCondition": { "level": 31 } },
+        "enhancement_stone_pack": { "id": "enhancement_stone_pack", "name": "强化石×10", "type": "resource", "giveItems": { "enhancementStone": 10 }, "price": { "spiritStones": 3 }, "unlockCondition": { "level": 1 } }
       }
     }
   }

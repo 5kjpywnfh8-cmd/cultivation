@@ -38,7 +38,7 @@ const SEED_CONFIGS: Record<string, SeedConfig> = {
     id: 'centennial_grass_seed',
     name: '百年灵草种子',
     growTime: 1800,  // 30分钟
-    output: { id: 'herb', name: '百年灵草', minAmount: 2, maxAmount: 4 },
+    output: { id: 'centennial_herb', name: '百年灵草', minAmount: 2, maxAmount: 4 },
     cost: { starCoins: 500 },
     requiredPlotLevel: 2,
   },
@@ -46,7 +46,7 @@ const SEED_CONFIGS: Record<string, SeedConfig> = {
     id: 'millennial_grass_seed',
     name: '千年灵草种子',
     growTime: 7200,  // 2小时
-    output: { id: 'herb', name: '千年灵草', minAmount: 1, maxAmount: 3 },
+    output: { id: 'millennial_herb', name: '千年灵草', minAmount: 1, maxAmount: 3 },
     cost: { starCoins: 2000 },
     requiredPlotLevel: 4,
   },

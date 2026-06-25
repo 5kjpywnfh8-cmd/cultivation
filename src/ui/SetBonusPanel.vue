@@ -81,6 +81,14 @@ const STAT_NAMES: Record<string, string> = {
   penetration: '穿透',
   dodge: '闪避',
   dmgReduction: '减伤',
+  allStatsPct: '全属性',
+  starYuanGain: '星元获取',
+  gatherSpeed: '采集速度',
+  prodSpeed: '生产速度',
+  cdr: '冷却缩减',
+  skillDmg: '技能伤害',
+  thunderDmg: '雷电伤害',
+  undeadDmg: '亡灵伤害',
 };
 
 function getStatName(stat: string): string {
@@ -110,8 +118,8 @@ function formatBonus(bonus: Record<string, number>): string {
 .set-item {
   padding: 10px;
   margin-bottom: 8px;
-  background: #1a2a1a;
-  border: 1px solid #4a6a4a;
+  background: var(--bg-success);
+  border: 1px solid var(--border-success);
   border-radius: 6px;
 }
 
@@ -124,12 +132,12 @@ function formatBonus(bonus: Record<string, number>): string {
 
 .set-name {
   font-weight: bold;
-  color: #80ff80;
+  color: var(--color-success-light);
   font-size: 14px;
 }
 
 .set-pieces {
-  color: #aaa;
+  color: var(--text-dim);
   font-size: 12px;
 }
 
@@ -141,24 +149,24 @@ function formatBonus(bonus: Record<string, number>): string {
 
 .effect-item {
   padding: 2px 6px;
-  background: #2a4a2a;
+  background: var(--bg-success-strong);
   border-radius: 3px;
   font-size: 11px;
 }
 
 .effect-name {
-  color: #aaa;
+  color: var(--text-dim);
 }
 
 .effect-value {
-  color: #80ff80;
+  color: var(--color-success-light);
   margin-left: 4px;
 }
 
 .set-codex {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #333;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .set-list {
@@ -169,14 +177,14 @@ function formatBonus(bonus: Record<string, number>): string {
 
 .set-preview {
   padding: 8px;
-  background: #1a1a2a;
-  border: 1px solid #333;
+  background: var(--bg-body);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
 }
 
 .set-preview .set-name {
   font-weight: bold;
-  color: #e0e0ff;
+  color: var(--text-highlight);
   font-size: 13px;
   margin-bottom: 4px;
 }
@@ -187,16 +195,16 @@ function formatBonus(bonus: Record<string, number>): string {
 }
 
 .bonus-label {
-  color: #888;
+  color: var(--text-dimmer);
 }
 
 .bonus-effect {
-  color: #aaa;
+  color: var(--text-dim);
 }
 
 .empty-state {
   text-align: center;
-  color: #666;
+  color: var(--text-dimmest);
   padding: 20px;
 }
 </style>

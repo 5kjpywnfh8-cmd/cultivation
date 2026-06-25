@@ -24,7 +24,6 @@ import { TransportSystem } from './systems/TransportSystem';
 
 // UI
 import RealmPanel from './ui/RealmPanel.vue';
-import PlanetPanel from './ui/PlanetPanel.vue';
 import EquipmentPanel from './ui/EquipmentPanel.vue';
 import EnhancePanel from './ui/EnhancePanel.vue';
 import CombatPanel from './ui/CombatPanel.vue';
@@ -66,9 +65,6 @@ import InvasionPanel from './ui/InvasionPanel.vue';
 // 每日任务系统
 import { DailyQuestSystem } from './systems/DailyQuestSystem';
 import DailyQuestPanel from './ui/DailyQuestPanel.vue';
-// 防御设施系统
-import { DefenseSystem } from './systems/DefenseSystem';
-import DefensePanel from './ui/DefensePanel.vue';
 // 套装面板
 import SetBonusPanel from './ui/SetBonusPanel.vue';
 // 成就系统
@@ -81,7 +77,37 @@ import { CycleSystem } from './systems/CycleSystem';
 // 无尽模式系统
 import { EndlessSystem } from './systems/EndlessSystem';
 import EndlessPanel from './ui/EndlessPanel.vue';
+// 地图系统
+import { MapSystem } from './systems/MapSystem';
+import MapPanel from './ui/MapPanel.vue';
+// 随机星球系统
+import { RandomPlanetSystem } from './systems/RandomPlanetSystem';
+// 交易系统
+import { TradeSystem } from './systems/TradeSystem';
+// 事件系统
+import { EventSystem } from './systems/EventSystem';
+// 配置系统
+import { ConfigSystem } from './systems/ConfigSystem';
+// 图鉴系统
+import { CodexSystem } from './systems/CodexSystem';
+import CodexPanel from './ui/CodexPanel.vue';
+// 战斗日志
+import CombatLog from './ui/CombatLog.vue';
+// 伤害飘字
+import DamageNumbers from './ui/DamageNumbers.vue';
+// 设置面板
+import SettingsPanel from './ui/SettingsPanel.vue';
+// 统计面板
+import StatsPanel from './ui/StatsPanel.vue';
+// 离线收益
+import OfflineRewardPanel from './ui/OfflineRewardPanel.vue';
+// 加载动画与过渡效果
+import LoadingScreen from './ui/LoadingScreen.vue';
 import Toast from './ui/Toast.vue';
+import './ui/Animations.vue';
+
+// 主题样式
+import './styles/theme.css';
 
 // 配置
 import realmStatsData from './config/realm-stats.json';
@@ -94,10 +120,10 @@ import questConfig from './config/quest-config.json';
 import techTreeConfig from './config/tech-tree.json';
 import skillTemplates from './config/skill-templates.json';
 import invasionWavesConfig from './config/invasion-waves.json';
-import defenseFacilitiesConfig from './config/defense-facilities.json';
 import achievementConfig from './config/achievement-config.json';
 import titleConfig from './config/title-config.json';
 import setBonusConfig from './config/set-bonus.json';
+import planetMapsConfig from './config/planet-maps.json';
 import type { PlanetConfigData, MonsterTemplatesData, EnhanceConfigData } from './config/types';
 
 // 冻结配置对象，防止意外修改
@@ -137,16 +163,16 @@ const equipmentSystem = new EquipmentSystem(
   setBonusSystem,
 );
 const enhanceSystem = new EnhanceSystem(state.value, events, enhanceData, affixSystem);
-const combatSystem = new CombatSystem(
+const combatSystem = reactive(new CombatSystem(
   state.value, events,
   monsterData.monsters,
   monsterData.bosses,
-);
+)) as InstanceType<typeof CombatSystem>;
 const shopSystem = new ShopSystem(
   state.value, events,
   shopConfig.categories as Record<string, { name: string; items: Record<string, { id: string; name: string; type: 'resource' | 'skill'; giveItems?: Record<string, number>; skillId?: string; price: { starCoins?: number; spiritStones?: number; daoYun?: number }; unlockCondition?: { level: number } }> }>,
 );
-const saveSystem = new SaveSystem(state.value, events);
+const saveSystem = new SaveSystem(state.value, events, resourceSystem);
 const transportSystem = new TransportSystem(state.value, events);
 const weatherSystem = new WeatherSystem(state.value, events);
 const tutorialSystem = reactive(new TutorialSystem(state.value, events)) as InstanceType<typeof TutorialSystem>;
@@ -180,6 +206,11 @@ const skillSystem = new SkillSystem(
 );
 // 注入被动技能加成到装备系统（用于属性计算）
 equipmentSystem.getPassiveBonus = (effectType: string) => skillSystem.getPassiveBonus(effectType);
+// 注入套装加成到境界系统（用于星元获取速率）
+realmSystem.getSetBonus = (effectType: string) => {
+  const stats = setBonusSystem.getSetBonusStats();
+  return stats[effectType] ?? 0;
+};
 // 副本系统
 const dungeonSystem = new DungeonSystem(state.value, events);
 // 入侵防御系统
@@ -188,10 +219,6 @@ const invasionSystem = new InvasionSystem(state.value, events, {
 });
 // 每日任务系统
 const dailyQuestSystem = new DailyQuestSystem(state.value, events);
-// 防御设施系统
-const defenseSystem = new DefenseSystem(state.value, events, {
-  facilityConfigs: defenseFacilitiesConfig.facilityConfigs as any,
-});
 // 成就系统
 const achievementSystem = new AchievementSystem(state.value, events, {
   achievements: Object.values(achievementConfig.achievements).flat() as any,
@@ -201,16 +228,35 @@ const achievementSystem = new AchievementSystem(state.value, events, {
 const cycleSystem = new CycleSystem(state.value, events);
 // 无尽模式系统
 const endlessSystem = new EndlessSystem(state.value, events);
+// 地图系统
+const mapSystem = reactive(new MapSystem(
+  state.value, events,
+  (planetMapsConfig as { planetMaps: Record<string, any> }).planetMaps,
+)) as InstanceType<typeof MapSystem>;
+// 随机星球系统
+const randomPlanetSystem = new RandomPlanetSystem(state.value, events, mapSystem);
+// 交易系统
+const tradeSystem = new TradeSystem(state.value, events);
+// 事件系统
+const eventSystem = new EventSystem(state.value, events);
+// 配置系统
+const configSystem = new ConfigSystem(state.value, events);
+// 图鉴系统
+const codexSystem = new CodexSystem(state.value, events);
 
 // ==================== UI 状态 ====================
 
 const currentRoute = ref('realm');
 const showAdmin = ref(false);
+const isLoading = ref(true);
+const showPlanetMap = ref(false);
+const showOfflineRewards = ref(false);
+const offlineRewards = ref<{ offlineMinutes: number; rawOfflineMinutes: number; starCoins: number; starYuan: number; resources: Record<string, number> } | null>(null);
 const toastMessages = ref<{ id: number; text: string; type: 'info' | 'success' | 'error' | 'warning' }[]>([]);
 let toastId = 0;
 
 // 管理员系统
-const adminSystem = new AdminSystem(state.value);
+const adminSystem = new AdminSystem(state.value, shopConfig, monsterTemplates);
 
 const routes = [
   { id: 'realm', icon: '👤', label: '境界' },
@@ -223,7 +269,6 @@ const routes = [
   { id: 'combat', icon: '⚔', label: '战斗' },
   { id: 'dungeon', icon: '🏰', label: '副本' },
   { id: 'invasion', icon: '🏴', label: '入侵' },
-  { id: 'defense', icon: '🏗', label: '防御' },
   { id: 'quest', icon: '📜', label: '任务' },
   { id: 'dailyQuest', icon: '📋', label: '每日' },
   { id: 'achievement', icon: '🏆', label: '成就' },
@@ -233,6 +278,13 @@ const routes = [
   { id: 'weather', icon: '🌤', label: '天气' },
   { id: 'cycle', icon: '🔄', label: '周目' },
   { id: 'endless', icon: '♾', label: '无尽' },
+  { id: 'randomPlanet', icon: '🪐', label: '探索' },
+  { id: 'trade', icon: '🤝', label: '交易' },
+  { id: 'event', icon: '🎲', label: '事件' },
+  { id: 'config', icon: '⚙', label: '配置' },
+  { id: 'codex', icon: '📖', label: '图鉴' },
+  { id: 'settings', icon: '⚙', label: '设置' },
+  { id: 'stats', icon: '📊', label: '统计' },
 ];
 
 // ==================== 计算属性 ====================
@@ -242,23 +294,29 @@ const realmDisplay = computed(() => {
   return `${r.realm}${r.tier}阶`;
 });
 
+// 存档时间追踪
+const saveTimeDisplay = ref('');
+let saveTimeTimer: ReturnType<typeof setInterval> | null = null;
+
+function updateSaveTimeDisplay() {
+  const diff = Date.now() - state.value.lastSavedAt;
+  if (diff < 60000) {
+    saveTimeDisplay.value = '刚刚';
+  } else if (diff < 3600000) {
+    saveTimeDisplay.value = `${Math.floor(diff / 60000)}分钟前`;
+  } else {
+    saveTimeDisplay.value = `${Math.floor(diff / 3600000)}小时前`;
+  }
+}
+
 // ==================== 事件处理 ====================
 
 function handleBreakthrough() {
   realmSystem.breakthrough();
 }
 
-function handleGather(resourceId: string) {
-  resourceSystem.manualGather(resourceId);
-}
-
 function handleSwitchPlanet(planetId: string) {
   planetSystem.switchPlanet(planetId as 'origin' | 'xuantie' | 'lingzhi' | 'youming' | 'tianjing' | 'huoshan' | 'bingfeng' | 'hundun' | 'fukong' | 'shenyuan');
-}
-
-function handleToggleAutoCollect() {
-  const planetId = planetSystem.getCurrentPlanet();
-  resourceSystem.toggleAutoCollect(planetId);
 }
 
 function handleEquip(equipmentId: string) {
@@ -309,6 +367,246 @@ function handleEndlessChallenge() {
     }
   }
 }
+
+// ==================== 地图系统 ====================
+
+function handleMapMove(x: number, y: number) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.movePlayer(planetId, x, y);
+  if (!result.success) {
+    showToast(result.message, 'error');
+  }
+}
+
+function handleMapCollect(x: number, y: number) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.collectResource(planetId, x, y);
+  if (result.success) {
+    showToast(result.message, 'success');
+  } else {
+    showToast(result.message, 'error');
+  }
+}
+
+function handleMapDestroy(x: number, y: number) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.destroyObstacle(planetId, x, y);
+  if (result.success) {
+    showToast(result.message, 'success');
+  } else {
+    showToast(result.message, 'error');
+  }
+}
+
+function handleMapTeleport(x: number, y: number) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.teleport(planetId, x, y);
+  if (result.success) {
+    showToast(result.message, 'success');
+  } else {
+    showToast(result.message, 'error');
+  }
+}
+
+function handleMapBuild(x: number, y: number, buildingType: 'miner' | 'farm_building' | 'defense_tower') {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.buildStructure(planetId, x, y, buildingType);
+  if (result.success) {
+    showToast(result.message, 'success');
+  } else {
+    showToast(result.message, 'error');
+  }
+}
+
+function handleCollectAll() {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.collectAllResources(planetId);
+  if (result.success) {
+    const total = Object.values(result.collected).reduce((s, v) => s + v, 0);
+    showToast(`收取了 ${total} 个资源`, 'success');
+  } else {
+    showToast(result.message, 'info');
+  }
+}
+
+function handleMapDemolish(x: number, y: number) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.demolishBuilding(planetId, x, y);
+  if (result.success) {
+    showToast(result.message, 'success');
+  } else {
+    showToast(result.message, 'error');
+  }
+}
+
+function handleMapRepair(x: number, y: number) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.repairBuilding(planetId, x, y);
+  if (result.success) {
+    showToast(result.message, 'success');
+  } else {
+    showToast(result.message, 'error');
+  }
+}
+
+function handleMapCollectBuilding(x: number, y: number) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.collectBuildingResources(planetId, x, y);
+  if (result.success) {
+    showToast(result.message, 'success');
+  } else {
+    showToast(result.message, 'info');
+  }
+}
+
+// ==================== 随机星球系统 ====================
+
+function handleRandomExplore() {
+  const result = randomPlanetSystem.explore();
+  if (result.success) {
+    showToast(result.message, 'success');
+  } else {
+    showToast(result.message, 'error');
+  }
+}
+
+const randomPlanets = computed(() => randomPlanetSystem.getDiscoveredPlanets());
+const explorePoints = computed(() => randomPlanetSystem.getExplorePoints());
+const nextAutoDiscoverIn = computed(() => randomPlanetSystem.getNextAutoDiscoverIn());
+
+// ==================== 交易系统 ====================
+
+function handleTrade(npcId: string, itemId: string) {
+  const result = tradeSystem.executeTrade(npcId, itemId);
+  showToast(result.message, result.success ? 'success' : 'error');
+}
+
+function handleRefreshNpc(npcId: string) {
+  const result = tradeSystem.refreshNpcInventory(npcId);
+  showToast(result.message, result.success ? 'success' : 'error');
+}
+
+// ==================== 事件系统 ====================
+
+function handleTriggerEvent(eventId: string) {
+  const result = eventSystem.triggerActiveEvent(eventId);
+  showToast(result.message, result.success ? 'success' : 'error');
+}
+
+// ==================== 配置系统 ====================
+
+function handleSetPreset(mode: string) {
+  const success = configSystem.setPreset(mode as 'casual' | 'normal' | 'hardcore' | 'sandbox');
+  if (success) {
+    showToast(`已切换到${mode === 'casual' ? '休闲' : mode === 'normal' ? '正常' : mode === 'hardcore' ? '硬核' : '沙盒'}模式`, 'success');
+  } else {
+    showToast('配置已锁定，无法更改', 'error');
+  }
+}
+
+function handleConfigChange(key: string, event: Event) {
+  const target = event.target as HTMLInputElement;
+  const value = parseFloat(target.value);
+  configSystem.updateConfig(key as keyof import('./systems/ConfigSystem').GameConfig, value);
+}
+
+function handleLockConfig() {
+  configSystem.lockConfig();
+  showToast('配置已锁定，核心设置将不可更改', 'warning');
+}
+
+// ==================== 设置系统 ====================
+
+// 转换设置格式以适配SettingsPanel
+const settingsForPanel = computed(() => ({
+  audio: {
+    bgmVolume: state.value.settings.bgmVolume,
+    sfxVolume: state.value.settings.sfxVolume,
+    bgmEnabled: state.value.settings.bgmVolume > 0,
+    sfxEnabled: state.value.settings.sfxVolume > 0,
+  },
+  combat: {
+    autoCombat: state.value.settings.autoCombat,
+    autoBossChallenge: state.value.settings.autoBossChallenge,
+    combatSpeed: state.value.settings.combatSpeed,
+    hpPotionThreshold: state.value.settings.hpPotionThreshold,
+    autoUseBuffs: state.value.settings.autoUseBuffs,
+  },
+  notifications: {
+    achievementNotify: true,
+    weatherNotify: true,
+    invasionNotify: true,
+    dailyQuestNotify: true,
+  },
+  display: {
+    showDamageNumbers: state.value.settings.showDamageNumbers,
+    compactNumbers: true,
+    showAnimations: true,
+    colorBlindMode: 'none' as const,
+    fontSize: 'medium' as const,
+  },
+  save: {
+    autoSaveInterval: 1,
+    autoSaveEnabled: true,
+  },
+}));
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function handleSettingsUpdate(newSettings: any) {
+  if (newSettings.audio) {
+    state.value.settings.bgmVolume = newSettings.audio.bgmVolume as number;
+    state.value.settings.sfxVolume = newSettings.audio.sfxVolume as number;
+  }
+  if (newSettings.combat) {
+    state.value.settings.autoCombat = newSettings.combat.autoCombat as boolean;
+    state.value.settings.autoBossChallenge = newSettings.combat.autoBossChallenge as boolean;
+    state.value.settings.combatSpeed = newSettings.combat.combatSpeed as 1 | 2 | 3;
+    state.value.settings.hpPotionThreshold = newSettings.combat.hpPotionThreshold as number;
+    state.value.settings.autoUseBuffs = newSettings.combat.autoUseBuffs as boolean;
+  }
+  if (newSettings.display) {
+    state.value.settings.showDamageNumbers = newSettings.display.showDamageNumbers as boolean;
+  }
+  showToast('设置已保存', 'success');
+}
+
+// 地图响应式数据（依赖 version 触发更新）
+const currentMapTiles = computed(() => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+  mapSystem.version;
+  return mapSystem.getMap(planetSystem.getCurrentPlanet());
+});
+const currentMapPlayerPos = computed(() => {
+  mapSystem.version;
+  return mapSystem.getPlayerPosition(planetSystem.getCurrentPlanet());
+});
+const currentMapVisionRange = computed(() => {
+  mapSystem.version;
+  return mapSystem.getVisionRange();
+});
+const currentMapTeleports = computed(() => {
+  mapSystem.version;
+  return mapSystem.getUnlockedTeleports(planetSystem.getCurrentPlanet());
+});
+const currentAdjacencyLines = computed(() => {
+  mapSystem.version;
+  return mapSystem.getAdjacencyLines(planetSystem.getCurrentPlanet());
+});
+const currentBuildingData = computed(() => {
+  mapSystem.version;
+  const planetId = planetSystem.getCurrentPlanet();
+  const buildings = mapSystem.getBuildingsOnPlanet(planetId);
+  const result: Record<string, { hp: number; maxHp: number; storedResources: Record<string, number>; type: string }> = {};
+  for (const b of buildings) {
+    result[`${planetId}:${b.x}:${b.y}`] = {
+      hp: b.hp,
+      maxHp: b.maxHp,
+      storedResources: { ...b.storedResources },
+      type: b.type,
+    };
+  }
+  return result;
+});
 
 function handleShopBuy(itemId: string, count: number) {
   const success = shopSystem.buy(itemId, count);
@@ -488,11 +786,33 @@ function handleTutorialNext() {
   }
 }
 
+function handleTutorialReplay() {
+  tutorialSystem.reset();
+  showToast('重新开始新手引导', 'info');
+}
+
 // ==================== 管理员模式 ====================
 
 function handleAdminExecute(commandId: string) {
+  if (commandId === 'reset_game') {
+    // 清除所有存档并强制刷新
+    saveSystem.clearAll();
+    window.removeEventListener('keydown', handleKeydown);
+    gameLoop.stop();
+    location.reload();
+    return;
+  }
   const result = adminSystem.executeCommand(commandId);
   showToast(result, 'info', 3000);
+}
+
+function handleNewSave() {
+  // 创建全新存档
+  saveSystem.clearAll();
+  const fresh = createNewPlayerState();
+  Object.assign(state.value, fresh);
+  saveSystem.save();
+  showToast('新存档已创建', 'success');
 }
 
 function handleAdminClose() {
@@ -503,11 +823,78 @@ function toggleAdmin() {
   showAdmin.value = !showAdmin.value;
 }
 
-// 快捷键 ~ 切换管理员模式
+// ==================== 快捷键系统 ====================
+
+/** 当前是否有弹窗打开 */
+function hasOpenOverlay(): boolean {
+  return showAdmin.value || showPlanetMap.value || showOfflineRewards.value;
+}
+
+/** Esc 关闭弹窗（优先级从高到低） */
+function handleCloseEsc() {
+  if (showAdmin.value) {
+    showAdmin.value = false;
+  } else if (showOfflineRewards.value) {
+    handleCloseOfflineRewards();
+  } else if (showPlanetMap.value) {
+    showPlanetMap.value = false;
+  }
+}
+
+/** 1~5：使用主动技能槽位 */
+function handleSkillSlot(slotIndex: number) {
+  const skillId = state.value.activeSkillSlots[slotIndex];
+  if (!skillId) {
+    showToast(`技能槽 ${slotIndex + 1} 为空`, 'warning');
+    return;
+  }
+  const result = skillSystem.useSkill(skillId);
+  if (result) {
+    const name = state.value.skills[skillId]?.name ?? skillId;
+    const critText = result.isCrit ? ' 暴击！' : '';
+    showToast(`${name} 造成 ${result.damage} 伤害${critText}`, 'success');
+  } else {
+    const name = state.value.skills[skillId]?.name ?? skillId;
+    showToast(`${name} 冷却中或无法释放`, 'warning');
+  }
+}
+
+const shortcuts: Record<string, () => void> = {
+  '`': () => toggleAdmin(),           // ~ 切换管理员
+  '~': () => toggleAdmin(),
+  's': () => handleManualSave(),       // S 存档
+  'S': () => handleManualSave(),
+  'i': () => { currentRoute.value = 'equipment'; },  // I 装备（背包）
+  'I': () => { currentRoute.value = 'equipment'; },
+  'm': () => { currentRoute.value = 'planet'; showPlanetMap.value = true; },  // M 地图
+  'M': () => { currentRoute.value = 'planet'; showPlanetMap.value = true; },
+  'Escape': () => handleCloseEsc(),    // Esc 关闭弹窗
+  ' ': () => {                         // 空格 暂停/恢复
+    if (hasOpenOverlay()) return;      // 有弹窗时不拦截空格
+    if (gameLoop.running) {
+      gameLoop.pause();
+      showToast('游戏已暂停', 'info');
+    } else {
+      gameLoop.resume();
+      showToast('游戏已恢复', 'success');
+    }
+  },
+  '1': () => { if (!hasOpenOverlay()) handleSkillSlot(0); },  // 1~5 使用主动技能
+  '2': () => { if (!hasOpenOverlay()) handleSkillSlot(1); },
+  '3': () => { if (!hasOpenOverlay()) handleSkillSlot(2); },
+  '4': () => { if (!hasOpenOverlay()) handleSkillSlot(3); },
+  '5': () => { if (!hasOpenOverlay()) handleSkillSlot(4); },
+};
+
 function handleKeydown(e: KeyboardEvent) {
-  if (e.key === '`' || e.key === '~') {
+  // 忽略输入框内的按键
+  const el = e.target as HTMLElement;
+  if (el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.tagName === 'SELECT' || el?.isContentEditable) return;
+
+  const handler = shortcuts[e.key];
+  if (handler) {
     e.preventDefault();
-    toggleAdmin();
+    handler();
   }
 }
 
@@ -551,8 +938,26 @@ function handleImportSave() {
       const imported = saveSystem.importSave(json);
       if (imported) {
         Object.assign(state.value, imported);
+        // 所有系统执行 afterLoad 回调（与 onMounted 加载路径一致）
         realmSystem.afterLoad?.();
+        planetSystem.afterLoad?.();
+        invasionSystem.afterLoad?.();
+        dailyQuestSystem.afterLoad?.();
+        resourceSystem.afterLoad?.();
         equipmentSystem.afterLoad?.();
+        enhanceSystem.afterLoad?.();
+        combatSystem.afterLoad?.();
+        shopSystem.afterLoad?.();
+        saveSystem.afterLoad?.();
+        transportSystem.afterLoad?.();
+        tutorialSystem.afterLoad?.();
+        mapSystem.afterLoad?.();
+        randomPlanetSystem.afterLoad?.();
+        tradeSystem.afterLoad?.();
+        eventSystem.afterLoad?.();
+        configSystem.afterLoad?.();
+        codexSystem.afterLoad?.();
+        achievementSystem.afterLoad?.();
         showToast('存档导入成功', 'success');
       } else {
         showToast('存档导入失败：格式无效', 'error');
@@ -566,146 +971,190 @@ function handleImportSave() {
 // ==================== 离线收益 ====================
 
 function calculateAndShowOfflineRewards() {
-  const now = Date.now();
-  const lastOnline = state.value.lastOnlineAt;
-  const offlineSeconds = Math.floor((now - lastOnline) / 1000);
+  const rewards = saveSystem.calculateOfflineRewards();
+  if (rewards && rewards.offlineMinutes >= 1) {
+    offlineRewards.value = rewards;
+    showOfflineRewards.value = true;
+  }
+}
 
-  // 离线不足1分钟不计算
-  if (offlineSeconds < 60) return;
+function handleClaimOfflineRewards() {
+  saveSystem.claimOfflineRewards();
+  showOfflineRewards.value = false;
+  offlineRewards.value = null;
+  showToast('离线收益已领取', 'success');
+}
 
-  // 限制离线时长
-  const maxOffline = state.value.offlineConfig.maxOfflineSeconds;
-  const cappedSeconds = Math.min(offlineSeconds, maxOffline);
-
-  const minutes = cappedSeconds / 60;
-  const multiplier = state.value.offlineConfig.offlineMultiplier;
-
-  // 计算星元收益（getStarYuanRate 返回/秒，乘以总秒数）
-  const starYuanRate = realmSystem.getStarYuanRate();
-  const starYuanGain = Math.floor(starYuanRate * cappedSeconds * multiplier);
-
-  // 计算星币收益（离线星币效率为在线的30%）
-  const starCoinsRate = 50 + state.value.realm.level * 30;
-  const starCoinsGain = Math.floor(starCoinsRate * minutes * 0.3);
-
-  // 应用收益
-  state.value.realm.starYuan += starYuanGain;
-  state.value.currency.starCoins += starCoinsGain;
-
-  // 更新统计
-  state.value.stats_log.totalOfflineSeconds += cappedSeconds;
-  state.value.stats_log.totalStarCoinsEarned += starCoinsGain;
-
-  // 显示离线收益
-  const hours = Math.floor(cappedSeconds / 3600);
-  const mins = Math.floor((cappedSeconds % 3600) / 60);
-  const timeStr = hours > 0 ? `${hours}时${mins}分` : `${mins}分钟`;
-
-  showToast(
-    `离线${timeStr}，获得 ${starYuanGain} 星元、${starCoinsGain} 星币`,
-    'success',
-    5000
-  );
-
-  // 更新最后在线时间
-  state.value.lastOnlineAt = now;
+function handleCloseOfflineRewards() {
+  showOfflineRewards.value = false;
+  offlineRewards.value = null;
 }
 
 // ==================== 生命周期 ====================
 
 onMounted(() => {
-  // 监听快捷键
-  window.addEventListener('keydown', handleKeydown);
+  try {
+    // 监听快捷键
+    window.addEventListener('keydown', handleKeydown);
 
-  // 加载存档
-  const saved = saveSystem.load();
-  if (saved) {
-    Object.assign(state.value, saved);
-    // 所有系统执行 afterLoad 回调
-    realmSystem.afterLoad?.();
-    planetSystem.afterLoad?.();
-    invasionSystem.afterLoad?.();
-    dailyQuestSystem.afterLoad?.();
-    resourceSystem.afterLoad?.();
-    equipmentSystem.afterLoad?.();
-    enhanceSystem.afterLoad?.();
-    combatSystem.afterLoad?.();
-    shopSystem.afterLoad?.();
-    saveSystem.afterLoad?.();
-    transportSystem.afterLoad?.();
-    tutorialSystem.afterLoad?.();
+    // 加载存档
+    const saved = saveSystem.load();
+    if (saved) {
+      Object.assign(state.value, saved);
+      // 所有系统执行 afterLoad 回调
+      realmSystem.afterLoad?.();
+      planetSystem.afterLoad?.();
+      invasionSystem.afterLoad?.();
+      dailyQuestSystem.afterLoad?.();
+      resourceSystem.afterLoad?.();
+      equipmentSystem.afterLoad?.();
+      enhanceSystem.afterLoad?.();
+      combatSystem.afterLoad?.();
+      shopSystem.afterLoad?.();
+      saveSystem.afterLoad?.();
+      transportSystem.afterLoad?.();
+      tutorialSystem.afterLoad?.();
+      mapSystem.afterLoad?.();
+      randomPlanetSystem.afterLoad?.();
+      tradeSystem.afterLoad?.();
+      eventSystem.afterLoad?.();
+      configSystem.afterLoad?.();
+      codexSystem.afterLoad?.();
+      achievementSystem.afterLoad?.();
 
-    // 计算并显示离线收益
-    calculateAndShowOfflineRewards();
+      // 计算并显示离线收益
+      calculateAndShowOfflineRewards();
 
-    showToast('存档已加载', 'info');
-  }
+      showToast('存档已加载', 'info');
+    }
 
-  // 注册系统到主循环（按设计文档顺序）
-  gameLoop.register(realmSystem);
-  gameLoop.register(resourceSystem);
-  gameLoop.register(productionSystem);
-  gameLoop.register(combatSystem);
-  gameLoop.register(farmSystem);
-  gameLoop.register(weatherSystem);
-  gameLoop.register(techTreeSystem);
-  gameLoop.register(questSystem);
-  gameLoop.register(transportSystem);
-  gameLoop.register(invasionSystem);
-  gameLoop.register(dailyQuestSystem);
-  gameLoop.register(dungeonSystem);
-  gameLoop.register(planetSystem);
-  gameLoop.register(achievementSystem);
+    // 注册系统到主循环（按设计文档顺序）
+    gameLoop.register(realmSystem);
+    gameLoop.register(resourceSystem);
+    gameLoop.register(productionSystem);
+    gameLoop.register(combatSystem);
+    gameLoop.register(farmSystem);
+    gameLoop.register(weatherSystem);
+    gameLoop.register(techTreeSystem);
+    gameLoop.register(questSystem);
+    gameLoop.register(transportSystem);
+    gameLoop.register(invasionSystem);
+    gameLoop.register(dailyQuestSystem);
+    gameLoop.register(dungeonSystem);
+    gameLoop.register(planetSystem);
+    gameLoop.register(achievementSystem);
+    gameLoop.register(mapSystem);
+    gameLoop.register(randomPlanetSystem);
+    gameLoop.register(tradeSystem);
+    gameLoop.register(eventSystem);
+    gameLoop.register(configSystem);
+    gameLoop.register(codexSystem);
 
-  // 设置自动保存（每30秒）
-  gameLoop.onAutoSave = () => {
-    state.value.lastOnlineAt = Date.now();
-    saveSystem.save();
-  };
-  saveSystem.bindAutoSaveEvents();
+    // 设置自动保存（每30秒）
+    gameLoop.onAutoSave = () => {
+      state.value.lastOnlineAt = Date.now();
+      saveSystem.save();
+    };
+    saveSystem.bindAutoSaveEvents();
 
-  // 连接游戏事件到任务进度
-  const questData = questConfig as { quests: Record<string, { objectives: { type: string; target: string }[] }> };
+    // 连接游戏事件到任务进度
+    const questData = questConfig as { quests: Record<string, { objectives: { type: string; target: string }[] }> };
 
-  function tryUpdateQuestProgress(objectiveType: string, targetId: string) {
-    const activeQuest = state.value.quests.activeQuestId;
-    if (!activeQuest) return;
-    const qc = questData.quests[activeQuest];
-    if (!qc) return;
-    for (const obj of qc.objectives) {
-      if (obj.type === objectiveType && obj.target === targetId) {
-        questSystem.updateProgress(activeQuest, 1);
+    function tryUpdateQuestProgress(objectiveType: string, targetId: string) {
+      const activeQuest = state.value.quests.activeQuestId;
+      if (!activeQuest) return;
+      const qc = questData.quests[activeQuest];
+      if (!qc) return;
+      for (const obj of qc.objectives) {
+        if (obj.type === objectiveType && obj.target === targetId) {
+          questSystem.updateProgress(activeQuest, 1);
+        }
       }
     }
+
+    events.on('resource:gathered', (data: unknown) => {
+      const d = data as { resourceId: string };
+      tryUpdateQuestProgress('gather', d.resourceId);
+    });
+
+    events.on('equipment:crafted', (data: unknown) => {
+      const d = data as { equipment: { templateId: string } };
+      tryUpdateQuestProgress('craft', d.equipment.templateId);
+    });
+
+    events.on('equipment:equipped', (data: unknown) => {
+      const d = data as { equipmentId: string };
+      const equip = state.value.allEquipment[d.equipmentId];
+      if (equip) tryUpdateQuestProgress('equip', equip.templateId);
+    });
+
+    events.on('combat:victory', (data: unknown) => {
+      const d = data as { targetId: string };
+      tryUpdateQuestProgress('kill', d.targetId);
+    });
+
+    // 每日任务进度事件
+    events.on('resource:gathered', () => {
+      dailyQuestSystem.updateProgress('gather', 'any_gather', 1);
+    });
+    events.on('combat:victory', () => {
+      dailyQuestSystem.updateProgress('combat', 'any_kill', 1);
+    });
+    events.on('equipment:enhanced', () => {
+      dailyQuestSystem.updateProgress('enhance', 'any_enhance', 1);
+    });
+    events.on('production:completed', () => {
+      dailyQuestSystem.updateProgress('produce', 'any_produce', 1);
+    });
+
+    // 装备掉落事件：生成随机装备
+    events.on('combat:equipDrop', (data: unknown) => {
+      const d = data as { quality: string; level: number; count: number };
+      for (let i = 0; i < d.count; i++) {
+        const equip = equipmentSystem.generateRandomEquip(d.quality, d.level);
+        if (equip) {
+          showToast(`获得装备：${equip.name}`, 'success', 2000);
+        }
+      }
+    });
+
+    // 成就通知
+    events.on('achievement:completed', (data: unknown) => {
+      const d = data as { achievementId: string };
+      const cfg = achievementSystem.getAchievementConfig(d.achievementId);
+      if (cfg) {
+        showToast(`🏆 成就达成：${cfg.name}`, 'success', 3000);
+      }
+    });
+
+    events.on('achievement:stageUp', (data: unknown) => {
+      const d = data as { achievementId: string; stage: number };
+      const cfg = achievementSystem.getAchievementConfig(d.achievementId);
+      if (cfg) {
+        const stageNames = ['铜', '银', '金'];
+        showToast(`${cfg.icon} ${cfg.name} 达成${stageNames[d.stage - 1]}阶段`, 'info', 2500);
+      }
+    });
+
+    // 启动主循环
+    gameLoop.start();
+
+    // 启动存档时间显示更新
+    updateSaveTimeDisplay();
+    saveTimeTimer = setInterval(updateSaveTimeDisplay, 10000);
+  } catch (err) {
+    console.error('[App] 初始化失败:', err);
+  } finally {
+    // 加载完成后隐藏加载屏
+    setTimeout(() => {
+      isLoading.value = false;
+    }, 800);
   }
-
-  events.on('resource:gathered', (data: unknown) => {
-    const d = data as { resourceId: string };
-    tryUpdateQuestProgress('gather', d.resourceId);
-  });
-
-  events.on('equipment:crafted', (data: unknown) => {
-    const d = data as { equipment: { templateId: string } };
-    tryUpdateQuestProgress('craft', d.equipment.templateId);
-  });
-
-  events.on('equipment:equipped', (data: unknown) => {
-    const d = data as { equipmentId: string };
-    const equip = state.value.allEquipment[d.equipmentId];
-    if (equip) tryUpdateQuestProgress('equip', equip.templateId);
-  });
-
-  events.on('combat:victory', (data: unknown) => {
-    const d = data as { targetId: string };
-    tryUpdateQuestProgress('kill', d.targetId);
-  });
-
-  // 启动主循环
-  gameLoop.start();
 });
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
+  if (saveTimeTimer) clearInterval(saveTimeTimer);
   saveSystem.save();
   gameLoop.stop();
 });
@@ -721,7 +1170,14 @@ onUnmounted(() => {
         <span class="currency">💰 {{ state.currency.starCoins }}</span>
         <span class="currency spirit">💎 {{ state.currency.spiritStones }}</span>
         <span class="currency dao">✨ {{ state.currency.daoYun }}</span>
+        <button
+          v-if="tutorialSystem.isCompleted()"
+          class="btn-replay"
+          @click="handleTutorialReplay"
+          title="重播新手引导"
+        >📖</button>
         <button class="btn-save" @click="handleManualSave" title="手动保存">💾</button>
+        <button class="btn-new-save" @click="handleNewSave" title="创建新存档">📄</button>
         <button class="btn-admin" @click="toggleAdmin" title="管理员模式 (按`键切换)">🛠</button>
       </div>
     </header>
@@ -733,6 +1189,7 @@ onUnmounted(() => {
         :key="route.id"
         class="nav-item"
         :class="{ active: currentRoute === route.id }"
+        :data-route="route.id"
         @click="currentRoute = route.id"
       >
         <span class="nav-icon">{{ route.icon }}</span>
@@ -742,21 +1199,37 @@ onUnmounted(() => {
 
     <!-- 内容区 -->
     <main class="content">
+      <Transition name="page-fade" mode="out-in">
+      <div :key="currentRoute" class="page-content">
       <RealmPanel
         v-if="currentRoute === 'realm'"
         :state="state"
         :realmSystem="realmSystem"
+        :equipmentSystem="equipmentSystem"
         @breakthrough="handleBreakthrough"
       />
-      <PlanetPanel
+      <MapPanel
         v-if="currentRoute === 'planet'"
-        :state="state"
-        :planetSystem="planetSystem"
-        :resourceSystem="resourceSystem"
-        @gather="handleGather"
+        :tiles="currentMapTiles"
+        :playerPos="currentMapPlayerPos"
+        :visionRange="currentMapVisionRange"
+        :unlockedTeleports="currentMapTeleports"
+        :selectedPlanet="planetSystem.getCurrentPlanet()"
+        :planetName="state.planets[planetSystem.getCurrentPlanet()]?.name ?? '未知星球'"
+        :unlockedPlanets="planetSystem.getUnlockedPlanets()"
+        :planetNames="Object.fromEntries(Object.entries(state.planets).map(([id, p]) => [id, p.name]))"
+        :adjacencyLines="currentAdjacencyLines"
+        :buildingData="currentBuildingData"
+        @move="handleMapMove"
+        @collect="handleMapCollect"
+        @destroy="handleMapDestroy"
+        @teleport="handleMapTeleport"
+        @build="handleMapBuild"
         @switchPlanet="handleSwitchPlanet"
-        @toggleAutoCollect="handleToggleAutoCollect"
-        @navigate="handleNavigateQuest"
+        @collectAll="handleCollectAll"
+        @demolish="handleMapDemolish"
+        @repair="handleMapRepair"
+        @collectBuilding="handleMapCollectBuilding"
       />
       <EquipmentPanel
         v-if="currentRoute === 'equipment'"
@@ -850,16 +1323,6 @@ onUnmounted(() => {
         @claimReward="(id) => dailyQuestSystem.claimReward(id)"
         @abandonQuest="(id) => dailyQuestSystem.abandonQuest(id)"
       />
-      <DefensePanel
-        v-if="currentRoute === 'defense'"
-        :configs="defenseSystem.getAllConfigs()"
-        :facilities="defenseSystem.getFacilities()"
-        :inventory="state.inventory.items"
-        :starCoins="state.currency.starCoins"
-        @place="(type) => defenseSystem.placeFacility(type as any, 0, 0)"
-        @upgrade="(id) => defenseSystem.upgradeFacility(id)"
-        @repair="(id) => defenseSystem.repairFacility(id)"
-      />
       <SetBonusPanel
         v-if="currentRoute === 'setBonus'"
         :activeBonuses="setBonusSystem.getActiveBonuses()"
@@ -890,6 +1353,224 @@ onUnmounted(() => {
         :status="endlessSystem.getEndlessStatus()"
         @challenge="handleEndlessChallenge"
       />
+
+      <!-- 随机星球探索 -->
+      <div v-if="currentRoute === 'randomPlanet'" class="panel random-planet-panel">
+        <h3>🪐 随机星球探索</h3>
+        <div class="explore-info">
+          <div class="explore-points">
+            探索点：{{ explorePoints.current }}/{{ explorePoints.max }}
+            <span v-if="explorePoints.current < explorePoints.max" class="regen-timer">
+              （{{ Math.ceil(explorePoints.nextRegenIn / 60) }}分钟后恢复）
+            </span>
+          </div>
+          <div class="auto-discover">
+            自动发现：{{ Math.ceil(nextAutoDiscoverIn / 60000 / 60) }}小时后
+          </div>
+          <button class="btn-primary" @click="handleRandomExplore" :disabled="explorePoints.current <= 0">
+            🔭 主动探索（消耗1探索点）
+          </button>
+        </div>
+        <div class="planet-list">
+          <h4>已发现星球（{{ randomPlanets.length }}）</h4>
+          <div v-if="randomPlanets.length === 0" class="empty-hint">尚未发现随机星球，等待自动发现或主动探索</div>
+          <div v-for="planet in randomPlanets" :key="planet.id" class="planet-card">
+            <div class="planet-header">
+              <span class="planet-name">{{ planet.name }}</span>
+              <span class="planet-size">{{ planet.width }}x{{ planet.height }}</span>
+            </div>
+            <div class="planet-detail">
+              <span>地形：{{ planet.terrain.name }}</span>
+              <span>资源：{{ planet.resources.name }}</span>
+            </div>
+            <div class="planet-monsters">
+              怪物：{{ planet.monsters.map(m => m.name).join('、') }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 交易系统 -->
+      <div v-if="currentRoute === 'trade'" class="panel trade-panel">
+        <h3>🤝 交易系统</h3>
+        <div class="trade-info">
+          <div class="pity-info">
+            保底计数：{{ tradeSystem.getPityInfo().current }}/{{ tradeSystem.getPityInfo().threshold }}
+            <span class="pity-hint">（交易{{ tradeSystem.getPityInfo().threshold - tradeSystem.getPityInfo().current }}次后触发保底）</span>
+          </div>
+          <div class="collection-info">
+            收集图鉴：{{ tradeSystem.getCollectionStats().total }} 种物品
+          </div>
+        </div>
+        <div class="npc-list">
+          <h4>活跃交易NPC（{{ tradeSystem.getActiveNpcs().length }}）</h4>
+          <div v-if="tradeSystem.getActiveNpcs().length === 0" class="empty-hint">
+            暂无交易NPC，探索随机星球有机会发现
+          </div>
+          <div v-for="npc in tradeSystem.getActiveNpcs()" :key="npc.id" class="npc-card">
+            <div class="npc-header">
+              <span class="npc-name">{{ npc.name }}</span>
+              <span class="npc-type">{{ npc.type === 'merchant' ? '行商' : npc.type === 'blackmarket' ? '黑市' : npc.type === 'collector' ? '收藏家' : '流浪者' }}</span>
+            </div>
+            <div class="npc-inventory">
+              <div v-for="item in npc.inventory" :key="item.id" class="trade-item">
+                <span class="item-name">{{ item.name }}</span>
+                <span class="item-exchange">{{ item.wantItem }} x{{ item.wantAmount }} → {{ item.giveItem }} x{{ item.giveAmount }}</span>
+                <button class="btn-sm" @click="handleTrade(npc.id, item.id)">交易</button>
+              </div>
+            </div>
+            <button class="btn-secondary" @click="handleRefreshNpc(npc.id)">
+              刷新物品（{{ 50 + npc.refreshCount * 20 }} 灵石）
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 事件系统 -->
+      <div v-if="currentRoute === 'event'" class="panel event-panel">
+        <h3>🎲 事件系统</h3>
+        <div class="event-sections">
+          <!-- 活跃效果 -->
+          <div class="event-section">
+            <h4>活跃效果（{{ eventSystem.getActiveEffects().length }}）</h4>
+            <div v-if="eventSystem.getActiveEffects().length === 0" class="empty-hint">暂无活跃效果</div>
+            <div v-for="active in eventSystem.getActiveEffects()" :key="active.eventId + active.effect.type" class="effect-card">
+              <span class="effect-name">{{ active.eventName }}</span>
+              <span class="effect-desc">{{ active.effect.description }}</span>
+              <span class="effect-timer">{{ Math.ceil(active.remainingTime / 1000 / 60) }}分钟</span>
+            </div>
+          </div>
+
+          <!-- 进度事件 -->
+          <div class="event-section">
+            <h4>进度事件</h4>
+            <div v-for="event in eventSystem.getProgressEvents()" :key="event.id" class="progress-event-card">
+              <div class="event-header">
+                <span class="event-name">{{ event.name }}</span>
+                <span class="event-status" :class="event.status">{{ event.status === 'completed' ? '已完成' : '进行中' }}</span>
+              </div>
+              <div class="event-desc">{{ event.description }}</div>
+              <div class="progress-bar">
+                <div class="progress-fill" :style="{ width: Math.min(100, (event.progress / event.target) * 100) + '%' }"></div>
+                <span class="progress-text">{{ event.progress }}/{{ event.target }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 可主动触发事件 -->
+          <div class="event-section">
+            <h4>可主动触发事件</h4>
+            <div v-for="event in eventSystem.getAllEvents().filter(e => e.type === 'active')" :key="event.id" class="active-event-card">
+              <div class="event-header">
+                <span class="event-name">{{ event.name }}</span>
+                <button class="btn-sm" @click="handleTriggerEvent(event.id)" :disabled="event.status === 'active'">
+                  {{ event.status === 'active' ? '进行中' : '触发' }}
+                </button>
+              </div>
+              <div class="event-desc">{{ event.description }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 配置系统 -->
+      <div v-if="currentRoute === 'config'" class="panel config-panel">
+        <h3>⚙ 游戏配置</h3>
+        <div class="config-sections">
+          <!-- 预设模式 -->
+          <div class="config-section">
+            <h4>难度预设</h4>
+            <div class="preset-grid">
+              <button
+                v-for="mode in ['casual', 'normal', 'hardcore', 'sandbox']"
+                :key="mode"
+                class="preset-btn"
+                :class="{ active: configSystem.getConfig().mode === mode }"
+                :disabled="configSystem.getConfig().locked"
+                @click="handleSetPreset(mode)"
+              >
+                {{ mode === 'casual' ? '休闲' : mode === 'normal' ? '正常' : mode === 'hardcore' ? '硬核' : '沙盒' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- 自定义配置 -->
+          <div class="config-section">
+            <h4>自定义配置</h4>
+            <div class="config-sliders">
+              <div class="config-item">
+                <label>资源倍率</label>
+                <input type="range" min="0.1" max="10" step="0.1" :value="configSystem.getConfig().resourceMultiplier" @input="handleConfigChange('resourceMultiplier', $event)" :disabled="configSystem.getConfig().locked">
+                <span>{{ configSystem.getConfig().resourceMultiplier.toFixed(1) }}x</span>
+              </div>
+              <div class="config-item">
+                <label>怪物倍率</label>
+                <input type="range" min="0.1" max="10" step="0.1" :value="configSystem.getConfig().monsterMultiplier" @input="handleConfigChange('monsterMultiplier', $event)" :disabled="configSystem.getConfig().locked">
+                <span>{{ configSystem.getConfig().monsterMultiplier.toFixed(1) }}x</span>
+              </div>
+              <div class="config-item">
+                <label>建造消耗</label>
+                <input type="range" min="0" max="5" step="0.1" :value="configSystem.getConfig().buildCostMultiplier" @input="handleConfigChange('buildCostMultiplier', $event)" :disabled="configSystem.getConfig().locked">
+                <span>{{ configSystem.getConfig().buildCostMultiplier.toFixed(1) }}x</span>
+              </div>
+              <div class="config-item">
+                <label>探索速度</label>
+                <input type="range" min="0.1" max="10" step="0.1" :value="configSystem.getConfig().exploreSpeedMultiplier" @input="handleConfigChange('exploreSpeedMultiplier', $event)" :disabled="configSystem.getConfig().locked">
+                <span>{{ configSystem.getConfig().exploreSpeedMultiplier.toFixed(1) }}x</span>
+              </div>
+              <div class="config-item">
+                <label>离线效率</label>
+                <input type="range" min="0" max="1" step="0.1" :value="configSystem.getConfig().offlineEfficiency" @input="handleConfigChange('offlineEfficiency', $event)" :disabled="configSystem.getConfig().locked">
+                <span>{{ (configSystem.getConfig().offlineEfficiency * 100).toFixed(0) }}%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 锁定状态 -->
+          <div class="config-section">
+            <div class="lock-status">
+              <span>配置状态：{{ configSystem.getConfig().locked ? '🔒 已锁定' : '🔓 未锁定' }}</span>
+              <button v-if="!configSystem.getConfig().locked" class="btn-danger" @click="handleLockConfig">
+                锁定配置（不可逆）
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 图鉴系统 -->
+      <CodexPanel
+        v-if="currentRoute === 'codex'"
+        :discoveredMaterials="codexSystem.getDiscoveredMaterials()"
+        :discoveredEquipment="codexSystem.getDiscoveredEquipment()"
+        :discoveredMonsters="codexSystem.getDiscoveredMonsters()"
+        :discoveredSkills="codexSystem.getDiscoveredSkills()"
+        @close="currentRoute = 'realm'"
+      />
+
+      <!-- 设置面板 -->
+      <SettingsPanel
+        v-if="currentRoute === 'settings'"
+        :settings="settingsForPanel"
+        @update="handleSettingsUpdate"
+        @close="currentRoute = 'realm'"
+      />
+
+      <!-- 统计面板 -->
+      <StatsPanel
+        v-if="currentRoute === 'stats'"
+        :stats="state.stats_log"
+        :endlessHighestFloor="endlessSystem.getEndlessStatus().highestFloor"
+        :achievementProgress="{ completed: achievementSystem.getAchievements().filter(a => a.completed).length, total: achievementSystem.getAchievements().length }"
+        @close="currentRoute = 'realm'"
+      />
+
+      <!-- 战斗日志（仅战斗页面可见） -->
+      <CombatLog v-if="currentRoute === 'combat'" :logs="combatSystem.combatLog" />
+      <!-- 伤害飘字（仅战斗页面可见，叠加在内容区上层） -->
+      <DamageNumbers v-if="currentRoute === 'combat'" :events="events" :visible="state.settings.showDamageNumbers" />
+      </div>
+      </Transition>
     </main>
 
     <!-- 底栏 -->
@@ -906,7 +1587,7 @@ onUnmounted(() => {
       <span class="bottombar-right">
         <button class="btn-bottombar" @click="handleExportSave" title="导出存档">📤</button>
         <button class="btn-bottombar" @click="handleImportSave" title="导入存档">📥</button>
-        <span class="save-status">💾 {{ new Date(state.lastSavedAt).toLocaleTimeString() }}</span>
+        <span class="save-status">💾 {{ saveTimeDisplay }}</span>
       </span>
     </footer>
 
@@ -918,51 +1599,62 @@ onUnmounted(() => {
     />
 
     <!-- 管理员面板 -->
+    <Transition name="panel-popup">
     <AdminPanel
       v-if="showAdmin"
       :adminSystem="adminSystem"
       @execute="handleAdminExecute"
       @close="handleAdminClose"
     />
+    </Transition>
 
     <!-- Toast通知 -->
     <Toast :messages="toastMessages" @dismiss="dismissToast" />
+
+    <!-- 离线收益面板 -->
+    <OfflineRewardPanel
+      :visible="showOfflineRewards"
+      :offlineMinutes="offlineRewards?.offlineMinutes ?? 0"
+      :starCoins="offlineRewards?.starCoins ?? 0"
+      :starYuan="offlineRewards?.starYuan ?? 0"
+      :resources="offlineRewards?.resources ?? {}"
+      :rawOfflineMinutes="offlineRewards?.rawOfflineMinutes"
+      :realmName="state.realm.realm"
+      :realmLevel="state.realm.level"
+      @claim="handleClaimOfflineRewards"
+      @close="handleCloseOfflineRewards"
+    />
+
+    <!-- 加载动画 -->
+    <LoadingScreen :visible="isLoading" progress="初始化游戏系统..." />
   </div>
 </template>
 
 <style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #1a1a2e;
-  color: #e0e0e0;
-}
-
 .app {
   display: grid;
   grid-template-rows: 48px 1fr 32px;
   grid-template-columns: 200px 1fr;
   height: 100vh;
+  width: 100vw;
+  overflow: hidden;
 }
 
 .topbar {
   grid-column: 1 / -1;
-  background: #16213e;
+  background: var(--bg-header);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
-  border-bottom: 1px solid #2a2a4a;
+  border-bottom: 1px solid var(--border-default);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .game-title {
   font-size: 18px;
-  color: #64ffda;
+  color: var(--accent-primary);
 }
 
 .topbar-info {
@@ -973,62 +1665,87 @@ body {
 }
 
 .realm-badge {
-  background: #2a4a3a;
+  background: var(--bg-success-strong);
   padding: 4px 10px;
-  border-radius: 4px;
-  color: #64ffda;
+  border-radius: var(--radius-sm);
+  color: var(--accent-primary);
 }
 
 .currency {
-  color: #ffd93d;
+  color: var(--accent-gold);
 }
 
 .currency.spirit {
-  color: #64ffda;
+  color: var(--accent-primary);
 }
 
 .currency.dao {
-  color: #c084fc;
+  color: var(--accent-purple);
 }
 
-.btn-save {
+/* 顶栏工具按钮统一大小 */
+.btn-save,
+.btn-admin,
+.btn-replay,
+.btn-new-save {
   background: none;
-  border: 1px solid #4a4a6a;
-  border-radius: 4px;
-  padding: 4px 8px;
+  border: 1px solid var(--border-alt);
+  border-radius: var(--radius-sm);
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   cursor: pointer;
-  font-size: 16px;
-  transition: all 0.2s;
 }
 
 .btn-save:hover {
-  background: #2a4a3a;
-  border-color: #64ffda;
+  background: var(--bg-success-strong);
+  border-color: var(--accent-primary);
 }
 
 .btn-admin {
-  background: none;
-  border: 1px solid #ff6b6b;
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
-  font-size: 16px;
-  transition: all 0.2s;
+  border-color: var(--border-danger);
 }
 
 .btn-admin:hover {
-  background: #4a2a2a;
-  border-color: #ff6b6b;
+  background: var(--bg-danger-strong);
+  border-color: var(--border-danger);
+}
+
+.btn-replay {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.btn-replay:hover {
+  background: var(--bg-success-strong);
+}
+
+.btn-new-save {
+  border-color: var(--accent-gold);
+}
+
+.btn-new-save:hover {
+  background: var(--bg-warning);
+  border-color: var(--accent-gold);
 }
 
 .sidebar {
   grid-row: 2;
-  background: #16213e;
-  border-right: 1px solid #2a2a4a;
+  background: var(--bg-header);
+  border-right: 1px solid var(--border-default);
   display: flex;
   flex-direction: column;
   padding: 8px;
   gap: 4px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
 }
 
 .nav-item {
@@ -1038,22 +1755,21 @@ body {
   padding: 10px 12px;
   background: transparent;
   border: none;
-  border-radius: 6px;
-  color: #8892b0;
-  cursor: pointer;
-  font-size: 14px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--font-md);
   text-align: left;
-  transition: all 0.15s;
+  transition: all var(--transition-fast);
 }
 
 .nav-item:hover {
-  background: #1e2a4a;
-  color: #e0e0e0;
+  background: var(--bg-card);
+  color: var(--text-primary);
 }
 
 .nav-item.active {
-  background: #64ffda;
-  color: #1a1a2e;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
   font-weight: bold;
 }
 
@@ -1065,19 +1781,27 @@ body {
   grid-row: 2;
   grid-column: 2;
   overflow-y: auto;
-  background: #0f0f23;
+  overflow-x: hidden;
+  background: var(--bg-content);
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.page-content {
+  min-height: 100%;
 }
 
 .bottombar {
   grid-column: 1 / -1;
-  background: #16213e;
+  background: var(--bg-header);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
-  font-size: 12px;
-  color: #4a4a6a;
-  border-top: 1px solid #2a2a4a;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-default);
 }
 
 .bottombar-left,
@@ -1085,11 +1809,11 @@ body {
 .bottombar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 
 .breakthrough-hint {
-  color: #ffd93d;
+  color: var(--accent-gold);
   animation: pulse 2s infinite;
 }
 
@@ -1099,22 +1823,20 @@ body {
 }
 
 .save-status {
-  color: #4a4a6a;
+  color: var(--text-muted);
 }
 
 .btn-bottombar {
   background: none;
-  border: 1px solid #4a4a6a;
-  border-radius: 4px;
+  border: 1px solid var(--border-alt);
+  border-radius: var(--radius-sm);
   padding: 2px 6px;
-  cursor: pointer;
   font-size: 14px;
-  transition: all 0.2s;
 }
 
 .btn-bottombar:hover {
-  background: #2a4a3a;
-  border-color: #64ffda;
+  background: var(--bg-success-strong);
+  border-color: var(--accent-primary);
 }
 
 /* 响应式：平板 */
@@ -1138,15 +1860,24 @@ body {
   .app {
     grid-template-columns: 1fr;
     grid-template-rows: 48px 1fr 56px;
+    /* 安全区域适配（刘海屏） */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   .sidebar {
     grid-row: 3;
     flex-direction: row;
-    justify-content: space-around;
+    justify-content: flex-start;
     border-right: none;
-    border-top: 1px solid #2a2a4a;
+    border-top: 1px solid var(--border-default);
     padding: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x mandatory;
+    /* 底部导航适配安全区域 */
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
   }
 
   .nav-label {
@@ -1158,6 +1889,13 @@ body {
     gap: 2px;
     padding: 6px;
     font-size: 10px;
+    /* 最小触摸目标 44px */
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    flex-shrink: 0;
+    scroll-snap-align: start;
+    white-space: nowrap;
   }
 
   .nav-icon {
@@ -1166,6 +1904,527 @@ body {
 
   .content {
     grid-column: 1;
+    /* 平滑滚动 */
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
   }
+
+  /* 移动端按钮增大触摸区域 */
+  .btn-save,
+  .btn-admin,
+  .btn-replay,
+  .btn-new-save,
+  .btn-bottombar {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 移动端隐藏顶栏部分信息 */
+  .topbar-info {
+    gap: 8px;
+  }
+
+  .realm-badge {
+    display: none;
+  }
+
+  /* 移动端底栏简化 */
+  .bottombar {
+    font-size: 11px;
+  }
+
+  .bottombar-center {
+    display: none;
+  }
+}
+
+/* 触摸设备优化 */
+@media (hover: none) and (pointer: coarse) {
+  /* 增大所有可点击元素的触摸区域 */
+  button,
+  .nav-item,
+  .planet-tab,
+  .toggle-btn {
+    min-height: 44px;
+  }
+
+  /* 禁用 hover 效果（触摸设备无 hover） */
+  button:hover {
+    background: inherit;
+  }
+
+  /* 长按菜单禁用 */
+  * {
+    -webkit-touch-callout: none;
+  }
+}
+
+/* 随机星球探索面板 */
+.random-planet-panel {
+  padding: 16px;
+}
+
+.random-planet-panel h3 {
+  margin: 0 0 16px 0;
+  color: var(--accent-primary);
+}
+
+.explore-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+}
+
+.explore-points {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.regen-timer {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.auto-discover {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.planet-list h4 {
+  margin: 0 0 12px 0;
+  color: var(--text-primary);
+}
+
+.empty-hint {
+  color: var(--text-secondary);
+  font-size: 14px;
+  padding: 20px;
+  text-align: center;
+}
+
+.planet-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 8px;
+}
+
+.planet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.planet-name {
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+
+.planet-size {
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-header);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.planet-detail {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.planet-monsters {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* 交易面板 */
+.trade-panel {
+  padding: 16px;
+}
+
+.trade-panel h3 {
+  margin: 0 0 16px 0;
+  color: var(--accent-primary);
+}
+
+.trade-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+}
+
+.pity-info,
+.collection-info {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.pity-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.npc-list h4 {
+  margin: 0 0 12px 0;
+  color: var(--text-primary);
+}
+
+.npc-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.npc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.npc-name {
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+
+.npc-type {
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-header);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.npc-inventory {
+  margin-bottom: 12px;
+}
+
+.trade-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.trade-item:last-child {
+  border-bottom: none;
+}
+
+.item-name {
+  font-weight: 500;
+  color: var(--text-primary);
+  min-width: 100px;
+}
+
+.item-exchange {
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex: 1;
+}
+
+.btn-sm {
+  padding: 4px 12px;
+  font-size: 12px;
+  background: var(--accent-primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.btn-sm:hover {
+  opacity: 0.9;
+}
+
+.btn-secondary {
+  padding: 8px 16px;
+  font-size: 13px;
+  background: var(--bg-header);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: var(--bg-card);
+}
+
+/* 事件面板 */
+.event-panel {
+  padding: 16px;
+}
+
+.event-panel h3 {
+  margin: 0 0 16px 0;
+  color: var(--accent-primary);
+}
+
+.event-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.event-section h4 {
+  margin: 0 0 12px 0;
+  color: var(--text-primary);
+}
+
+.effect-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  margin-bottom: 8px;
+}
+
+.effect-name {
+  font-weight: 600;
+  color: var(--accent-primary);
+  min-width: 100px;
+}
+
+.effect-desc {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.effect-timer {
+  font-size: 12px;
+  color: var(--accent-gold);
+  background: var(--bg-header);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.progress-event-card,
+.active-event-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 8px;
+}
+
+.event-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.event-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.event-status {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.event-status.completed {
+  background: var(--bg-success-strong);
+  color: var(--accent-primary);
+}
+
+.event-status.active {
+  background: var(--bg-warning-strong);
+  color: var(--accent-gold);
+}
+
+.event-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.progress-bar {
+  position: relative;
+  height: 20px;
+  background: var(--bg-header);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-primary), var(--accent-gold));
+  transition: width 0.3s ease;
+}
+
+.progress-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 11px;
+  color: var(--text-primary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* 配置面板 */
+.config-panel {
+  padding: 16px;
+}
+
+.config-panel h3 {
+  margin: 0 0 16px 0;
+  color: var(--accent-primary);
+}
+
+.config-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.config-section h4 {
+  margin: 0 0 12px 0;
+  color: var(--text-primary);
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.preset-btn {
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.preset-btn:hover:not(:disabled) {
+  background: var(--bg-header);
+  border-color: var(--accent-primary);
+}
+
+.preset-btn.active {
+  background: var(--accent-primary);
+  color: white;
+  border-color: var(--accent-primary);
+}
+
+.preset-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.config-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.config-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.config-item label {
+  min-width: 80px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.config-item input[type="range"] {
+  flex: 1;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--bg-header);
+  border-radius: 3px;
+  outline: none;
+}
+
+.config-item input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  background: var(--accent-primary);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.config-item input[type="range"]:disabled {
+  opacity: 0.5;
+}
+
+.config-item span {
+  min-width: 50px;
+  text-align: right;
+  font-size: 14px;
+  color: var(--accent-gold);
+}
+
+.lock-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.lock-status span {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.btn-danger {
+  padding: 8px 16px;
+  background: var(--bg-danger);
+  color: white;
+  border: 1px solid var(--border-danger);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.btn-danger:hover {
+  background: var(--bg-danger-strong);
 }
 </style>

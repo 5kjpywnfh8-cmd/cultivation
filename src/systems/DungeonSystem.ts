@@ -11,6 +11,7 @@
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, DungeonId } from '../core/GameState';
+import type { EquipmentSystem } from './EquipmentSystem';
 import { addToInventory } from '../utils/inventory';
 
 /** 副本配置 */
@@ -149,7 +150,8 @@ export class DungeonSystem implements GameSystem {
    */
   private checkDailyReset(): void {
     const now = Date.now();
-    const today = new Date().toDateString();
+    const nowDate = new Date(now);
+    const today = nowDate.toDateString();
 
     for (const record of this.state.combat.dungeons) {
       const lastReset = new Date(record.lastResetAt).toDateString();
@@ -160,7 +162,7 @@ export class DungeonSystem implements GameSystem {
 
       // 周常重置（周一）
       if (record.weeklyMax > 0) {
-        const dayOfWeek = new Date().getDay();
+        const dayOfWeek = nowDate.getDay();
         if (dayOfWeek === 1 && record.weeklyResetAt > 0) {
           const lastWeeklyReset = new Date(record.weeklyResetAt).toDateString();
           if (lastWeeklyReset !== today) {

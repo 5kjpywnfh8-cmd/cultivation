@@ -59,14 +59,14 @@ function formatTime(seconds: number): string {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: #1e2a4a;
+  background: var(--bg-card);
   border-radius: 6px;
-  border: 1px solid #2a2a4a;
+  border: 1px solid var(--border-default);
 }
 
 .weather-panel.special {
-  border-color: #ffd93d;
-  background: #2a2a1a;
+  border-color: var(--color-warning);
+  background: var(--bg-warning);
 }
 
 .weather-icon {
@@ -81,17 +81,17 @@ function formatTime(seconds: number): string {
 
 .weather-name {
   font-size: 14px;
-  color: #e0e0e0;
+  color: var(--text-light);
 }
 
 .weather-remaining {
   font-size: 12px;
-  color: #ffd93d;
+  color: var(--color-warning);
 }
 
 .weather-bonus {
   font-size: 12px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   margin-left: auto;
 }
 </style>

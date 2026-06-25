@@ -89,14 +89,14 @@ function getDungeonIcon(id: DungeonId): string {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background: #1a1a2e;
-  border: 1px solid #333;
+  background: var(--bg-body);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
   transition: border-color 0.2s;
 }
 
 .dungeon-item:hover:not(.locked) {
-  border-color: #1976d2;
+  border-color: var(--btn-primary-hover);
 }
 
 .dungeon-item.locked {
@@ -121,12 +121,12 @@ function getDungeonIcon(id: DungeonId): string {
 
 .dungeon-chances {
   font-size: 13px;
-  color: #888;
+  color: var(--text-dimmer);
 }
 
 .btn-challenge {
   padding: 8px 16px;
-  background: #1565c0;
+  background: var(--btn-primary);
   color: #fff;
   border: none;
   border-radius: 4px;
@@ -135,18 +135,18 @@ function getDungeonIcon(id: DungeonId): string {
 }
 
 .btn-challenge:hover:not(:disabled) {
-  background: #1976d2;
+  background: var(--btn-primary-hover);
 }
 
 .btn-challenge:disabled {
-  background: #333;
-  color: #666;
+  background: var(--border-subtle);
+  color: var(--text-dimmest);
   cursor: not-allowed;
 }
 
 .empty-state {
   text-align: center;
-  color: #666;
+  color: var(--text-dimmest);
   padding: 40px 0;
 }
 </style>

@@ -153,39 +153,39 @@ function formatCd(seconds: number): string {
 <style scoped>
 .skill-panel { padding: 16px; }
 .section { margin-bottom: 20px; }
-.section-title { font-size: 14px; color: #aaa; margin-bottom: 10px; border-bottom: 1px solid #333; padding-bottom: 6px; }
+.section-title { font-size: 14px; color: var(--text-dim); margin-bottom: 10px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 6px; }
 .skill-bar { display: flex; gap: 12px; flex-wrap: wrap; }
 .skill-slot { width: 72px; text-align: center; cursor: pointer; position: relative; }
 .skill-slot:not(.learned) { opacity: 0.4; }
-.skill-icon { width: 48px; height: 48px; background: #252540; border: 2px solid #444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin: 0 auto 4px; }
-.skill-slot.learned .skill-icon { border-color: #1976d2; }
-.skill-slot.onCooldown .skill-icon { border-color: #666; }
-.cd-overlay { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 48px; height: 48px; background: rgba(0,0,0,0.7); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #f44; }
-.skill-name-sm { font-size: 11px; color: #aaa; }
+.skill-icon { width: 48px; height: 48px; background: var(--bg-card-alt); border: 2px solid var(--border-strong); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin: 0 auto 4px; }
+.skill-slot.learned .skill-icon { border-color: var(--btn-primary-hover); }
+.skill-slot.onCooldown .skill-icon { border-color: var(--text-dimmest); }
+.cd-overlay { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 48px; height: 48px; background: rgba(0,0,0,0.7); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--quality-mythic); }
+.skill-name-sm { font-size: 11px; color: var(--text-dim); }
 .passive-list { display: flex; flex-direction: column; gap: 6px; }
-.passive-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #1a1a2e; border-radius: 6px; cursor: pointer; }
+.passive-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg-body); border-radius: 6px; cursor: pointer; }
 .passive-item:not(.learned) { opacity: 0.5; }
-.passive-item.learned { border-left: 3px solid #4caf50; }
+.passive-item.learned { border-left: 3px solid var(--color-success); }
 .passive-icon { font-size: 16px; }
 .passive-name { flex: 1; font-size: 14px; }
-.passive-status { font-size: 12px; color: #888; }
-.skill-detail { background: #1a2a3e; border: 1px solid #1976d2; border-radius: 8px; padding: 16px; margin-top: 16px; }
+.passive-status { font-size: 12px; color: var(--text-dimmer); }
+.skill-detail { background: var(--bg-info); border: 1px solid var(--btn-primary-hover); border-radius: 8px; padding: 16px; margin-top: 16px; }
 .detail-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .detail-name { font-size: 16px; font-weight: 600; }
-.detail-type { font-size: 12px; color: #90caf9; background: #0d47a1; padding: 2px 8px; border-radius: 4px; }
-.detail-level { font-size: 12px; color: #f0c040; background: #4a3a00; padding: 2px 8px; border-radius: 4px; }
-.detail-desc { font-size: 13px; color: #aaa; margin-bottom: 12px; }
+.detail-type { font-size: 12px; color: var(--accent-blue-light); background: var(--btn-primary); padding: 2px 8px; border-radius: 4px; }
+.detail-level { font-size: 12px; color: var(--color-gold-warm); background: var(--bg-gold); padding: 2px 8px; border-radius: 4px; }
+.detail-desc { font-size: 13px; color: var(--text-dim); margin-bottom: 12px; }
 .detail-stats { margin-bottom: 12px; }
 .stat-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }
-.stat-label { color: #888; }
-.stat-value { color: #e0e0e0; }
+.stat-label { color: var(--text-dimmer); }
+.stat-value { color: var(--text-light); }
 .detail-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.hint-text { font-size: 13px; color: #888; }
+.hint-text { font-size: 13px; color: var(--text-dimmer); }
 .btn { padding: 6px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
-.btn-learn { background: #1565c0; color: #fff; }
-.btn-learn:hover { background: #1976d2; }
-.btn-train { background: #2e7d32; color: #fff; }
-.btn-train:hover { background: #388e3c; }
-.btn-use { background: #f0c040; color: #1a1a2e; font-weight: 600; }
-.btn-use:hover { background: #f5d060; }
+.btn-learn { background: var(--btn-primary); color: #fff; }
+.btn-learn:hover { background: var(--btn-primary-hover); }
+.btn-train { background: var(--btn-green); color: #fff; }
+.btn-train:hover { background: var(--btn-green-hover); }
+.btn-use { background: var(--color-gold-warm); color: var(--bg-body); font-weight: 600; }
+.btn-use:hover { background: var(--color-gold-hover); }
 </style>

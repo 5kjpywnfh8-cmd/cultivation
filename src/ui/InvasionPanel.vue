@@ -99,8 +99,8 @@ function formatTime(seconds: number): string {
   font-weight: bold;
 }
 
-.status-badge.safe { background: #2a5a2a; color: #80ff80; }
-.status-badge.danger { background: #5a2a2a; color: #ff8080; }
+.status-badge.safe { background: var(--bg-success-strong); color: var(--color-success-light); }
+.status-badge.danger { background: var(--bg-danger-stronger); color: var(--color-danger-light); }
 
 .type-badge {
   margin-left: 8px;
@@ -109,13 +109,13 @@ function formatTime(seconds: number): string {
   font-size: 11px;
 }
 
-.type-badge.normal { background: #333; color: #aaa; }
-.type-badge.elite { background: #4a3a00; color: #ffcc00; }
-.type-badge.boss { background: #5a0000; color: #ff4444; }
+.type-badge.normal { background: var(--border-subtle); color: var(--text-dim); }
+.type-badge.elite { background: var(--bg-gold); color: var(--color-gold); }
+.type-badge.boss { background: var(--bg-danger-deep); color: var(--quality-mythic); }
 
 .hp-bar {
   height: 8px;
-  background: #333;
+  background: var(--border-subtle);
   border-radius: 4px;
   margin-top: 4px;
   overflow: hidden;
@@ -123,7 +123,7 @@ function formatTime(seconds: number): string {
 
 .hp-fill {
   height: 100%;
-  background: linear-gradient(90deg, #ff4444, #ff8888);
+  background: linear-gradient(90deg, var(--quality-mythic), var(--color-danger-light));
   transition: width 0.3s;
 }
 
@@ -137,25 +137,25 @@ function formatTime(seconds: number): string {
   padding: 2px 6px;
   border-radius: 3px;
   font-size: 11px;
-  background: #222;
-  color: #666;
+  background: var(--bg-card);
+  color: var(--text-dimmest);
 }
 
 .streak-bonuses span.active {
-  background: #2a4a2a;
-  color: #80ff80;
+  background: var(--bg-success-strong);
+  color: var(--color-success-light);
 }
 
 .admin-actions {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid #333;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .btn-admin {
-  background: #5a3a00;
-  color: #ffcc00;
-  border: 1px solid #8a6a00;
+  background: var(--bg-warning-deep);
+  color: var(--color-gold);
+  border: 1px solid var(--border-gold);
   padding: 4px 12px;
   border-radius: 4px;
   cursor: pointer;

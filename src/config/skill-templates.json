@@ -4,6 +4,9 @@
   "skills": {
     "basic_sword_art": { "id": "basic_sword_art", "name": "基础剑诀", "type": "active", "description": "基础攻击技能", "damageMultiplier": 1.2, "cooldown": 3, "unlockCondition": null, "fragmentRequired": 0 },
     "gathering_art": { "id": "gathering_art", "name": "聚灵术", "type": "passive", "description": "被动提升星元获取10%", "effects": { "starYuanGainPct": 0.10 }, "cooldown": 0, "unlockCondition": null, "fragmentRequired": 0 },
+    "spirit_focus": { "id": "spirit_focus", "name": "凝神诀", "type": "passive", "description": "被动提升星元获取20%", "effects": { "starYuanGainPct": 0.20 }, "cooldown": 0, "unlockCondition": { "level": 21 }, "fragmentRequired": 0 },
+    "harmony_art": { "id": "harmony_art", "name": "天人合一", "type": "passive", "description": "被动提升星元获取30%", "effects": { "starYuanGainPct": 0.30 }, "cooldown": 0, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
+    "dao_heart": { "id": "dao_heart", "name": "道韵心法", "type": "passive", "description": "被动提升星元获取50%", "effects": { "starYuanGainPct": 0.50 }, "cooldown": 0, "unlockCondition": { "cycle": 2 }, "fragmentRequired": 0 },
     "iron_wall_art": { "id": "iron_wall_art", "name": "铁壁功", "type": "passive", "description": "被动提升防御15%", "effects": { "defensePct": 0.15 }, "cooldown": 0, "unlockCondition": { "level": 5 }, "fragmentRequired": 0 },
     "starfire": { "id": "starfire", "name": "星火术", "type": "active", "description": "星火攻击，造成200%伤害，附加灼烧", "damageMultiplier": 2.0, "cooldown": 10, "effects": { "burn": true }, "unlockCondition": null, "fragmentRequired": 0 },
     "swift_step": { "id": "swift_step", "name": "疾风步", "type": "active", "description": "提升闪避30%，持续5秒", "damageMultiplier": 0, "cooldown": 15, "effects": { "dodgeBuff": 0.30, "dodgeBuffDuration": 5 }, "unlockCondition": null, "fragmentRequired": 0 },
@@ -16,6 +19,15 @@
     "thunder_strike": { "id": "thunder_strike", "name": "雷霆万钧", "type": "active", "description": "雷霆攻击，造成500%伤害，眩晕2秒", "damageMultiplier": 5.0, "cooldown": 15, "effects": { "stun": 2, "element": "thunder" }, "unlockCondition": { "level": 31 }, "fragmentRequired": 0 },
     "mixed_yuan": { "id": "mixed_yuan", "name": "混元功", "type": "passive", "description": "被动全属性+15%", "effects": { "allStatsPct": 0.15 }, "cooldown": 0, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
     "void_slash": { "id": "void_slash", "name": "破空斩", "type": "active", "description": "破空攻击，造成700%伤害，无视30%防御", "damageMultiplier": 7.0, "cooldown": 18, "effects": { "ignoreDefense": 0.30 }, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
-    "immortal_body": { "id": "immortal_body", "name": "不灭金身", "type": "passive", "description": "致死时免疫1次伤害（5分钟冷却）", "effects": { "lethalImmune": true, "lethalImmuneCooldown": 300 }, "cooldown": 0, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 }
+    "immortal_body": { "id": "immortal_body", "name": "不灭金身", "type": "passive", "description": "致死时免疫1次伤害（5分钟冷却）", "effects": { "lethalImmune": true, "lethalImmuneCooldown": 300 }, "cooldown": 0, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
+
+    "_comment_endless": "无尽模式专属功法（按通关层数解锁）",
+    "endless_slash": { "id": "endless_slash", "name": "无尽斩", "type": "active", "description": "无尽之力斩击，造成2000%伤害", "damageMultiplier": 20.0, "cooldown": 20, "effects": { "ignoreDefense": 0.50 }, "unlockCondition": { "endlessFloor": 100 }, "fragmentRequired": 0 },
+    "endless_shield": { "id": "endless_shield", "name": "无尽护盾", "type": "active", "description": "生成护盾，吸收100%最大生命值伤害，持续10秒", "damageMultiplier": 0, "cooldown": 60, "effects": { "shield": 1.0, "shieldDuration": 10 }, "unlockCondition": { "endlessFloor": 200 }, "fragmentRequired": 0 },
+    "endless_regen": { "id": "endless_regen", "name": "无尽回复", "type": "active", "description": "回复50%最大生命值", "damageMultiplier": 0, "cooldown": 30, "effects": { "heal": 0.50 }, "unlockCondition": { "endlessFloor": 500 }, "fragmentRequired": 0 },
+    "endless_power": { "id": "endless_power", "name": "无尽之力", "type": "passive", "description": "被动全属性+50%", "effects": { "allStatsPct": 0.50 }, "cooldown": 0, "unlockCondition": { "endlessFloor": 1000 }, "fragmentRequired": 0 },
+    "endless_domain": { "id": "endless_domain", "name": "无尽领域", "type": "active", "description": "释放领域，全属性+100%持续15秒", "damageMultiplier": 0, "cooldown": 90, "effects": { "allStatsBuff": 1.0, "buffDuration": 15 }, "unlockCondition": { "endlessFloor": 2000 }, "fragmentRequired": 0 },
+    "endless轮回": { "id": "endless轮回", "name": "无尽轮回", "type": "active", "description": "死亡后立即复活，回复100%生命（10分钟冷却）", "damageMultiplier": 0, "cooldown": 600, "effects": { "revive": true, "reviveHeal": 1.0 }, "unlockCondition": { "endlessFloor": 5000 }, "fragmentRequired": 0 },
+    "endless_eternal": { "id": "endless_eternal", "name": "无尽永恒", "type": "passive", "description": "被动伤害+100%，减伤+50%", "effects": { "damageBonus": 1.0, "damageReduction": 0.50 }, "cooldown": 0, "unlockCondition": { "endlessFloor": 10000 }, "fragmentRequired": 0 }
   }
 }

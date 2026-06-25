@@ -8,11 +8,13 @@
 import { computed } from 'vue';
 import type { PlayerState } from '../core/GameState';
 import type { RealmSystem } from '../systems/RealmSystem';
+import type { EquipmentSystem } from '../systems/EquipmentSystem';
 import { displayValue } from '../utils/ScientificNumber';
 
 const props = defineProps<{
   state: PlayerState;
   realmSystem: RealmSystem;
+  equipmentSystem?: EquipmentSystem;
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +23,12 @@ const emit = defineEmits<{
 
 const realm = computed(() => props.state.realm);
 const stats = computed(() => props.state.stats);
+
+/** 战力 */
+const combatPower = computed(() => {
+  if (!props.equipmentSystem) return 0;
+  return props.equipmentSystem.getTotalPower().total;
+});
 
 /** 星元进度百分比 */
 const progressPct = computed(() => {
@@ -69,6 +77,7 @@ function handleBreakthrough() {
     <div class="realm-header">
       <h2 class="realm-title">{{ realm.realm }}{{ realm.tier }}阶</h2>
       <span class="realm-level">等级 {{ realm.level }}</span>
+      <span class="combat-power" v-if="combatPower > 0">⚔ {{ displayValue(combatPower) }}</span>
     </div>
 
     <!-- 星元进度条 -->
@@ -153,13 +162,20 @@ function handleBreakthrough() {
 
 .realm-title {
   font-size: 24px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   margin-bottom: 4px;
 }
 
 .realm-level {
   font-size: 14px;
-  color: #8892b0;
+  color: var(--text-secondary);
+}
+
+.combat-power {
+  font-size: 14px;
+  color: var(--color-warning);
+  font-weight: bold;
+  margin-left: 12px;
 }
 
 .star-yuan-section {
@@ -170,20 +186,20 @@ function handleBreakthrough() {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
-  color: #e0e0e0;
+  color: var(--text-light);
   margin-bottom: 8px;
 }
 
 .progress-bar {
   height: 20px;
-  background: #2a2a4a;
+  background: var(--border-default);
   border-radius: 10px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #64ffda, #48c9b0);
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-cyan));
   border-radius: 10px;
   transition: width 0.3s ease;
 }
@@ -192,13 +208,13 @@ function handleBreakthrough() {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
   margin-top: 4px;
 }
 
 .stats-section h3 {
   font-size: 16px;
-  color: #e0e0e0;
+  color: var(--text-light);
   margin-bottom: 12px;
 }
 
@@ -209,7 +225,7 @@ function handleBreakthrough() {
 }
 
 .stat-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 10px;
   border-radius: 6px;
   text-align: center;
@@ -218,13 +234,13 @@ function handleBreakthrough() {
 .stat-label {
   display: block;
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
 .stat-value {
   font-size: 16px;
-  color: #e0e0e0;
+  color: var(--text-light);
   font-weight: bold;
 }
 
@@ -239,14 +255,14 @@ function handleBreakthrough() {
   border: none;
   border-radius: 8px;
   cursor: pointer;
-  background: #2a2a4a;
-  color: #8892b0;
+  background: var(--border-default);
+  color: var(--text-secondary);
   transition: all 0.2s;
 }
 
 .btn-breakthrough.btn-ready {
-  background: #64ffda;
-  color: #1a1a2e;
+  background: var(--accent-cyan);
+  color: var(--bg-body);
   font-weight: bold;
   box-shadow: 0 0 20px rgba(100, 255, 218, 0.3);
 }

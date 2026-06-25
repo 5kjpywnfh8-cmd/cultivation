@@ -2,6 +2,26 @@
   <div class="achievement-panel">
     <h3>成就系统</h3>
 
+    <!-- 追踪的成就 -->
+    <div v-if="trackedAchievements.length > 0" class="tracked-section">
+      <h4>📌 追踪中</h4>
+      <div
+        v-for="achievement in trackedAchievements"
+        :key="achievement.config.id"
+        class="tracked-item"
+      >
+        <span class="tracked-icon">{{ achievement.config.icon }}</span>
+        <span class="tracked-name">{{ achievement.config.name }}</span>
+        <div class="tracked-progress">
+          <div class="progress-bar mini">
+            <div class="progress-fill" :style="{ width: getProgress(achievement) + '%' }"></div>
+          </div>
+          <span class="progress-text">{{ achievement.progress }}/{{ achievement.config.thresholds[2] ?? 0 }}</span>
+        </div>
+        <button class="btn-untrack" @click="untrack(achievement.config.id)">✕</button>
+      </div>
+    </div>
+
     <!-- 分类标签 -->
     <div class="category-tabs">
       <button
@@ -37,6 +57,15 @@
         <div class="achievement-reward">
           <span v-if="achievement.completed" class="reward-badge">✅</span>
           <span v-else class="stage-badge">{{ achievement.stage }}/3</span>
+          <button
+            v-if="!achievement.completed"
+            class="btn-track"
+            :class="{ tracked: trackedIds.has(achievement.config.id) }"
+            @click="toggleTrack(achievement.config.id)"
+            :title="trackedIds.has(achievement.config.id) ? '取消追踪' : '追踪'"
+          >
+            📌
+          </button>
         </div>
       </div>
 
@@ -80,6 +109,25 @@ interface Achievement {
   progress: number;
   stage: number;
   completed: boolean;
+}
+
+const trackedIds = ref<Set<string>>(new Set());
+const MAX_TRACKED = 3;
+
+const trackedAchievements = computed(() => {
+  return props.achievements.filter(a => trackedIds.value.has(a.config.id) && !a.completed);
+});
+
+function toggleTrack(id: string) {
+  if (trackedIds.value.has(id)) {
+    trackedIds.value.delete(id);
+  } else if (trackedIds.value.size < MAX_TRACKED) {
+    trackedIds.value.add(id);
+  }
+}
+
+function untrack(id: string) {
+  trackedIds.value.delete(id);
 }
 
 interface Title {
@@ -140,9 +188,9 @@ function getProgress(achievement: Achievement): number {
 
 .tab-btn {
   padding: 4px 10px;
-  border: 1px solid #444;
-  background: #222;
-  color: #aaa;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-dim);
   border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
@@ -150,9 +198,9 @@ function getProgress(achievement: Achievement): number {
 }
 
 .tab-btn.active {
-  background: #3a5a3a;
-  color: #80ff80;
-  border-color: #6a8a6a;
+  background: var(--bg-success-stronger);
+  color: var(--color-success-light);
+  border-color: var(--border-success-alt);
 }
 
 .achievement-card {
@@ -161,14 +209,84 @@ function getProgress(achievement: Achievement): number {
   gap: 10px;
   padding: 8px;
   margin-bottom: 6px;
-  background: #1a1a2a;
+  background: var(--bg-body);
   border-radius: 6px;
-  border: 1px solid #333;
+  border: 1px solid var(--border-subtle);
 }
 
 .achievement-card.completed {
-  border-color: #4a6a4a;
-  background: #1a2a1a;
+  border-color: var(--border-success);
+  background: var(--bg-success);
+}
+
+.tracked-section {
+  margin-bottom: 16px;
+  padding: 10px;
+  background: var(--bg-info);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+
+.tracked-section h4 {
+  margin: 0 0 8px;
+  color: var(--accent-cyan);
+  font-size: 14px;
+}
+
+.tracked-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.tracked-item:last-child {
+  border-bottom: none;
+}
+
+.tracked-icon {
+  font-size: 16px;
+}
+
+.tracked-name {
+  flex: 1;
+  color: var(--text-light);
+  font-size: 13px;
+}
+
+.tracked-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.progress-bar.mini {
+  width: 60px;
+  height: 4px;
+}
+
+.btn-untrack {
+  background: none;
+  border: none;
+  color: var(--color-danger);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px;
+}
+
+.btn-track {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  opacity: 0.3;
+  transition: opacity 0.2s;
+}
+
+.btn-track:hover,
+.btn-track.tracked {
+  opacity: 1;
 }
 
 .achievement-icon {
@@ -183,19 +301,19 @@ function getProgress(achievement: Achievement): number {
 
 .achievement-name {
   font-weight: bold;
-  color: #e0e0ff;
+  color: var(--text-highlight);
   font-size: 13px;
 }
 
 .achievement-desc {
-  color: #888;
+  color: var(--text-dimmer);
   font-size: 11px;
   margin-top: 2px;
 }
 
 .progress-bar {
   height: 4px;
-  background: #333;
+  background: var(--border-subtle);
   border-radius: 2px;
   margin-top: 4px;
   overflow: hidden;
@@ -203,13 +321,13 @@ function getProgress(achievement: Achievement): number {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #4a8a4a, #80ff80);
+  background: linear-gradient(90deg, var(--bg-success-accent), var(--color-success-light));
   transition: width 0.3s;
 }
 
 .progress-text {
   font-size: 10px;
-  color: #666;
+  color: var(--text-dimmest);
   margin-top: 2px;
   display: block;
 }
@@ -220,13 +338,13 @@ function getProgress(achievement: Achievement): number {
 
 .reward-preview {
   font-size: 12px;
-  color: #80ff80;
+  color: var(--color-success-light);
 }
 
 .title-section {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #333;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .title-list {
@@ -237,37 +355,37 @@ function getProgress(achievement: Achievement): number {
 
 .title-item {
   padding: 4px 8px;
-  background: #222;
-  border: 1px solid #444;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
   font-size: 12px;
 }
 
 .title-item.unlocked {
-  border-color: #6a8a6a;
-  color: #80ff80;
+  border-color: var(--border-success-alt);
+  color: var(--color-success-light);
 }
 
 .title-item.equipped {
-  background: #3a5a3a;
-  border-color: #80ff80;
+  background: var(--bg-success-stronger);
+  border-color: var(--color-success-light);
 }
 
 .equip-btn {
   margin-left: 6px;
-  color: #ffcc00;
+  color: var(--color-gold);
   cursor: pointer;
 }
 
 .equipped-badge {
   margin-left: 6px;
-  color: #80ff80;
+  color: var(--color-success-light);
   font-size: 10px;
 }
 
 .empty-state {
   text-align: center;
-  color: #666;
+  color: var(--text-dimmest);
   padding: 20px;
 }
 </style>

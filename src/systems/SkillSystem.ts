@@ -146,8 +146,8 @@ export class SkillSystem implements GameSystem {
     const skill = this.state.skills[skillId];
     if (!skill || skill.status !== 'learned') return false;
 
-    // 最高修炼等级 10
-    if (skill.trainLevel >= 10) return false;
+    // 最高修炼等级 100
+    if (skill.trainLevel >= 100) return false;
 
     // 计算需要的残页数（每级递增：10/20/30/.../100）
     const required = (skill.trainLevel + 1) * 10;
@@ -186,8 +186,7 @@ export class SkillSystem implements GameSystem {
     const skill = this.state.skills[skillId];
     if (!skill || skill.status !== 'learned') return null;
 
-    // 最高进化等级 10
-    if (skill.evolutionLevel >= 10) return null;
+    // 进化等级无上限（无限进化系统）
 
     // 计算消耗
     const essenceRequired = (skill.evolutionLevel + 1) * 5;
@@ -247,11 +246,11 @@ export class SkillSystem implements GameSystem {
 
     return {
       level: skill.evolutionLevel,
-      maxLevel: 10,
+      maxLevel: Infinity,
       essenceRequired,
       coinRequired,
       successRate,
-      canEvolve: skill.evolutionLevel < 10 && hasEssence && hasCoins,
+      canEvolve: hasEssence && hasCoins,
     };
   }
 
@@ -268,10 +267,10 @@ export class SkillSystem implements GameSystem {
 
     return {
       level: skill.trainLevel,
-      maxLevel: 10,
+      maxLevel: 100,
       fragments,
       required,
-      canTrain: skill.trainLevel < 10 && fragments >= required,
+      canTrain: skill.trainLevel < 100 && fragments >= required,
     };
   }
 

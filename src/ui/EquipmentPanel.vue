@@ -24,6 +24,7 @@ const emit = defineEmits<{
   dismantle: [equipmentId: string];
   sell: [equipmentId: string];
   craft: [templateId: string];
+  equipBest: [];
 }>();
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
@@ -45,12 +46,13 @@ const SLOT_ICONS: Record<EquipmentSlot, string> = {
 };
 
 const QUALITY_COLORS: Record<EquipmentQuality, string> = {
-  common: '#9e9e9e',
-  fine: '#4caf50',
-  rare: '#2196f3',
-  epic: '#9c27b0',
+  common: '#aaaaaa',
+  fine: '#6bcb77',
+  rare: '#4a9eff',
+  epic: '#c084fc',
   legendary: '#ff9800',
-  mythic: '#f44336',
+  mythic: '#ff4444',
+  primordial: '#e91e63',
   ancient: '#ffd700',
   infinite: '#00ffff',
 };
@@ -62,11 +64,55 @@ const QUALITY_LABELS: Record<EquipmentQuality, string> = {
   epic: '史诗',
   legendary: '传说',
   mythic: '神话',
+  primordial: '原始',
   ancient: '太古',
   infinite: '无限',
 };
 
 const activeTab = ref<'equipped' | 'craft' | 'inventory'>('equipped');
+const selectedForCompare = ref<string | null>(null);
+
+/** 对比装备 vs 当前穿戴 */
+const comparison = computed(() => {
+  if (!selectedForCompare.value) return null;
+  const newEq = props.state.allEquipment[selectedForCompare.value];
+  if (!newEq) return null;
+
+  const newStats = props.equipmentSystem.getEquipmentStats(newEq.id) ?? { attack: 0, defense: 0, hp: 0 };
+  const oldEq = props.state.equippedGear[newEq.slot]
+    ? props.state.allEquipment[props.state.equippedGear[newEq.slot]!]
+    : null;
+  const oldStats = oldEq
+    ? (props.equipmentSystem.getEquipmentStats(oldEq.id) ?? { attack: 0, defense: 0, hp: 0 })
+    : { attack: 0, defense: 0, hp: 0 };
+
+  return {
+    newEq,
+    oldEq,
+    attack: newStats.attack - oldStats.attack,
+    defense: newStats.defense - oldStats.defense,
+    hp: newStats.hp - oldStats.hp,
+  };
+});
+
+function selectForCompare(eqId: string) {
+  selectedForCompare.value = selectedForCompare.value === eqId ? null : eqId;
+}
+
+/** 装备评分计算 */
+const QUALITY_SCORE: Record<string, number> = {
+  common: 1, fine: 1.5, rare: 2, epic: 3, legendary: 5,
+  mythic: 8, primordial: 12, ancient: 20, infinite: 50,
+};
+
+function getEquipmentScore(eq: Equipment): number {
+  const coeff = QUALITY_SCORE[eq.quality] || 1;
+  const stats = props.equipmentSystem.getEquipmentStats(eq.id) ?? { attack: 0, defense: 0, hp: 0 };
+  const base = (stats.attack || 0) + (stats.defense || 0) + (stats.hp || 0) / 10;
+  // 词条加分
+  const affixBonus = (eq.affixes?.length || 0) * 50;
+  return Math.floor((base + affixBonus) * coeff);
+}
 
 /** 已穿戴装备 */
 const equippedItems = computed(() => {
@@ -89,7 +135,7 @@ const inventoryEquipments = computed(() => {
     .filter(eq => !equippedIds.has(eq.id))
     .sort((a, b) => {
       const qualityOrder: Record<EquipmentQuality, number> = {
-        common: 0, fine: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, ancient: 6, infinite: 7,
+        common: 0, fine: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, primordial: 6, ancient: 7, infinite: 8,
       };
       return qualityOrder[b.quality] - qualityOrder[a.quality];
     });
@@ -124,7 +170,7 @@ function checkCanCraft(template: { requiredMaterials: Record<string, number>; re
 }
 
 function getQualityColor(quality: EquipmentQuality): string {
-  return QUALITY_COLORS[quality] ?? '#9e9e9e';
+  return QUALITY_COLORS[quality] ?? '#aaaaaa';
 }
 
 function getQualityLabel(quality: EquipmentQuality): string {
@@ -199,6 +245,7 @@ function handleCraft(templateId: string) {
             <span class="slot-equip-name" :style="{ color: getQualityColor(item.quality) }">
               {{ item.name }}<span v-if="item.enhanceLevel > 0">+{{ item.enhanceLevel }}</span>
             </span>
+            <span class="equip-score">评分 {{ getEquipmentScore(item) }}</span>
             <span class="slot-equip-stats">
               <span v-if="getEquipStat(item, 'attack') > 0">攻+{{ displayValue(getEquipStat(item, 'attack')) }}</span>
               <span v-if="getEquipStat(item, 'defense') > 0">防+{{ displayValue(getEquipStat(item, 'defense')) }}</span>
@@ -259,6 +306,7 @@ function handleCraft(templateId: string) {
               <span v-if="eq.enhanceLevel > 0">+{{ eq.enhanceLevel }}</span>
             </span>
             <span class="equip-quality">{{ getQualityLabel(eq.quality) }}</span>
+            <span class="equip-score">评分 {{ getEquipmentScore(eq) }}</span>
             <span class="equip-slot">{{ SLOT_LABELS[eq.slot] }}</span>
             <span class="equip-stats">
               <span v-if="getEquipStat(eq, 'attack') > 0">攻+{{ displayValue(getEquipStat(eq, 'attack')) }}</span>
@@ -267,6 +315,7 @@ function handleCraft(templateId: string) {
             </span>
           </div>
           <div class="equip-actions">
+            <button class="btn btn-sm btn-compare" :class="{ active: selectedForCompare === eq.id }" @click="selectForCompare(eq.id)">对比</button>
             <button class="btn btn-sm btn-equip" @click="handleEquip(eq.id)">穿戴</button>
             <button class="btn btn-sm btn-sell" @click="handleSell(eq.id)">出售</button>
             <button class="btn btn-sm btn-dismantle" @click="handleDismantle(eq.id)">分解</button>
@@ -275,6 +324,37 @@ function handleCraft(templateId: string) {
         <div v-if="inventoryEquipments.length === 0" class="empty-state">
           暂无装备
         </div>
+      </div>
+
+      <!-- 对比面板 -->
+      <div v-if="comparison" class="comparison-panel">
+        <h4>装备对比</h4>
+        <div class="compare-header">
+          <span>{{ comparison.oldEq?.name ?? '无' }}</span>
+          <span>→</span>
+          <span :style="{ color: getQualityColor(comparison.newEq.quality) }">{{ comparison.newEq.name }}</span>
+        </div>
+        <div class="compare-stats">
+          <div class="compare-row">
+            <span>攻击</span>
+            <span :class="{ positive: comparison.attack > 0, negative: comparison.attack < 0 }">
+              {{ comparison.attack > 0 ? '+' : '' }}{{ displayValue(comparison.attack) }}
+            </span>
+          </div>
+          <div class="compare-row">
+            <span>防御</span>
+            <span :class="{ positive: comparison.defense > 0, negative: comparison.defense < 0 }">
+              {{ comparison.defense > 0 ? '+' : '' }}{{ displayValue(comparison.defense) }}
+            </span>
+          </div>
+          <div class="compare-row">
+            <span>生命</span>
+            <span :class="{ positive: comparison.hp > 0, negative: comparison.hp < 0 }">
+              {{ comparison.hp > 0 ? '+' : '' }}{{ displayValue(comparison.hp) }}
+            </span>
+          </div>
+        </div>
+        <button class="btn btn-equip" @click="handleEquip(comparison.newEq.id)">穿戴此装备</button>
       </div>
     </div>
   </div>
@@ -295,16 +375,16 @@ function handleCraft(templateId: string) {
 
 .tab {
   padding: 8px 16px;
-  background: #1e2a4a;
-  border: 1px solid #2a2a4a;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
-  color: #8892b0;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
 .tab.active {
-  background: #64ffda;
-  color: #1a1a2e;
+  background: var(--accent-cyan);
+  color: var(--bg-body);
   font-weight: bold;
 }
 
@@ -315,7 +395,7 @@ function handleCraft(templateId: string) {
 }
 
 .slot-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
   text-align: center;
@@ -325,7 +405,7 @@ function handleCraft(templateId: string) {
 }
 
 .slot-item.equipped {
-  border-color: #64ffda;
+  border-color: var(--accent-cyan);
 }
 
 .slot-icon {
@@ -335,7 +415,7 @@ function handleCraft(templateId: string) {
 
 .slot-label {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
@@ -346,7 +426,7 @@ function handleCraft(templateId: string) {
 
 .slot-empty {
   font-size: 14px;
-  color: #4a4a6a;
+  color: var(--border-alt);
 }
 
 .slot-equip-detail {
@@ -365,7 +445,7 @@ function handleCraft(templateId: string) {
   display: flex;
   gap: 6px;
   font-size: 11px;
-  color: #64ffda;
+  color: var(--accent-cyan);
 }
 
 .slot-equip-affixes {
@@ -378,13 +458,13 @@ function handleCraft(templateId: string) {
   font-size: 10px;
   padding: 1px 5px;
   border-radius: 3px;
-  background: #1a3a2a;
-  color: #6bcb77;
+  background: var(--bg-success);
+  color: var(--color-success);
 }
 
 .affix-tag.negative {
-  background: #3a1a1a;
-  color: #ff6b6b;
+  background: var(--bg-danger);
+  color: var(--color-danger);
 }
 
 .craft-list {
@@ -394,7 +474,7 @@ function handleCraft(templateId: string) {
 }
 
 .craft-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 14px;
   border-radius: 8px;
   display: flex;
@@ -416,13 +496,13 @@ function handleCraft(templateId: string) {
 
 .craft-name {
   font-size: 16px;
-  color: #e0e0e0;
+  color: var(--text-light);
   font-weight: bold;
 }
 
 .craft-slot {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .craft-cost {
@@ -434,24 +514,24 @@ function handleCraft(templateId: string) {
 
 .cost-item {
   font-size: 13px;
-  color: #8892b0;
-  background: #2a2a4a;
+  color: var(--text-secondary);
+  background: var(--border-default);
   padding: 2px 8px;
   border-radius: 4px;
 }
 
 .btn-craft {
   padding: 8px 20px;
-  background: #2a4a3a;
-  border: 1px solid #64ffda;
+  background: var(--bg-success-strong);
+  border: 1px solid var(--accent-cyan);
   border-radius: 6px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .btn-craft:hover:not(:disabled) {
-  background: #3a5a4a;
+  background: var(--bg-success-stronger);
 }
 
 .btn-craft:disabled {
@@ -466,7 +546,7 @@ function handleCraft(templateId: string) {
 }
 
 .equip-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
   display: flex;
@@ -487,19 +567,25 @@ function handleCraft(templateId: string) {
 
 .equip-quality {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
+}
+
+.equip-score {
+  font-size: 12px;
+  color: var(--accent-gold);
+  font-weight: 600;
 }
 
 .equip-slot {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .equip-stats {
   display: flex;
   gap: 8px;
   font-size: 12px;
-  color: #64ffda;
+  color: var(--accent-cyan);
 }
 
 .equip-actions {
@@ -516,24 +602,77 @@ function handleCraft(templateId: string) {
 }
 
 .btn-equip {
-  background: #2a4a3a;
-  color: #64ffda;
+  background: var(--bg-success-strong);
+  color: var(--accent-cyan);
 }
 
 .btn-sell {
-  background: #4a3a2a;
-  color: #ffd93d;
+  background: var(--bg-warning-strong);
+  color: var(--color-warning);
 }
 
 .btn-dismantle {
-  background: #4a2a2a;
-  color: #ff6b6b;
+  background: var(--bg-danger-strong);
+  color: var(--color-danger);
 }
 
 .empty-state {
   text-align: center;
   padding: 24px;
-  color: #8892b0;
+  color: var(--text-secondary);
+}
+
+.comparison-panel {
+  margin-top: 16px;
+  padding: 12px;
+  background: var(--bg-success);
+  border: 1px solid var(--border-success);
+  border-radius: 8px;
+}
+
+.comparison-panel h4 {
+  margin: 0 0 8px;
+  color: var(--accent-cyan);
+}
+
+.compare-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text-light);
+}
+
+.compare-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.compare-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.compare-row .positive {
+  color: var(--color-success);
+}
+
+.compare-row .negative {
+  color: var(--color-danger);
+}
+
+.btn-compare {
+  background: var(--bg-info);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+}
+
+.btn-compare.active {
+  background: var(--accent-blue);
+  color: #fff;
 }
 
 @media (max-width: 768px) {

@@ -158,29 +158,29 @@ const canUnlock = computed(() => {
 
 <style scoped>
 .farm-panel { padding: 16px; }
-.locked-hint { color: #999; text-align: center; padding: 40px 0; }
+.locked-hint { color: var(--text-dimmer); text-align: center; padding: 40px 0; }
 .seed-selector { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-.seed-selector select { padding: 4px 8px; border-radius: 4px; border: 1px solid #444; background: #1a1a2e; color: #eee; }
-.seed-cost { color: #f0c040; font-size: 13px; }
+.seed-selector select { padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--bg-body); color: var(--text-primary); }
+.seed-cost { color: var(--color-gold-warm); font-size: 13px; }
 .plots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.plot-card { background: #1a1a2e; border: 1px solid #333; border-radius: 8px; padding: 12px; text-align: center; position: relative; }
-.plot-card.ready { border-color: #4caf50; box-shadow: 0 0 8px rgba(76, 175, 80, 0.3); }
-.plot-header { font-size: 13px; color: #aaa; margin-bottom: 8px; }
+.plot-card { background: var(--bg-body); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px; text-align: center; position: relative; }
+.plot-card.ready { border-color: var(--color-success); box-shadow: 0 0 8px rgba(76, 175, 80, 0.3); }
+.plot-header { font-size: 13px; color: var(--text-dim); margin-bottom: 8px; }
 .plot-seed { font-size: 14px; margin-bottom: 6px; }
-.progress-bar { height: 6px; background: #333; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
-.progress-fill { height: 100%; background: linear-gradient(90deg, #4caf50, #8bc34a); transition: width 0.3s; }
-.plot-time { font-size: 12px; color: #aaa; margin-bottom: 8px; }
-.plot-level { position: absolute; top: 8px; right: 8px; font-size: 11px; color: #888; display: flex; align-items: center; gap: 4px; }
-.btn-upgrade-plot { padding: 2px 6px; background: #1565c0; color: #fff; border: none; border-radius: 3px; cursor: pointer; font-size: 10px; }
-.btn-upgrade-plot:hover { background: #1976d2; }
+.progress-bar { height: 6px; background: var(--border-subtle); border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--color-success), var(--color-lime)); transition: width 0.3s; }
+.plot-time { font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+.plot-level { position: absolute; top: 8px; right: 8px; font-size: 11px; color: var(--text-dimmer); display: flex; align-items: center; gap: 4px; }
+.btn-upgrade-plot { padding: 2px 6px; background: var(--btn-primary); color: #fff; border: none; border-radius: 3px; cursor: pointer; font-size: 10px; }
+.btn-upgrade-plot:hover { background: var(--btn-primary-hover); }
 .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
-.btn-plant { background: #2e7d32; color: #fff; }
-.btn-plant:hover { background: #388e3c; }
-.btn-harvest { background: #f0c040; color: #1a1a2e; font-weight: 600; }
-.btn-harvest:hover { background: #f5d060; }
+.btn-plant { background: var(--btn-green); color: #fff; }
+.btn-plant:hover { background: var(--btn-green-hover); }
+.btn-harvest { background: var(--color-gold-warm); color: var(--bg-body); font-weight: 600; }
+.btn-harvest:hover { background: var(--color-gold-hover); }
 .unlock-section { display: flex; align-items: center; gap: 12px; }
-.btn-unlock { background: #1565c0; color: #fff; }
+.btn-unlock { background: var(--btn-primary); color: #fff; }
 .btn-unlock:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-unlock:hover:not(:disabled) { background: #1976d2; }
-.plot-count { color: #aaa; font-size: 13px; }
+.btn-unlock:hover:not(:disabled) { background: var(--btn-primary-hover); }
+.plot-count { color: var(--text-dim); font-size: 13px; }
 </style>

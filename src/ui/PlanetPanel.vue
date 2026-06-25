@@ -172,18 +172,18 @@ function getPlanetName(planetId: PlanetId): string {
 
 .planet-tab {
   padding: 8px 16px;
-  background: #1e2a4a;
-  border: 1px solid #2a2a4a;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
-  color: #8892b0;
+  color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
   font-size: 14px;
 }
 
 .planet-tab.active {
-  background: #64ffda;
-  color: #1a1a2e;
+  background: var(--accent-cyan);
+  color: var(--bg-body);
   font-weight: bold;
 }
 
@@ -193,23 +193,23 @@ function getPlanetName(planetId: PlanetId): string {
 
 .planet-info h2 {
   font-size: 20px;
-  color: #e0e0e0;
+  color: var(--text-light);
   margin-bottom: 8px;
 }
 
 .weather {
   font-size: 14px;
-  color: #8892b0;
+  color: var(--text-secondary);
   margin-bottom: 8px;
 }
 
 .weather-active {
-  color: #ffd93d;
+  color: var(--color-warning);
 }
 
 .auto-collect {
   font-size: 14px;
-  color: #e0e0e0;
+  color: var(--text-light);
 }
 
 .auto-collect input {
@@ -223,7 +223,7 @@ function getPlanetName(planetId: PlanetId): string {
 }
 
 .resource-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 14px;
   border-radius: 8px;
 }
@@ -237,7 +237,7 @@ function getPlanetName(planetId: PlanetId): string {
 
 .resource-name {
   font-size: 16px;
-  color: #e0e0e0;
+  color: var(--text-light);
   font-weight: bold;
 }
 
@@ -248,18 +248,18 @@ function getPlanetName(planetId: PlanetId): string {
 }
 
 .resource-type.basic {
-  background: #2a4a3a;
-  color: #6bcb77;
+  background: var(--bg-success-strong);
+  color: var(--color-success);
 }
 
 .resource-type.rare {
-  background: #4a2a4a;
-  color: #c084fc;
+  background: var(--bg-info);
+  color: var(--quality-epic);
 }
 
 .reserve-bar {
   height: 8px;
-  background: #2a2a4a;
+  background: var(--border-default);
   border-radius: 4px;
   overflow: hidden;
   margin-bottom: 4px;
@@ -267,20 +267,20 @@ function getPlanetName(planetId: PlanetId): string {
 
 .reserve-fill {
   height: 100%;
-  background: #64ffda;
+  background: var(--accent-cyan);
   border-radius: 4px;
   transition: width 0.2s;
 }
 
 .reserve-fill.depleted {
-  background: #ff6b6b;
+  background: var(--color-danger);
 }
 
 .reserve-info {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
   margin-bottom: 8px;
 }
 
@@ -292,16 +292,16 @@ function getPlanetName(planetId: PlanetId): string {
 
 .btn-gather {
   padding: 6px 16px;
-  background: #2a4a3a;
-  border: 1px solid #64ffda;
+  background: var(--bg-success-strong);
+  border: 1px solid var(--accent-cyan);
   border-radius: 4px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   cursor: pointer;
   font-size: 14px;
 }
 
 .btn-gather:hover:not(:disabled) {
-  background: #3a5a4a;
+  background: var(--bg-success-stronger);
 }
 
 .btn-gather:disabled {
@@ -311,13 +311,13 @@ function getPlanetName(planetId: PlanetId): string {
 
 .auto-rate {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .empty-state {
   text-align: center;
   padding: 32px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .boss-entry {
@@ -327,16 +327,16 @@ function getPlanetName(planetId: PlanetId): string {
 
 .btn-boss {
   padding: 10px 24px;
-  background: #4a1a1a;
-  border: 1px solid #ff4444;
+  background: var(--bg-danger);
+  border: 1px solid var(--quality-mythic);
   border-radius: 6px;
-  color: #ff6666;
+  color: var(--color-danger-light);
   cursor: pointer;
   font-size: 15px;
 }
 
 .btn-boss:hover {
-  background: #5a2a2a;
+  background: var(--bg-danger-stronger);
 }
 
 @media (max-width: 768px) {

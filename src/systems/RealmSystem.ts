@@ -56,6 +56,8 @@ export class RealmSystem implements GameSystem {
 
   /** 基础星元获取速率（每秒） */
   private baseStarYuanRate = 1;
+  /** 套装加成回调（由外部注入） */
+  getSetBonus: ((effectType: string) => number) | null = null;
 
   constructor(state: PlayerState, events: EventBus, realmData: RealmLevelData[]) {
     this.state = state;
@@ -84,19 +86,47 @@ export class RealmSystem implements GameSystem {
 
   /**
    * 获取当前境界属性
+   *
+   * 61级及以上使用无限境界公式：
+   * 属性 = 基数 × 1.05^(level-61)
+   * 星元需求 = 3,000,000,000 × 1.10^(level-61)
    */
   getRealmStats(level: number): RealmStats | null {
+    // 先查找固定数据
     const data = this.realmData.find(d => d.level === level);
-    if (!data) return null;
-    return {
-      level: data.level,
-      realm: data.realm as RealmName,
-      tier: data.tier,
-      attack: data.attack,
-      defense: data.defense,
-      hp: data.hp,
-      starYuanCost: data.starYuanCost,
-    };
+    if (data) {
+      return {
+        level: data.level,
+        realm: data.realm as RealmName,
+        tier: data.tier,
+        attack: data.attack,
+        defense: data.defense,
+        hp: data.hp,
+        starYuanCost: data.starYuanCost,
+      };
+    }
+
+    // 无限境界（61+）：动态计算
+    if (level >= 61) {
+      const baseLevel = 61;
+      const diff = level - baseLevel;
+      const baseAttack = 2000000;
+      const baseDefense = 1000000;
+      const baseHp = 8000000;
+      const baseStarYuanCost = 3000000000;
+
+      return {
+        level,
+        realm: '无限' as RealmName,
+        tier: level - 60,
+        attack: Math.floor(baseAttack * Math.pow(1.05, diff)),
+        defense: Math.floor(baseDefense * Math.pow(1.05, diff)),
+        hp: Math.floor(baseHp * Math.pow(1.05, diff)),
+        starYuanCost: Math.floor(baseStarYuanCost * Math.pow(1.10, diff)),
+      };
+    }
+
+    return null;
   }
 
   /**
@@ -109,7 +139,7 @@ export class RealmSystem implements GameSystem {
   /**
    * 获取星元获取速率（每秒）
    *
-   * 公式：baseRate × (1 + 功法加成 + 成就加成 + 科技加成)
+   * 公式：(基础速率 + 境界加成) × (1 + 功法加成) × (1 + 套装加成) × (1 + 科技加成) × 周目倍率
    */
   getStarYuanRate(): number {
     let rate = this.baseStarYuanRate;
@@ -117,11 +147,26 @@ export class RealmSystem implements GameSystem {
     // 境界等级影响基础速率
     rate += this.state.realm.level * 0.5;
 
-    // 功法加成（聚灵术 +10%）
-    const gatheringArt = this.state.skills['gathering_art'];
-    if (gatheringArt?.status === 'learned') {
-      rate *= 1.10;
+    // 功法加成（乘法叠加）
+    const cultivationSkills = [
+      { id: 'gathering_art', bonus: 0.10 },
+      { id: 'spirit_focus', bonus: 0.20 },
+      { id: 'harmony_art', bonus: 0.30 },
+      { id: 'dao_heart', bonus: 0.50 },
+    ];
+
+    let skillMultiplier = 1.0;
+    for (const skill of cultivationSkills) {
+      const s = this.state.skills[skill.id];
+      if (s?.status === 'learned') {
+        skillMultiplier *= (1 + skill.bonus);
+      }
     }
+    rate *= skillMultiplier;
+
+    // 套装加成（星元获取词条）
+    const starYuanGainBonus = this.getSetBonus ? this.getSetBonus('starYuanGain') : 0;
+    rate *= (1 + starYuanGainBonus);
 
     // 周目星元倍率
     rate *= this.state.cycle.starYuanMultiplier;

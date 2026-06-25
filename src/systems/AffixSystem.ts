@@ -59,6 +59,7 @@ const QUALITY_MULTIPLIERS: Record<EquipmentQuality, { min: number; max: number }
   epic:      { min: 0.90, max: 1.10 },
   legendary: { min: 1.00, max: 1.20 },
   mythic:    { min: 1.10, max: 1.30 },
+  primordial:{ min: 1.20, max: 1.50 },
   ancient:   { min: 1.20, max: 1.50 },
   infinite:  { min: 1.50, max: 2.00 },
 };
@@ -140,6 +141,9 @@ export class AffixSystem implements GameSystem {
 
   /**
    * 随机抽取特殊词条
+   *
+   * 特殊词条的负面效果已在 calculateAffixBonus 中硬编码处理，
+   * isNegative 始终为 false，避免 sign 翻转导致正负面效果同时反转。
    */
   private rollSpecialAffix(quality: EquipmentQuality): Affix | null {
     const qualityMul = QUALITY_MULTIPLIERS[quality] ?? { min: 0.8, max: 1.0 };

@@ -71,6 +71,76 @@
       "description": "完成全部挑战成就",
       "requiredAchievements": ["challenge_1", "challenge_2", "challenge_3", "challenge_4", "challenge_5", "challenge_6", "challenge_7"],
       "bonus": { "allStatsPct": 0.20 }
+    },
+    {
+      "id": "title_endless_1",
+      "name": "无尽新手",
+      "description": "通关无尽模式10层",
+      "requiredAchievements": ["endless_10"],
+      "bonus": { "allStatsPct": 0.01 }
+    },
+    {
+      "id": "title_endless_2",
+      "name": "无尽探索者",
+      "description": "通关无尽模式50层",
+      "requiredAchievements": ["endless_50"],
+      "bonus": { "allStatsPct": 0.03 }
+    },
+    {
+      "id": "title_endless_3",
+      "name": "无尽挑战者",
+      "description": "通关无尽模式100层",
+      "requiredAchievements": ["endless_100"],
+      "bonus": { "allStatsPct": 0.05 }
+    },
+    {
+      "id": "title_endless_4",
+      "name": "无尽征服者",
+      "description": "通关无尽模式200层",
+      "requiredAchievements": ["endless_200"],
+      "bonus": { "allStatsPct": 0.08 }
+    },
+    {
+      "id": "title_endless_5",
+      "name": "无尽霸主",
+      "description": "通关无尽模式500层",
+      "requiredAchievements": ["endless_500"],
+      "bonus": { "allStatsPct": 0.12 }
+    },
+    {
+      "id": "title_endless_6",
+      "name": "无尽王者",
+      "description": "通关无尽模式1000层",
+      "requiredAchievements": ["endless_1000"],
+      "bonus": { "allStatsPct": 0.18 }
+    },
+    {
+      "id": "title_endless_7",
+      "name": "无尽传说",
+      "description": "通关无尽模式2000层",
+      "requiredAchievements": ["endless_2000"],
+      "bonus": { "allStatsPct": 0.25 }
+    },
+    {
+      "id": "title_endless_8",
+      "name": "无尽神话",
+      "description": "通关无尽模式5000层",
+      "requiredAchievements": ["endless_5000"],
+      "bonus": { "allStatsPct": 0.35 }
+    },
+    {
+      "id": "title_endless_9",
+      "name": "无尽至尊",
+      "description": "通关无尽模式8000层",
+      "requiredAchievements": ["endless_8000"],
+      "bonus": { "allStatsPct": 0.45 }
+    },
+    {
+      "id": "title_endless_10",
+      "name": "无尽永恒",
+      "description": "通关无尽模式10000层",
+      "requiredAchievements": ["endless_10000"],
+      "bonus": { "allStatsPct": 0.50 }
     }
   ]
 }

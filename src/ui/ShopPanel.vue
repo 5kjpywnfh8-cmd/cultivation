@@ -229,7 +229,7 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
 .balance-bar {
   display: flex;
   gap: 16px;
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
   margin-bottom: 16px;
@@ -237,7 +237,7 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
 
 .balance-item {
   font-size: 14px;
-  color: #ffd93d;
+  color: var(--color-warning);
 }
 
 .tab-bar {
@@ -249,17 +249,17 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
 
 .tab {
   padding: 8px 16px;
-  background: #1e2a4a;
-  border: 1px solid #2a2a4a;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
-  color: #8892b0;
+  color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .tab.active {
-  background: #64ffda;
-  color: #1a1a2e;
+  background: var(--accent-cyan);
+  color: var(--bg-body);
   font-weight: bold;
 }
 
@@ -270,7 +270,7 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
 }
 
 .shop-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
   display: flex;
@@ -286,17 +286,17 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
 
 .item-name {
   font-size: 16px;
-  color: #e0e0e0;
+  color: var(--text-light);
 }
 
 .item-price {
   font-size: 13px;
-  color: #ffd93d;
+  color: var(--color-warning);
 }
 
 .item-qty {
   font-size: 13px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .item-actions {
@@ -314,10 +314,10 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
 .count-selector button {
   width: 28px;
   height: 28px;
-  background: #2a2a4a;
-  border: 1px solid #4a4a6a;
+  background: var(--border-default);
+  border: 1px solid var(--border-alt);
   border-radius: 4px;
-  color: #e0e0e0;
+  color: var(--text-light);
   cursor: pointer;
   font-size: 16px;
 }
@@ -326,14 +326,14 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
   width: auto !important;
   padding: 0 8px;
   font-size: 12px !important;
-  background: #4a3a2a !important;
-  border-color: #ffd93d !important;
-  color: #ffd93d !important;
+  background: var(--bg-warning-strong) !important;
+  border-color: var(--color-warning) !important;
+  color: var(--color-warning) !important;
 }
 
 .count-selector span {
   font-size: 14px;
-  color: #e0e0e0;
+  color: var(--text-light);
   min-width: 24px;
   text-align: center;
 }
@@ -341,17 +341,17 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
 .count-input {
   width: 48px;
   height: 28px;
-  background: #2a2a4a;
-  border: 1px solid #4a4a6a;
+  background: var(--border-default);
+  border: 1px solid var(--border-alt);
   border-radius: 4px;
-  color: #e0e0e0;
+  color: var(--text-light);
   font-size: 14px;
   text-align: center;
   outline: none;
 }
 
 .count-input:focus {
-  border-color: #64ffda;
+  border-color: var(--accent-cyan);
 }
 
 /* 隐藏 number input 的上下箭头 */
@@ -367,32 +367,32 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
 
 .btn-buy {
   padding: 6px 16px;
-  background: #2a4a3a;
-  border: 1px solid #64ffda;
+  background: var(--bg-success-strong);
+  border: 1px solid var(--accent-cyan);
   border-radius: 4px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   cursor: pointer;
 }
 
 .btn-sell {
   padding: 6px 16px;
-  background: #4a3a2a;
-  border: 1px solid #ffd93d;
+  background: var(--bg-warning-strong);
+  border: 1px solid var(--color-warning);
   border-radius: 4px;
-  color: #ffd93d;
+  color: var(--color-warning);
   cursor: pointer;
 }
 
 .empty-state {
   text-align: center;
   padding: 24px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .owned-badge {
   font-size: 12px;
-  color: #6bcb77;
-  background: #1a3a2a;
+  color: var(--color-success);
+  background: var(--bg-success);
   padding: 2px 6px;
   border-radius: 4px;
   margin-left: 6px;

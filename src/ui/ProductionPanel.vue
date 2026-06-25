@@ -207,10 +207,10 @@ function getTimeRemaining(job: { finishAt: number }): string {
 
 .device-tab {
   padding: 8px 12px;
-  background: #1e2a4a;
-  border: 1px solid #2a2a4a;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
-  color: #8892b0;
+  color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
   display: flex;
@@ -219,8 +219,8 @@ function getTimeRemaining(job: { finishAt: number }): string {
 }
 
 .device-tab.active {
-  background: #64ffda;
-  color: #1a1a2e;
+  background: var(--accent-cyan);
+  color: var(--bg-body);
   font-weight: bold;
 }
 
@@ -238,7 +238,7 @@ function getTimeRemaining(job: { finishAt: number }): string {
 }
 
 .device-info {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 14px;
   border-radius: 8px;
   margin-bottom: 16px;
@@ -252,17 +252,17 @@ function getTimeRemaining(job: { finishAt: number }): string {
 }
 
 .device-header h3 {
-  color: #e0e0e0;
+  color: var(--text-light);
 }
 
 .device-level-badge {
   font-size: 14px;
-  color: #64ffda;
+  color: var(--accent-cyan);
 }
 
 .device-stats {
   font-size: 14px;
-  color: #8892b0;
+  color: var(--text-secondary);
   margin-bottom: 8px;
   display: flex;
   gap: 12px;
@@ -270,33 +270,33 @@ function getTimeRemaining(job: { finishAt: number }): string {
 }
 
 .batch-bonus {
-  color: #64ffda;
+  color: var(--accent-cyan);
   font-size: 12px;
 }
 
 .stat-bonus {
-  color: #ffd93d;
+  color: var(--color-warning);
   font-size: 12px;
 }
 
 .original-time {
-  color: #666;
+  color: var(--text-dimmest);
   font-size: 11px;
   margin-left: 4px;
 }
 
 .btn-upgrade {
   padding: 6px 16px;
-  background: #4a3a2a;
-  border: 1px solid #ffd93d;
+  background: var(--bg-warning-strong);
+  border: 1px solid var(--color-warning);
   border-radius: 4px;
-  color: #ffd93d;
+  color: var(--color-warning);
   cursor: pointer;
 }
 
 .recipe-section h4,
 .queue-section h4 {
-  color: #e0e0e0;
+  color: var(--text-light);
   margin-bottom: 10px;
 }
 
@@ -308,7 +308,7 @@ function getTimeRemaining(job: { finishAt: number }): string {
 }
 
 .recipe-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
   display: flex;
@@ -326,12 +326,12 @@ function getTimeRemaining(job: { finishAt: number }): string {
 
 .recipe-name {
   font-size: 16px;
-  color: #e0e0e0;
+  color: var(--text-light);
 }
 
 .recipe-time {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .recipe-inputs {
@@ -343,24 +343,24 @@ function getTimeRemaining(job: { finishAt: number }): string {
 
 .recipe-input {
   font-size: 12px;
-  color: #8892b0;
-  background: #2a2a4a;
+  color: var(--text-secondary);
+  background: var(--border-default);
   padding: 2px 8px;
   border-radius: 4px;
 }
 
 .btn-produce {
   padding: 6px 16px;
-  background: #2a4a3a;
-  border: 1px solid #64ffda;
+  background: var(--bg-success-strong);
+  border: 1px solid var(--accent-cyan);
   border-radius: 4px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .btn-produce:hover {
-  background: #3a5a4a;
+  background: var(--bg-success-stronger);
 }
 
 .queue-header {
@@ -372,10 +372,10 @@ function getTimeRemaining(job: { finishAt: number }): string {
 
 .btn-collect {
   padding: 6px 16px;
-  background: #64ffda;
+  background: var(--accent-cyan);
   border: none;
   border-radius: 4px;
-  color: #1a1a2e;
+  color: var(--bg-body);
   cursor: pointer;
   font-weight: bold;
 }
@@ -387,7 +387,7 @@ function getTimeRemaining(job: { finishAt: number }): string {
 }
 
 .queue-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
   display: flex;
@@ -398,7 +398,7 @@ function getTimeRemaining(job: { finishAt: number }): string {
 
 .queue-name {
   font-size: 14px;
-  color: #e0e0e0;
+  color: var(--text-light);
   min-width: 120px;
 }
 
@@ -412,21 +412,21 @@ function getTimeRemaining(job: { finishAt: number }): string {
 .progress-bar {
   flex: 1;
   height: 8px;
-  background: #2a2a4a;
+  background: var(--border-default);
   border-radius: 4px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: #64ffda;
+  background: var(--accent-cyan);
   border-radius: 4px;
   transition: width 0.5s;
 }
 
 .queue-time {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
   min-width: 40px;
   text-align: right;
 }
@@ -434,7 +434,7 @@ function getTimeRemaining(job: { finishAt: number }): string {
 .empty-state {
   text-align: center;
   padding: 24px;
-  color: #4a4a6a;
+  color: var(--border-alt);
 }
 
 @media (max-width: 768px) {

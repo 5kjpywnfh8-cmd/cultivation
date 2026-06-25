@@ -1,5 +1,5 @@
 {
-  "_comment": "无尽天赋配置表 - 数据源：10-二周目与无尽模式.md",
+  "_comment": "无尽天赋配置表 - 数据源：17-二周目与无尽模式.md §6.2",
   "version": 1,
   "talents": [
     {
@@ -30,7 +30,7 @@
       "description": "暴击伤害+{value}%",
       "branch": "attack",
       "maxLevel": 30,
-      "costPerLevel": 8,
+      "costPerLevel": 6,
       "effectPerLevel": 3,
       "effectType": "critDmg",
       "prerequisites": ["atk_2"]
@@ -48,14 +48,14 @@
     },
     {
       "id": "atk_5",
-      "name": "终极攻击",
-      "description": "全攻击属性+{value}%",
+      "name": "技能伤害",
+      "description": "技能伤害+{value}%",
       "branch": "attack",
-      "maxLevel": 20,
+      "maxLevel": 25,
       "costPerLevel": 12,
-      "effectPerLevel": 5,
-      "effectType": "allAttack",
-      "prerequisites": ["atk_3", "atk_4"]
+      "effectPerLevel": 3,
+      "effectType": "skillDmg",
+      "prerequisites": ["atk_3"]
     },
     {
       "id": "def_1",
@@ -73,33 +73,33 @@
       "name": "生命强化",
       "description": "生命+{value}%",
       "branch": "defense",
-      "maxLevel": 30,
-      "costPerLevel": 8,
-      "effectPerLevel": 3,
+      "maxLevel": 50,
+      "costPerLevel": 5,
+      "effectPerLevel": 2,
       "effectType": "hpPct",
       "prerequisites": ["def_1"]
     },
     {
       "id": "def_3",
-      "name": "闪避强化",
-      "description": "闪避率+{value}%",
+      "name": "减伤强化",
+      "description": "减伤+{value}%",
       "branch": "defense",
-      "maxLevel": 20,
+      "maxLevel": 25,
       "costPerLevel": 10,
       "effectPerLevel": 1,
-      "effectType": "dodge",
-      "prerequisites": ["def_1"]
+      "effectType": "dmgReduction",
+      "prerequisites": ["def_2"]
     },
     {
       "id": "def_4",
-      "name": "终极防御",
-      "description": "全防御属性+{value}%",
+      "name": "闪避强化",
+      "description": "闪避率+{value}%",
       "branch": "defense",
-      "maxLevel": 20,
-      "costPerLevel": 12,
-      "effectPerLevel": 5,
-      "effectType": "allDefense",
-      "prerequisites": ["def_2", "def_3"]
+      "maxLevel": 30,
+      "costPerLevel": 8,
+      "effectPerLevel": 1,
+      "effectType": "dodge",
+      "prerequisites": ["def_1"]
     },
     {
       "id": "sup_1",
@@ -129,8 +129,8 @@
       "description": "星元获取+{value}%",
       "branch": "support",
       "maxLevel": 30,
-      "costPerLevel": 8,
-      "effectPerLevel": 5,
+      "costPerLevel": 5,
+      "effectPerLevel": 3,
       "effectType": "starYuanGain",
       "prerequisites": ["sup_1"]
     },
@@ -139,22 +139,22 @@
       "name": "掉落强化",
       "description": "掉落率+{value}%",
       "branch": "support",
-      "maxLevel": 20,
-      "costPerLevel": 10,
+      "maxLevel": 25,
+      "costPerLevel": 8,
       "effectPerLevel": 2,
       "effectType": "dropRate",
       "prerequisites": ["sup_2"]
     },
     {
       "id": "sup_5",
-      "name": "终极辅助",
-      "description": "全辅助属性+{value}%",
+      "name": "星币强化",
+      "description": "星币获取+{value}%",
       "branch": "support",
-      "maxLevel": 20,
-      "costPerLevel": 12,
-      "effectPerLevel": 5,
-      "effectType": "allSupport",
-      "prerequisites": ["sup_3", "sup_4"]
+      "maxLevel": 30,
+      "costPerLevel": 5,
+      "effectPerLevel": 3,
+      "effectType": "starCoinGain",
+      "prerequisites": ["sup_1"]
     }
   ]
 }

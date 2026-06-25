@@ -128,6 +128,15 @@ export class AchievementSystem implements GameSystem {
   private titles: Map<string, TitleState> = new Map();
   /** 当前装备的称号 */
   private equippedTitleId: string | null = null;
+  /** 追踪的成就ID列表（最多3个） */
+  private trackedIds: Set<string> = new Set();
+  /** 追踪的最大数量 */
+  static readonly MAX_TRACKED = 3;
+
+  /** 上一帧的追踪成就进度快照（用于检测变化并发提醒） */
+  private lastTrackedProgress: Map<string, number> = new Map();
+  /** 上一帧的追踪成就阶段快照 */
+  private lastTrackedStage: Map<string, number> = new Map();
 
   /** 外部配置（JSON 导入） */
   private externalAchievements: AchievementConfig[] | null = null;
@@ -263,7 +272,7 @@ export class AchievementSystem implements GameSystem {
       case 'totalAlchemy': return sl.totalAlchemyCount ?? 0;
       case 'totalProduction': return sl.totalProduction ?? 0;
       case 'maxDeviceLevel': return sl.maxDeviceLevel ?? 0;
-      case 'farmPlotCount': return (this.state.planets.lingzhi as any)?.farmPlots?.filter((p: any) => p.unlocked).length ?? 0;
+      case 'farmPlotCount': return this.state.planets.lingzhi?.farmPlots?.length ?? 0;
       case 'farmTotalOutput': return sl.farmTotalOutput ?? 0;
       case 'learnedRecipes': return sl.learnedRecipes ?? 0;
       case 'autoCollectPlanets': return Object.values(this.state.planets).filter(p => p.autoCollect).length;
@@ -333,6 +342,93 @@ export class AchievementSystem implements GameSystem {
     }
   }
 
+  // ==================== 追踪管理 ====================
+
+  /**
+   * 追踪成就
+   * @returns true=成功, false=已满或已追踪
+   */
+  trackAchievement(id: string): boolean {
+    if (this.trackedIds.has(id)) return false;
+    if (this.trackedIds.size >= AchievementSystem.MAX_TRACKED) return false;
+    const ach = this.achievements.get(id);
+    if (!ach || ach.completed) return false;
+    this.trackedIds.add(id);
+    this.lastTrackedProgress.set(id, ach.progress);
+    this.lastTrackedStage.set(id, ach.stage);
+    this.events.emit('achievement:tracked', { achievementId: id });
+    return true;
+  }
+
+  /**
+   * 取消追踪
+   */
+  untrackAchievement(id: string): boolean {
+    if (!this.trackedIds.has(id)) return false;
+    this.trackedIds.delete(id);
+    this.lastTrackedProgress.delete(id);
+    this.lastTrackedStage.delete(id);
+    this.events.emit('achievement:untracked', { achievementId: id });
+    return true;
+  }
+
+  /**
+   * 切换追踪状态
+   */
+  toggleTrack(id: string): boolean {
+    if (this.trackedIds.has(id)) {
+      this.untrackAchievement(id);
+      return false;
+    }
+    return this.trackAchievement(id);
+  }
+
+  /**
+   * 是否已追踪
+   */
+  isTracked(id: string): boolean {
+    return this.trackedIds.has(id);
+  }
+
+  /**
+   * 获取追踪的成就ID列表
+   */
+  getTrackedIds(): string[] {
+    return Array.from(this.trackedIds);
+  }
+
+  /**
+   * 获取追踪的成就状态列表
+   */
+  getTrackedAchievements(): AchievementState[] {
+    return Array.from(this.trackedIds)
+      .map(id => this.achievements.get(id))
+      .filter((a): a is AchievementState => !!a && !a.completed);
+  }
+
+  /**
+   * 获取成就当前阶段的进度信息
+   * @returns 当前阶段目标值和进度百分比（基于下一阶段阈值）
+   */
+  getStageProgress(achievement: AchievementState): { current: number; target: number; pct: number; stageName: string } {
+    const thresholds = achievement.config.thresholds;
+    const stage = achievement.stage;
+
+    // 已满阶
+    if (stage >= 3) {
+      return { current: achievement.progress, target: thresholds[2], pct: 100, stageName: '金' };
+    }
+
+    // 下一阶段的目标
+    const nextTarget = thresholds[stage] ?? 0; // stage=0->铜, stage=1->银, stage=2->金
+    const stageNames = ['铜', '银', '金'];
+    const stageName = stageNames[stage] ?? '铜';
+
+    if (nextTarget <= 0) return { current: achievement.progress, target: 0, pct: 0, stageName };
+    const pct = Math.min(100, (achievement.progress / nextTarget) * 100);
+    return { current: achievement.progress, target: nextTarget, pct, stageName };
+  }
+
   /**
    * 装备称号
    */
@@ -367,6 +463,14 @@ export class AchievementSystem implements GameSystem {
    */
   getAchievementsByCategory(category: string): AchievementState[] {
     return Array.from(this.achievements.values()).filter(a => a.config.category === category);
+  }
+
+  /**
+   * 获取成就配置（用于通知显示）
+   */
+  getAchievementConfig(id: string): AchievementConfig | undefined {
+    const state = this.achievements.get(id);
+    return state?.config;
   }
 
   /**
@@ -407,6 +511,54 @@ export class AchievementSystem implements GameSystem {
       }
     }
     return bonus;
+  }
+
+  /**
+   * 存档前：同步成就数据到 state
+   */
+  beforeSave(): void {
+    const saved: Record<string, { progress: number; stage: number; completed: boolean }> = {};
+    for (const [id, ach] of this.achievements) {
+      saved[id] = { progress: ach.progress, stage: ach.stage, completed: ach.completed };
+    }
+    this.state._achievements = saved;
+
+    const savedTitles: Record<string, { unlocked: boolean; equipped: boolean }> = {};
+    for (const [id, title] of this.titles) {
+      savedTitles[id] = { unlocked: title.unlocked, equipped: title.equipped };
+    }
+    this.state._titles = savedTitles;
+    this.state._equippedTitle = this.equippedTitleId;
+  }
+
+  /**
+   * 读档后：从 state 恢复成就数据
+   */
+  afterLoad(): void {
+    const saved = this.state._achievements;
+    if (saved) {
+      for (const [id, data] of Object.entries(saved)) {
+        const existing = this.achievements.get(id);
+        if (existing) {
+          existing.progress = data.progress;
+          existing.stage = data.stage as AchievementStage;
+          existing.completed = data.completed;
+        }
+      }
+    }
+
+    const savedTitles = this.state._titles;
+    if (savedTitles) {
+      for (const [id, data] of Object.entries(savedTitles)) {
+        const existing = this.titles.get(id);
+        if (existing) {
+          existing.unlocked = data.unlocked;
+          existing.equipped = data.equipped;
+        }
+      }
+    }
+
+    this.equippedTitleId = this.state._equippedTitle ?? null;
   }
 
   reset(): void {

@@ -1,8 +1,9 @@
 /**
- * 星渊仙途 - 新手引导系统
+ * 星渊仙途 - 新手引导系统（增强版）
  *
- * 第零章7步引导，逐步解锁采集/打造/战斗/商店功能。
+ * 第零章8步引导，逐步解锁采集/打造/战斗/商店功能。
  * 每步高亮对应 UI 元素，引导玩家完成基础操作。
+ * 完成引导发放奖励，支持重播。
  *
  * 设计参考：08-主线任务系统.md 第零章
  */
@@ -19,10 +20,29 @@ export interface TutorialStep {
   target: string; // 高亮目标的 CSS 选择器
   action: string; // 提示操作
   completed: boolean;
+  /** 步骤完成时的提示文字（可选） */
+  hint?: string;
 }
 
 /** 引导状态 */
 export type TutorialStatus = 'active' | 'completed' | 'skipped';
+
+/** 完成奖励 */
+export interface TutorialReward {
+  starCoins: number;
+  spiritStones: number;
+  daoYun: number;
+  /** 奖励描述 */
+  description: string;
+}
+
+/** 引导完成奖励配置 */
+const TUTORIAL_REWARD: TutorialReward = {
+  starCoins: 5000,
+  spiritStones: 50,
+  daoYun: 10,
+  description: '完成新手引导奖励：星币×5000、灵石×50、道韵×10',
+};
 
 export class TutorialSystem implements GameSystem {
   readonly name = 'Tutorial';
@@ -36,6 +56,10 @@ export class TutorialSystem implements GameSystem {
   currentStepIndex = 0;
   /** 引导步骤列表 */
   steps: TutorialStep[] = [];
+  /** 是否已领取完成奖励 */
+  rewardClaimed = false;
+  /** 完成奖励配置 */
+  readonly reward: TutorialReward = TUTORIAL_REWARD;
 
   constructor(state: PlayerState, events: EventBus) {
     this.state = state;
@@ -54,6 +78,7 @@ export class TutorialSystem implements GameSystem {
         description: '你是一名低阶修士，驾驶星舟穿梭各星球。让我们开始修炼之旅！',
         target: '.realm-panel',
         action: '点击"修炼"按钮开始累积星元',
+        hint: '星元是修炼的基础资源，自动累积中...',
         completed: false,
       },
       {
@@ -62,6 +87,7 @@ export class TutorialSystem implements GameSystem {
         description: '当星元累积到足够时，点击"突破"按钮提升境界等级。',
         target: '.btn-breakthrough',
         action: '点击"突破"按钮',
+        hint: '突破后属性大幅提升，解锁更多功能',
         completed: false,
       },
       {
@@ -70,6 +96,7 @@ export class TutorialSystem implements GameSystem {
         description: '前往星球面板，探索不同的星球获取资源。',
         target: '[data-route="planet"]',
         action: '切换到星球面板',
+        hint: '不同星球产出不同资源',
         completed: false,
       },
       {
@@ -78,6 +105,7 @@ export class TutorialSystem implements GameSystem {
         description: '在星球面板点击"采集"按钮获取资源，或开启自动采集。',
         target: '.btn-gather',
         action: '点击"采集"按钮',
+        hint: '资源用于打造装备和炼丹',
         completed: false,
       },
       {
@@ -86,6 +114,7 @@ export class TutorialSystem implements GameSystem {
         description: '前往装备面板的"锻造台"，消耗材料打造你的第一件装备。',
         target: '[data-route="equipment"]',
         action: '切换到装备面板，打造一件装备',
+        hint: '装备品质随机，运气好可出稀有装备',
         completed: false,
       },
       {
@@ -94,6 +123,7 @@ export class TutorialSystem implements GameSystem {
         description: '前往强化面板，提升装备的属性。',
         target: '[data-route="enhance"]',
         action: '切换到强化面板，强化一件装备',
+        hint: '强化有成功率，等级越高越难',
         completed: false,
       },
       {
@@ -102,6 +132,7 @@ export class TutorialSystem implements GameSystem {
         description: '前往战斗面板，开启自动战斗获取经验和掉落。',
         target: '[data-route="combat"]',
         action: '切换到战斗面板',
+        hint: '战斗自动进行，可获取装备和材料',
         completed: false,
       },
       {
@@ -110,6 +141,7 @@ export class TutorialSystem implements GameSystem {
         description: '前往商店面板，购买你需要的资源和功法。',
         target: '[data-route="shop"]',
         action: '切换到商店面板',
+        hint: '完成引导后可领取丰厚奖励！',
         completed: false,
       },
     ];
@@ -139,7 +171,8 @@ export class TutorialSystem implements GameSystem {
       if (this.currentStepIndex >= this.steps.length) {
         this.status = 'completed';
         this.state.tutorialCompleted = true;
-        this.events.emit('tutorial:completed', {});
+        this.claimReward();
+        this.events.emit('tutorial:completed', { reward: this.reward });
       } else {
         this.events.emit('tutorial:stepCompleted', {
           stepId: step.id,
@@ -150,12 +183,24 @@ export class TutorialSystem implements GameSystem {
   }
 
   /**
-   * 跳过引导
+   * 跳过引导（跳过也发放奖励）
    */
   skip(): void {
     this.status = 'skipped';
     this.state.tutorialCompleted = true;
-    this.events.emit('tutorial:skipped', {});
+    this.claimReward();
+    this.events.emit('tutorial:skipped', { reward: this.reward });
+  }
+
+  /**
+   * 领取完成奖励
+   */
+  private claimReward(): void {
+    if (this.rewardClaimed) return;
+    this.rewardClaimed = true;
+    this.state.currency.starCoins += this.reward.starCoins;
+    this.state.currency.spiritStones += this.reward.spiritStones;
+    this.state.currency.daoYun += this.reward.daoYun;
   }
 
   /**

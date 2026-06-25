@@ -194,26 +194,26 @@ const statusClass: Record<string, string> = {
 
 <style scoped>
 .quest-panel { padding: 16px; }
-.active-quest { background: #1a2a3e; border: 1px solid #1976d2; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.active-quest { background: var(--bg-info); border: 1px solid var(--btn-primary-hover); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
 .quest-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.chapter-name { font-size: 12px; color: #90caf9; background: #0d47a1; padding: 2px 8px; border-radius: 4px; }
+.chapter-name { font-size: 12px; color: var(--accent-blue-light); background: var(--btn-primary); padding: 2px 8px; border-radius: 4px; }
 .quest-name { font-size: 16px; font-weight: 600; }
-.quest-desc { font-size: 13px; color: #aaa; margin-bottom: 12px; }
+.quest-desc { font-size: 13px; color: var(--text-dim); margin-bottom: 12px; }
 .quest-progress { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.progress-bar { flex: 1; height: 8px; background: #333; border-radius: 4px; overflow: hidden; }
-.progress-fill { height: 100%; background: linear-gradient(90deg, #1976d2, #42a5f5); transition: width 0.3s; }
-.progress-text { font-size: 13px; color: #aaa; min-width: 60px; text-align: right; }
+.progress-bar { flex: 1; height: 8px; background: var(--border-subtle); border-radius: 4px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--btn-primary-hover), var(--accent-blue)); transition: width 0.3s; }
+.progress-text { font-size: 13px; color: var(--text-dim); min-width: 60px; text-align: right; }
 .quest-rewards { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-.rewards-label { font-size: 13px; color: #888; }
-.reward-item { font-size: 12px; color: #ffd93d; background: #2a2a1a; padding: 2px 6px; border-radius: 4px; }
+.rewards-label { font-size: 13px; color: var(--text-dimmer); }
+.reward-item { font-size: 12px; color: var(--color-warning); background: var(--bg-warning); padding: 2px 6px; border-radius: 4px; }
 .quest-actions { display: flex; gap: 8px; }
-.btn-go { background: #1565c0; color: #fff; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
-.btn-go:hover { background: #1976d2; }
-.no-quest { text-align: center; color: #666; padding: 24px 0; }
+.btn-go { background: var(--btn-primary); color: #fff; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.btn-go:hover { background: var(--btn-primary-hover); }
+.no-quest { text-align: center; color: var(--text-dimmest); padding: 24px 0; }
 .chapters { display: flex; flex-direction: column; gap: 16px; }
-.chapter-section { background: #1a1a2e; border-radius: 8px; overflow: hidden; }
-.chapter-title { padding: 10px 16px; font-weight: 600; background: #252540; border-bottom: 1px solid #333; }
-.chapter-title.current { color: #42a5f5; }
+.chapter-section { background: var(--bg-body); border-radius: 8px; overflow: hidden; }
+.chapter-title { padding: 10px 16px; font-weight: 600; background: var(--bg-card-alt); border-bottom: 1px solid var(--border-subtle); }
+.chapter-title.current { color: var(--accent-blue); }
 .quest-list { padding: 8px; }
 .quest-item { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 4px; margin-bottom: 4px; }
 .quest-item.status-locked { opacity: 0.5; }
@@ -222,13 +222,13 @@ const statusClass: Record<string, string> = {
 .quest-item.status-claimed { opacity: 0.6; }
 .quest-info { flex: 1; display: flex; align-items: center; gap: 8px; }
 .quest-name-sm { font-size: 14px; }
-.quest-status { font-size: 12px; color: #888; }
-.quest-progress-sm { font-size: 12px; color: #aaa; }
+.quest-status { font-size: 12px; color: var(--text-dimmer); }
+.quest-progress-sm { font-size: 12px; color: var(--text-dim); }
 .btn { padding: 4px 10px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
-.btn-accept { background: #1565c0; color: #fff; }
-.btn-accept:hover { background: #1976d2; }
-.btn-claim { background: #f0c040; color: #1a1a2e; font-weight: 600; padding: 8px 16px; font-size: 14px; }
-.btn-claim:hover { background: #f5d060; }
-.btn-claim-sm { background: #f0c040; color: #1a1a2e; font-weight: 600; }
-.btn-claim-sm:hover { background: #f5d060; }
+.btn-accept { background: var(--btn-primary); color: #fff; }
+.btn-accept:hover { background: var(--btn-primary-hover); }
+.btn-claim { background: var(--color-gold-warm); color: var(--bg-body); font-weight: 600; padding: 8px 16px; font-size: 14px; }
+.btn-claim:hover { background: var(--color-gold-hover); }
+.btn-claim-sm { background: var(--color-gold-warm); color: var(--bg-body); font-weight: 600; }
+.btn-claim-sm:hover { background: var(--color-gold-hover); }
 </style>

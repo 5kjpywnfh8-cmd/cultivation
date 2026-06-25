@@ -25,6 +25,22 @@ const lastResult = ref<CombatResult | null>(null);
 
 const autoCombat = computed(() => props.combatSystem.autoCombatEnabled);
 
+/** 最近战斗的怪物信息（含名称和血量） */
+const lastMonster = computed(() => props.combatSystem.lastCombatMonster);
+
+/** 当前倍速，同步到 state.settings */
+const combatSpeed = computed(() => props.state.settings.combatSpeed ?? 1);
+const maxSpeed = computed(() => {
+  if (props.state.realm.level >= 21) return 3; // 金丹期解锁3x
+  if (props.state.realm.level >= 11) return 2; // 筑基期解锁2x
+  return 1;
+});
+/** 各倍速的解锁提示 */
+const speedUnlocks: Record<number, string> = {
+  2: '筑基期解锁',
+  3: '金丹期解锁',
+};
+
 const playerHpPct = computed(() => {
   const { currentHp, hp } = props.state.stats;
   if (hp <= 0) return 0;
@@ -35,6 +51,11 @@ const combatLog = computed(() => props.combatSystem.combatLog.slice(0, 20));
 
 function toggleAutoCombat() {
   props.combatSystem.autoCombatEnabled = !props.combatSystem.autoCombatEnabled;
+}
+
+function setSpeed(s: number) {
+  if (s > maxSpeed.value) return;
+  props.state.settings.combatSpeed = s as 1 | 2 | 3;
 }
 
 function handleChallengeBoss(bossId: string) {
@@ -90,22 +111,40 @@ const bossList = computed(() => {
       <div class="combatant">
         <div class="hp-bar">
           <div class="hp-label">
-            <span>{{ lastResult ? '怪物' : '等待挑战...' }}</span>
-            <span v-if="lastResult">{{ lastResult.victory ? '已击败' : '战斗中' }}</span>
+            <span>{{ lastMonster ? lastMonster.name : '等待挑战...' }}</span>
+            <span v-if="lastMonster">{{ lastMonster.currentHp > 0 ? displayValue(lastMonster.currentHp) + ' / ' + displayValue(lastMonster.maxHp) : '已击败' }}</span>
           </div>
-          <div class="bar-track" v-if="lastResult">
-            <div class="bar-fill monster-fill" :style="{ width: lastResult.victory ? '0%' : '100%' }"></div>
+          <div class="bar-track">
+            <div
+              class="bar-fill monster-fill"
+              :style="{ width: lastMonster ? (lastMonster.currentHp / lastMonster.maxHp * 100) + '%' : '0%' }"
+            ></div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 自动战斗开关 -->
-    <div class="auto-combat">
-      <label>
+    <!-- 自动战斗开关 + 倍速 -->
+    <div class="combat-controls">
+      <label class="auto-combat-label">
         <input type="checkbox" :checked="autoCombat" @change="toggleAutoCombat" />
         自动战斗
       </label>
+      <div class="speed-group">
+        <span class="speed-label">倍速</span>
+        <button
+          v-for="s in [1, 2, 3]"
+          :key="s"
+          class="speed-btn"
+          :class="{ active: combatSpeed === s, locked: s > maxSpeed }"
+          :disabled="s > maxSpeed"
+          :title="s > maxSpeed ? speedUnlocks[s] : `${s}倍速`"
+          @click="setSpeed(s)"
+        >
+          {{ s }}x
+          <span v-if="s > maxSpeed" class="lock-icon">🔒</span>
+        </button>
+      </div>
     </div>
 
     <!-- Boss挑战 -->
@@ -148,18 +187,6 @@ const bossList = computed(() => {
       </div>
     </div>
 
-    <!-- 战斗日志 -->
-    <div class="combat-log">
-      <h3>战斗日志</h3>
-      <div class="log-list">
-        <div v-for="(msg, idx) in combatLog" :key="idx" class="log-entry">
-          {{ msg }}
-        </div>
-        <div v-if="combatLog.length === 0" class="empty-state">
-          暂无战斗记录
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -180,7 +207,7 @@ const bossList = computed(() => {
   gap: 12px;
   margin-bottom: 16px;
   padding: 12px;
-  background: #1a1a2e;
+  background: var(--bg-body);
   border-radius: 8px;
 }
 
@@ -191,26 +218,26 @@ const bossList = computed(() => {
 .vs-divider {
   font-size: 18px;
   font-weight: bold;
-  color: #ffd93d;
+  color: var(--color-warning);
   min-width: 30px;
   text-align: center;
 }
 
 .monster-fill {
-  background: linear-gradient(90deg, #ff4444, #ff6666);
+  background: linear-gradient(90deg, var(--quality-mythic), var(--color-danger-light));
 }
 
 .hp-label {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
-  color: #e0e0e0;
+  color: var(--text-light);
   margin-bottom: 6px;
 }
 
 .bar-track {
   height: 16px;
-  background: #2a2a4a;
+  background: var(--border-default);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -222,23 +249,72 @@ const bossList = computed(() => {
 }
 
 .hp-fill {
-  background: linear-gradient(90deg, #ff6b6b, #ff4444);
+  background: linear-gradient(90deg, var(--color-danger), var(--quality-mythic));
 }
 
-.auto-combat {
+.combat-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 16px;
-  font-size: 14px;
-  color: #e0e0e0;
 }
 
-.auto-combat input {
-  margin-right: 6px;
+.auto-combat-label {
+  font-size: 14px;
+  color: var(--text-light);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.speed-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.speed-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-right: 4px;
+}
+
+.speed-btn {
+  padding: 4px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.15s;
+  position: relative;
+}
+
+.speed-btn:hover:not(:disabled) {
+  background: var(--bg-info-strong);
+}
+
+.speed-btn.active {
+  background: var(--bg-success-strong);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.speed-btn.locked {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lock-icon {
+  font-size: 10px;
+  margin-left: 2px;
 }
 
 .boss-section h3,
 .combat-log h3 {
   font-size: 16px;
-  color: #e0e0e0;
+  color: var(--text-light);
   margin-bottom: 10px;
 }
 
@@ -250,7 +326,7 @@ const bossList = computed(() => {
 }
 
 .boss-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
   display: flex;
@@ -266,27 +342,27 @@ const bossList = computed(() => {
 
 .boss-name {
   font-size: 16px;
-  color: #ff9800;
+  color: var(--accent-orange);
   font-weight: bold;
 }
 
 .boss-kills {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .btn-boss {
   padding: 8px 20px;
-  background: #4a2a2a;
-  border: 1px solid #ff6b6b;
+  background: var(--bg-danger-strong);
+  border: 1px solid var(--color-danger);
   border-radius: 6px;
-  color: #ff6b6b;
+  color: var(--color-danger);
   cursor: pointer;
   font-size: 14px;
 }
 
 .btn-boss:hover:not(:disabled) {
-  background: #5a3a3a;
+  background: var(--bg-danger-stronger);
 }
 
 .btn-boss:disabled {
@@ -301,13 +377,13 @@ const bossList = computed(() => {
 }
 
 .combat-result.victory {
-  background: #1a3a2a;
-  border: 1px solid #6bcb77;
+  background: var(--bg-success);
+  border: 1px solid var(--color-success);
 }
 
 .combat-result.defeat {
-  background: #3a1a1a;
-  border: 1px solid #ff6b6b;
+  background: var(--bg-danger);
+  border: 1px solid var(--color-danger);
 }
 
 .combat-result h3 {
@@ -316,11 +392,11 @@ const bossList = computed(() => {
 }
 
 .combat-result.victory h3 {
-  color: #6bcb77;
+  color: var(--color-success);
 }
 
 .combat-result.defeat h3 {
-  color: #ff6b6b;
+  color: var(--color-danger);
 }
 
 .result-details {
@@ -328,30 +404,13 @@ const bossList = computed(() => {
   flex-wrap: wrap;
   gap: 12px;
   font-size: 14px;
-  color: #e0e0e0;
+  color: var(--text-light);
   margin-bottom: 6px;
 }
 
 .result-drops {
   font-size: 14px;
-  color: #ffd93d;
+  color: var(--color-warning);
 }
 
-.log-list {
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.log-entry {
-  font-size: 13px;
-  color: #8892b0;
-  padding: 4px 0;
-  border-bottom: 1px solid #2a2a4a;
-}
-
-.empty-state {
-  text-align: center;
-  padding: 16px;
-  color: #4a4a6a;
-}
 </style>

@@ -29,6 +29,7 @@ const QUALITY_COEFFICIENTS: Record<EquipmentQuality, number> = {
   epic: 2.2,
   legendary: 3.0,
   mythic: 4.0,
+  primordial: 5.0,
   ancient: 5.0,
   infinite: 10.0, // 基础值，实际按品质等级计算
 };
@@ -69,6 +70,7 @@ const SELL_PRICES: Record<EquipmentQuality, number> = {
   epic: 8000,
   legendary: 30000,
   mythic: 100000,
+  primordial: 300000,
   ancient: 500000,
   infinite: 2000000,
 };
@@ -210,6 +212,68 @@ export class EquipmentSystem implements GameSystem {
 
     // 触发事件
     this.events.emit('equipment:crafted', { equipment: { ...equipment } });
+
+    return equipment;
+  }
+
+  /**
+   * 生成随机装备（打怪掉落用）
+   *
+   * @param quality 品质字符串（common/fine/rare/epic/legendary/mythic）
+   * @param level 怪物等级，影响装备基础属性
+   * @returns 生成的装备，失败返回 null
+   */
+  generateRandomEquip(quality: string, level: number): Equipment | null {
+    // 随机选择部位
+    const slots: EquipmentSlot[] = ['weapon', 'helmet', 'armor', 'gauntlet', 'boot', 'talisman'];
+    const slot = slots[Math.floor(Math.random() * slots.length)];
+    if (!slot) return null;
+
+    // 部位名称映射
+    const slotNames: Record<EquipmentSlot, string> = {
+      weapon: '剑', helmet: '冠', armor: '甲',
+      gauntlet: '护手', boot: '靴', talisman: '符',
+    };
+
+    // 品质名称映射
+    const qualityNames: Record<string, string> = {
+      common: '凡品', fine: '良品', rare: '精品',
+      epic: '极品', legendary: '传说', mythic: '神话',
+    };
+
+    const validQuality = (quality in QUALITY_COEFFICIENTS ? quality : 'common') as EquipmentQuality;
+    const qualityName = qualityNames[quality] ?? '凡品';
+    const slotName = slotNames[slot];
+
+    const equipment: Equipment = {
+      id: this.generateId(),
+      templateId: `drop_${quality}_${level}`,
+      name: `${qualityName}${slotName}`,
+      slot,
+      quality: validQuality,
+      qualityLevel: 0,
+      enhanceLevel: 0,
+      affixes: [],
+      totalAffixSlots: 3,
+      sourcePlanet: undefined,
+      locked: false,
+      acquiredAt: Date.now(),
+    };
+
+    // 生成初始词条
+    if (this.affixSystem) {
+      this.affixSystem.generateAffixes(equipment, 3);
+    }
+
+    // 存入装备库
+    this.state.allEquipment[equipment.id] = equipment;
+
+    // 更新统计
+    this.state.stats_log.qualityEquipments[validQuality] =
+      (this.state.stats_log.qualityEquipments[validQuality] ?? 0) + 1;
+
+    // 触发事件
+    this.events.emit('equipment:dropped', { equipment: { ...equipment } });
 
     return equipment;
   }
@@ -395,9 +459,10 @@ export class EquipmentSystem implements GameSystem {
       // 强化系数（+50以上使用衰减公式，防止 Infinity）
       const decayLevel = 50;
       const decayRate = 0.05;
-      const enhanceCoeff = equip.enhanceLevel <= decayLevel
+      const rawCoeff = equip.enhanceLevel <= decayLevel
         ? Math.pow(1.25, equip.enhanceLevel)
         : Math.pow(1.25, decayLevel) * (1 + (equip.enhanceLevel - decayLevel) * decayRate);
+      const enhanceCoeff = Math.min(rawCoeff, Number.MAX_SAFE_INTEGER);
 
       equipAttack += Math.floor(stats.attack * enhanceCoeff);
       equipDefense += Math.floor(stats.defense * enhanceCoeff);
@@ -494,7 +559,7 @@ export class EquipmentSystem implements GameSystem {
     const decayCoeff = equip.enhanceLevel > decayLevel
       ? baseCoeff * (1 + (equip.enhanceLevel - decayLevel) * 0.05)
       : baseCoeff;
-    const enhanceCoeff = decayCoeff;
+    const enhanceCoeff = Math.min(decayCoeff, Number.MAX_SAFE_INTEGER);
 
     return {
       attack: Math.floor(stats.attack * enhanceCoeff),
@@ -502,6 +567,200 @@ export class EquipmentSystem implements GameSystem {
       hp: Math.floor(stats.hp * enhanceCoeff),
       enhanceCoeff,
     };
+  }
+
+  /**
+   * 计算单件装备战力
+   *
+   * 公式：(攻击×1.0 + 防御×0.8 + 生命×0.1) × (1 + 词条加成)
+   * 注：品质系数和强化系数已通过 getEquipmentStats → calculateEquipStats 体现
+   */
+  getEquipmentPower(equipmentId: string): number {
+    const equip = this.state.allEquipment[equipmentId];
+    if (!equip) return 0;
+    const stats = this.getEquipmentStats(equipmentId);
+    if (!stats) return 0;
+    const basePower = stats.attack * 1.0 + stats.defense * 0.8 + stats.hp * 0.1;
+    // 词条加成：累加攻击/防御/生命百分比词条
+    let affixBonus = 0;
+    for (const affix of equip.affixes) {
+      if (affix.isNegative) continue;
+      if (affix.type === 'atkPct' || affix.type === 'defPct' || affix.type === 'hpPct' || affix.type === 'allStats') {
+        affixBonus += affix.value;
+      }
+    }
+    return Math.floor(basePower * (1 + affixBonus));
+  }
+
+  /**
+   * 计算玩家总战力
+   */
+  getTotalPower(): { total: number; equipment: number; realm: number; skills: number } {
+    let equipmentPower = 0;
+    for (const eqId of Object.values(this.state.equippedGear)) {
+      if (eqId) equipmentPower += this.getEquipmentPower(eqId);
+    }
+
+    const realmPower = this.state.realm.level * 1000;
+    const skillCount = Object.values(this.state.skills).filter(s => s.status === 'learned').length;
+    const skillPower = skillCount * 500;
+
+    return {
+      total: equipmentPower + realmPower + skillPower,
+      equipment: equipmentPower,
+      realm: realmPower,
+      skills: skillPower,
+    };
+  }
+
+  // ==================== 装备进化系统 ====================
+
+  /** 进化材料配置 */
+  private static readonly EVOLUTION_MATERIALS: Record<string, {
+    name: string;
+    slot: string;
+    materials: Record<string, number>;
+  }> = {
+    evolution_weapon: {
+      name: '武器进化',
+      slot: 'weapon',
+      materials: { star_core_fragment: 5, chaos_origin: 1, daoYun: 10 },
+    },
+    evolution_armor: {
+      name: '护甲进化',
+      slot: 'armor',
+      materials: { star_core_fragment: 5, nether_stone: 1, daoYun: 10 },
+    },
+    evolution_talisman: {
+      name: '灵符进化',
+      slot: 'talisman',
+      materials: { star_core_fragment: 5, thunder_blood: 1, daoYun: 10 },
+    },
+    evolution_helmet: {
+      name: '头盔进化',
+      slot: 'helmet',
+      materials: { star_core_fragment: 5, life_essence: 1, daoYun: 10 },
+    },
+    evolution_boot: {
+      name: '灵靴进化',
+      slot: 'boot',
+      materials: { star_core_fragment: 5, evolution_essence: 1, daoYun: 10 },
+    },
+  };
+
+  /**
+   * 检查装备是否可进化（传说品质+进化材料）
+   */
+  canEvolve(equipmentId: string): boolean {
+    const equip = this.state.allEquipment[equipmentId];
+    if (!equip) return false;
+    if (equip.quality !== 'legendary') return false;
+
+    const evolutionConfig = Object.values(EquipmentSystem.EVOLUTION_MATERIALS)
+      .find(m => m.slot === equip.slot);
+    if (!evolutionConfig) return false;
+
+    // 检查材料
+    for (const [itemId, amount] of Object.entries(evolutionConfig.materials)) {
+      if (itemId === 'daoYun') {
+        if ((this.state.currency.daoYun ?? 0) < amount) return false;
+      } else {
+        const item = this.state.inventory.items[itemId];
+        if (!item || item.quantity < amount) return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * 进化装备（传说→神话，系数4.0）
+   */
+  evolve(equipmentId: string): { success: boolean; newQuality?: string } {
+    if (!this.canEvolve(equipmentId)) return { success: false };
+
+    const equip = this.state.allEquipment[equipmentId];
+    if (!equip) return { success: false };
+
+    const evolutionConfig = Object.values(EquipmentSystem.EVOLUTION_MATERIALS)
+      .find(m => m.slot === equip.slot);
+    if (!evolutionConfig) return { success: false };
+
+    // 消耗材料
+    for (const [itemId, amount] of Object.entries(evolutionConfig.materials)) {
+      if (itemId === 'daoYun') {
+        this.state.currency.daoYun -= amount;
+      } else {
+        const item = this.state.inventory.items[itemId];
+        if (item) {
+          item.quantity -= amount;
+          if (item.quantity <= 0) delete this.state.inventory.items[itemId];
+        }
+      }
+    }
+
+    // 进化装备
+    equip.quality = 'mythic';
+
+    // 重新计算属性（属性会根据品质自动计算）
+    this.recalculatePlayerStats();
+    this.events.emit('equipment:evolved', { equipmentId, newQuality: 'mythic' });
+
+    return { success: true, newQuality: 'mythic' };
+  }
+
+  /**
+   * 获取进化材料配置
+   */
+  getEvolutionMaterials(equipmentId: string): Record<string, number> | null {
+    const equip = this.state.allEquipment[equipmentId];
+    if (!equip) return null;
+
+    const evolutionConfig = Object.values(EquipmentSystem.EVOLUTION_MATERIALS)
+      .find(m => m.slot === equip.slot);
+    return evolutionConfig?.materials ?? null;
+  }
+
+  // ==================== 太古品质系统 ====================
+
+  /**
+   * 检查装备是否可升级为太古品质（三周目Boss掉落+进化）
+   */
+  canUpgradeToPrimordial(equipmentId: string): boolean {
+    const equip = this.state.allEquipment[equipmentId];
+    if (!equip) return false;
+    if (equip.quality !== 'mythic') return false;
+    if ((this.state.cycle?.currentCycle ?? 1) < 3) return false;
+
+    // 需要太古精华
+    const primordialEssence = this.state.inventory.items['primordial_essence'];
+    return (primordialEssence?.quantity ?? 0) >= 5;
+  }
+
+  /**
+   * 升级为太古品质（系数5.0）
+   */
+  upgradeToPrimordial(equipmentId: string): { success: boolean } {
+    if (!this.canUpgradeToPrimordial(equipmentId)) return { success: false };
+
+    const equip = this.state.allEquipment[equipmentId];
+    if (!equip) return { success: false };
+
+    // 消耗太古精华
+    const primordialEssence = this.state.inventory.items['primordial_essence'];
+    if (primordialEssence) {
+      primordialEssence.quantity -= 5;
+      if (primordialEssence.quantity <= 0) delete this.state.inventory.items['primordial_essence'];
+    }
+
+    // 升级装备
+    equip.quality = 'primordial';
+
+    // 重新计算属性（属性会根据品质自动计算）
+    this.recalculatePlayerStats();
+    this.events.emit('equipment:upgraded', { equipmentId, newQuality: 'primordial' });
+
+    return { success: true };
   }
 
   afterLoad(): void {

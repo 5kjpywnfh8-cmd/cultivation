@@ -16,18 +16,19 @@ import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, PlanetId } from '../core/GameState';
 import { getItemName } from '../utils/names';
+import { displayValue } from '../utils/ScientificNumber';
 
 /** 怪物模板 */
 interface MonsterTemplate {
   id: string;
   name: string;
   planet: string;
-  type: 'normal' | 'boss';
+  type: 'normal' | 'elite' | 'boss';
   race?: string;
   level: number;
   stats: { attack: number; defense: number; hp: number };
   skills: MonsterSkill[];
-  drops: Record<string, { min: number; max: number; chance?: number }>;
+  drops: Record<string, { min: number; max: number; chance?: number }> | Array<{ id: string; chance: number; min: number; max: number }>;
   refreshInterval?: number;
   unlockCondition?: { level: number };
 }
@@ -89,6 +90,14 @@ export class CombatSystem implements GameSystem {
   /** 天道致死免疫冷却时间戳 */
   private deathImmunityCooldown = 0;
 
+  /** 最后一次战斗的怪物信息（供 UI 读取怪物血条） */
+  lastCombatMonster: {
+    name: string;
+    maxHp: number;
+    currentHp: number;
+    isBoss: boolean;
+  } | null = null;
+
   constructor(
     state: PlayerState,
     events: EventBus,
@@ -103,14 +112,17 @@ export class CombatSystem implements GameSystem {
 
   /**
    * 每帧更新：自动战斗
+   * 倍速仅影响自动战斗结算频率（Boss战不受影响）
    */
   update(dt: number): void {
     if (!this.autoCombatEnabled) return;
     if (this.currentCombat) return; // 已有战斗进行中
 
+    const speed = this.state.settings.combatSpeed ?? 1;
     this.autoCombatTimer += dt;
-    if (this.autoCombatTimer >= 1) {
-      this.autoCombatTimer -= 1;
+    const threshold = 1 / speed;
+    if (this.autoCombatTimer >= threshold) {
+      this.autoCombatTimer -= threshold;
       this.processAutoCombat();
     }
   }
@@ -127,20 +139,25 @@ export class CombatSystem implements GameSystem {
     const monster = monsters[Math.floor(Math.random() * monsters.length)];
     if (!monster) return;
 
+    // 设置当前怪物信息供 UI 显示
+    this.lastCombatMonster = {
+      name: monster.name,
+      maxHp: monster.stats.hp,
+      currentHp: monster.stats.hp,
+      isBoss: monster.type === 'boss',
+    };
+
     // 执行战斗
     const result = this.executeCombat(monster);
+
+    // 更新怪物血条最终状态
+    if (this.lastCombatMonster) {
+      this.lastCombatMonster.currentHp = result.victory ? 0 : Math.floor(monster.stats.hp * 0.5);
+    }
 
     if (result.victory) {
       // 处理掉落
       this.processDrops(result.drops);
-      this.events.emit('combat:victory', {
-        targetId: monster.id,
-        drops: result.drops,
-      });
-    } else {
-      this.events.emit('combat:defeat', {
-        targetId: monster.id,
-      });
     }
   }
 
@@ -182,14 +199,32 @@ export class CombatSystem implements GameSystem {
       monsterHp -= playerDamage.damage;
       totalDamageDealt += playerDamage.damage;
 
+      // 战斗日志：玩家攻击
+      this.addLog(playerDamage.isCrit
+        ? `暴击！对 ${monster.name} 造成 ${displayValue(playerDamage.damage)} 伤害`
+        : `攻击 ${monster.name}，造成 ${displayValue(playerDamage.damage)} 伤害`);
+      this.events.emit('combat:damage', {
+        damage: playerDamage.damage,
+        isCrit: playerDamage.isCrit,
+        target: monster.name,
+        source: 'player',
+      });
+
       if (monsterHp <= 0) {
         // 玩家胜利
-        const drops = this.rollDrops(monster.drops);
+        const drops = this.rollEnhancedDrops(monster.drops, monster.type, monster.level);
         this.state.combat.totalKills += 1;
         if (playerDamage.isCrit) this.state.combat.totalCrits += 1;
 
         // 战斗胜利后恢复生命（简化处理）
         this.state.stats.currentHp = this.state.stats.hp;
+
+        this.addLog(`击败 ${monster.name}！`);
+        this.events.emit('combat:victory', {
+          targetId: monster.id,
+          targetName: monster.name,
+          drops,
+        });
 
         return {
           victory: true,
@@ -215,11 +250,22 @@ export class CombatSystem implements GameSystem {
       const effectiveDodge = this.applyCap(playerStats.dodgeRate, 0.25, 0.50);
       if (Math.random() < effectiveDodge) {
         this.state.combat.totalDodges += 1;
+        this.addLog(`闪避了 ${monster.name} 的攻击！`);
+        this.events.emit('combat:dodge', { target: monster.name });
         continue;
       }
 
       playerHp -= monsterDamage.damage;
       totalDamageTaken += monsterDamage.damage;
+
+      // 战斗日志：怪物攻击
+      this.addLog(`${monster.name} 攻击你，造成 ${displayValue(monsterDamage.damage)} 伤害`);
+      this.events.emit('combat:damage', {
+        damage: monsterDamage.damage,
+        isCrit: monsterDamage.isCrit,
+        target: 'player',
+        source: monster.name,
+      });
 
       if (playerHp <= 0) {
         // 天道6件致死免疫：每10分钟触发一次
@@ -231,6 +277,11 @@ export class CombatSystem implements GameSystem {
 
         // 玩家失败，恢复生命
         this.state.stats.currentHp = this.state.stats.hp;
+        this.addLog(`被 ${monster.name} 击败...`);
+        this.events.emit('combat:defeat', {
+          targetId: monster.id,
+          targetName: monster.name,
+        });
 
         return {
           victory: false,
@@ -245,6 +296,11 @@ export class CombatSystem implements GameSystem {
 
     // 超过回合数，视为失败，恢复生命
     this.state.stats.currentHp = this.state.stats.hp;
+    this.addLog(`未能在规定回合内击败 ${monster.name}...`);
+    this.events.emit('combat:defeat', {
+      targetId: monster.id,
+      targetName: monster.name,
+    });
     return {
       victory: false,
       damageDealt: totalDamageDealt,
@@ -382,6 +438,49 @@ export class CombatSystem implements GameSystem {
   }
 
   /**
+   * 增强掉落判定（含装备品质掉落）
+   */
+  private rollEnhancedDrops(
+    drops: Record<string, { min: number; max: number; chance?: number }>,
+    monsterType: 'normal' | 'boss',
+    monsterLevel: number,
+  ): Record<string, number> {
+    const result = this.rollDrops(drops);
+
+    // 装备掉落概率（普通30%，Boss80%）
+    const equipChances = { normal: 0.30, boss: 0.80 };
+    // 品质权重（普通偏向白色，Boss偏向蓝色/紫色）
+    const qualityWeights = {
+      normal: { common: 70, fine: 25, rare: 5 },
+      boss: { common: 10, fine: 25, rare: 35, epic: 25, legendary: 5 },
+    };
+
+    if (Math.random() < equipChances[monsterType]) {
+      // 随机装备品质
+      const weights = qualityWeights[monsterType];
+      const total = Object.values(weights).reduce((a, b) => a + b, 0);
+      let roll = Math.random() * total;
+      let quality = 'common';
+      for (const [q, w] of Object.entries(weights)) {
+        roll -= w;
+        if (roll <= 0) {
+          quality = q;
+          break;
+        }
+      }
+      // 装备掉落标记，由 processDrops 处理生成实际装备
+      result[`equip_${quality}_${monsterLevel}`] = 1;
+    }
+
+    // Boss额外掉落功法残页（50%概率，1-3个）
+    if (monsterType === 'boss' && Math.random() < 0.50) {
+      result['skill_fragment'] = 1 + Math.floor(Math.random() * 3);
+    }
+
+    return result;
+  }
+
+  /**
    * 处理掉落物
    */
   private processDrops(drops: Record<string, number>): void {
@@ -392,6 +491,13 @@ export class CombatSystem implements GameSystem {
       } else if (itemId === 'spiritStones') {
         this.state.currency.spiritStones += amount;
         this.state.stats_log.totalSpiritStonesEarned += amount;
+      } else if (itemId.startsWith('equip_')) {
+        // 装备掉落：解析品质和等级，触发装备生成事件
+        // 格式：equip_{quality}_{level}
+        const parts = itemId.split('_');
+        const quality = parts[1] ?? 'common';
+        const level = parseInt(parts[2] ?? '1', 10);
+        this.events.emit('combat:equipDrop', { quality, level, count: amount });
       } else {
         // 添加到背包
         const existing = this.state.inventory.items[itemId];
@@ -429,7 +535,7 @@ export class CombatSystem implements GameSystem {
       return null; // 还在冷却中
     }
 
-    // 执行Boss战
+    // 执行Boss战（事件已在 executeCombat 内发射）
     const result = this.executeCombat(boss);
 
     if (result.victory) {
@@ -450,17 +556,6 @@ export class CombatSystem implements GameSystem {
         this.state.currency.daoYun += daoYunDrop;
         result.drops['daoYun'] = daoYunDrop;
       }
-
-      this.events.emit('combat:victory', {
-        targetId: bossId,
-        drops: result.drops,
-        isBoss: true,
-      });
-    } else {
-      this.events.emit('combat:defeat', {
-        targetId: bossId,
-        isBoss: true,
-      });
     }
 
     return result;

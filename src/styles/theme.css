@@ -1,0 +1,210 @@
+/**
+ * 星渊仙途 - 统一主题配色
+ *
+ * 修仙 + 科幻风格：深蓝底色 + 金色强调 + 星辰粒子
+ * 所有组件应使用这些 CSS 变量而非硬编码颜色值。
+ */
+
+:root {
+  /* ===== 背景色 ===== */
+  --bg-body: #1a1a2e;
+  --bg-content: #0f0f23;
+  --bg-header: #16213e;
+  --bg-card: #1e2a4a;
+  --bg-card-hover: #253a5a;
+  --bg-card-alt: #252540;
+  --bg-input: #0f0f23;
+  --bg-overlay: rgba(0, 0, 0, 0.7);
+  --bg-deep: #0a0a1a;
+
+  /* ===== 强调色 ===== */
+  --accent-primary: #4A90E2;    /* 主强调（星蓝） */
+  --accent-gold: #F1C40F;       /* 金币/星币 */
+  --accent-purple: #9B59B6;     /* 道韵/稀有 */
+  --accent-blue: #4a9eff;       /* 信息/链接 */
+  --accent-orange: #ff9800;     /* 警告 */
+  --accent-cyan: #64ffda;       /* 高亮/特殊操作 */
+
+  /* ===== 文字色 ===== */
+  --text-primary: #ECF0F1;
+  --text-secondary: #8892b0;
+  --text-muted: #555555;
+  --text-inverse: #1a1a2e;
+  --text-light: #e0e0e0;
+  --text-highlight: #e0e0ff;
+  --text-dim: #aaaaaa;
+  --text-dimmer: #888888;
+  --text-dimmest: #666666;
+
+  /* ===== 边框色 ===== */
+  --border-default: #2a2a4a;
+  --border-focus: #4A90E2;
+  --border-danger: #ff6b6b;
+  --border-subtle: #333333;
+  --border-strong: #444444;
+  --border-alt: #4a4a6a;
+  --border-success: #4a6a4a;
+  --border-success-alt: #6a8a6a;
+
+  /* ===== 状态色 ===== */
+  --color-success: #6bcb77;
+  --color-success-light: #80ff80;
+  --color-danger: #ff6b6b;
+  --color-danger-light: #ff8080;
+  --color-warning: #ffd93d;
+  --color-info: #4a9eff;
+  --color-heal: #4ecdc4;
+
+  /* ===== 状态背景色 ===== */
+  --bg-success: #1a3a2a;
+  --bg-success-strong: #2a4a3a;
+  --bg-success-stronger: #3a5a4a;
+  --bg-success-accent: #4a8a4a;
+  --bg-success-accent-hover: #5a9a5a;
+  --bg-danger: #3a1a1a;
+  --bg-danger-strong: #4a2a2a;
+  --bg-danger-stronger: #5a3a3a;
+  --bg-danger-deep: #5a0000;
+  --bg-warning: #3a3a1a;
+  --bg-warning-strong: #4a3a2a;
+  --bg-warning-deep: #5a3a00;
+  --bg-info: #1a2a3a;
+  --bg-info-strong: #2a3a5a;
+
+  /* ===== 金色系列 ===== */
+  --color-gold: #ffd700;
+  --color-gold-light: #ffd93d;
+  --color-gold-warm: #f0c040;
+  --color-gold-hover: #f5d060;
+  --color-gold-bright: #ffed4a;
+  --bg-gold: #4a3a00;
+  --border-gold: #8a6a00;
+
+  /* ===== 蓝色系列 ===== */
+  --accent-blue-light: #90caf9;
+
+  /* ===== 防御/辅助色 ===== */
+  --color-mana: #8080ff;
+  --color-purity: #ffff80;
+  --color-lime: #8bc34a;
+
+  /* ===== 按钮色 ===== */
+  --btn-primary: #1565c0;
+  --btn-primary-hover: #1976d2;
+  --btn-green: #2e7d32;
+  --btn-green-hover: #388e3c;
+  --btn-gold: #f0c040;
+  --btn-gold-hover: #f5d060;
+
+  /* ===== 装备品质色 ===== */
+  --quality-common: #aaaaaa;
+  --quality-fine: #6bcb77;
+  --quality-rare: #4a9eff;
+  --quality-epic: #c084fc;
+  --quality-legendary: #ff9800;
+  --quality-mythic: #ff4444;
+  --quality-primordial: #e91e63;
+  --quality-ancient: #ffd700;
+  --quality-infinite: #00ffff;
+
+  /* ===== 圆角 ===== */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* ===== 间距 ===== */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+
+  /* ===== 字号 ===== */
+  --font-xs: 11px;
+  --font-sm: 12px;
+  --font-md: 14px;
+  --font-lg: 16px;
+  --font-xl: 20px;
+  --font-xxl: 24px;
+
+  /* ===== 阴影 ===== */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
+
+  /* ===== 过渡 ===== */
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.2s ease;
+  --transition-slow: 0.3s ease;
+}
+
+/* ===== 全局基础样式 ===== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Microsoft YaHei', sans-serif;
+  background: var(--bg-body);
+  color: var(--text-primary);
+  font-size: var(--font-md);
+  line-height: 1.5;
+}
+
+/* 滚动条样式 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-content);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* 通用按钮样式 */
+button {
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  transition: all var(--transition-normal);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 通用输入框样式 */
+input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-sm);
+  transition: border-color var(--transition-fast);
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+/* 选中文字颜色 */
+::selection {
+  background: rgba(74, 144, 226, 0.3);
+  color: #fff;
+}

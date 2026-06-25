@@ -347,6 +347,134 @@ export class BossSystem implements GameSystem {
     return Math.min(afterSoftCap, hardCap);
   }
 
+  // ==================== 隐藏Boss系统 ====================
+
+  /** 隐藏Boss配置 */
+  private static readonly HIDDEN_BOSSES: Record<string, {
+    name: string;
+    planetId: string;
+    trigger: (state: PlayerState) => boolean;
+    stats: { hp: number; attack: number; defense: number };
+    drops: Record<string, number>;
+  }> = {
+    hidden_mineral_god: {
+      name: '矿脉之神',
+      planetId: 'planet_1',
+      trigger: (state) => {
+        // 连续击杀10次矿脉Boss不死亡
+        const killCount = state.combat.bossKillCounts['boss_planet_1'] ?? 0;
+        return killCount >= 10;
+      },
+      stats: { hp: 5000000, attack: 150000, defense: 80000 },
+      drops: { mythic_blueprint_1: 1, star_core_fragment: 5, spiritStones: 1000 },
+    },
+    hidden_vine_queen: {
+      name: '万藤女皇',
+      planetId: 'planet_2',
+      trigger: (state) => {
+        // 种满12块灵田（累计算所有星球）
+        let farmCount = 0;
+        for (const planet of Object.values(state.planets)) {
+          farmCount += planet.farmPlots?.length ?? 0;
+        }
+        return farmCount >= 12;
+      },
+      stats: { hp: 6000000, attack: 180000, defense: 90000 },
+      drops: { mythic_blueprint_2: 1, chaos_origin: 3, spiritStones: 1500 },
+    },
+    hidden_undead_king: {
+      name: '冥王真身',
+      planetId: 'planet_3',
+      trigger: (state) => {
+        // 收集100幽冥火
+        const ghostFire = state.inventory.items['ghost_fire']?.quantity ?? 0;
+        return ghostFire >= 100;
+      },
+      stats: { hp: 7000000, attack: 200000, defense: 100000 },
+      drops: { mythic_blueprint_3: 1, nether_stone: 3, spiritStones: 2000 },
+    },
+    hidden_thunder_god: {
+      name: '雷神本尊',
+      planetId: 'planet_4',
+      trigger: (state) => {
+        // 使用雷属性技能100次
+        const thunderUses = state.stats_log?.thunderSkillUses ?? 0;
+        return thunderUses >= 100;
+      },
+      stats: { hp: 8000000, attack: 250000, defense: 120000 },
+      drops: { mythic_blueprint_4: 1, thunder_blood: 3, spiritStones: 2500 },
+    },
+    hidden_chaos_lord: {
+      name: '混沌之主',
+      planetId: 'planet_5',
+      trigger: (state) => {
+        // 通关五周目
+        return (state.cycle?.currentCycle ?? 1) >= 5;
+      },
+      stats: { hp: 10000000, attack: 300000, defense: 150000 },
+      drops: { mythic_blueprint_5: 1, life_essence: 3, daoYun: 50, spiritStones: 5000 },
+    },
+  };
+
+  /**
+   * 获取所有隐藏Boss状态
+   */
+  getHiddenBosses(): Array<{
+    id: string;
+    name: string;
+    planetId: string;
+    unlocked: boolean;
+    defeated: boolean;
+  }> {
+    return Object.entries(BossSystem.HIDDEN_BOSSES).map(([id, config]) => ({
+      id,
+      name: config.name,
+      planetId: config.planetId,
+      unlocked: config.trigger(this.state),
+      defeated: (this.state.combat.bossKillCounts[id] ?? 0) > 0,
+    }));
+  }
+
+  /**
+   * 检查隐藏Boss是否可挑战
+   */
+  canChallengeHiddenBoss(bossId: string): boolean {
+    const config = BossSystem.HIDDEN_BOSSES[bossId];
+    if (!config) return false;
+    return config.trigger(this.state);
+  }
+
+  /**
+   * 挑战隐藏Boss
+   */
+  challengeHiddenBoss(bossId: string): boolean {
+    const config = BossSystem.HIDDEN_BOSSES[bossId];
+    if (!config || !config.trigger(this.state)) return false;
+
+    this.currentBattle = {
+      bossId,
+      currentHp: config.stats.hp,
+      maxHp: config.stats.hp,
+      attack: config.stats.attack,
+      defense: config.stats.defense,
+      skillCooldowns: {},
+      enrageTriggered: false,
+      startTime: Date.now(),
+      charging: false,
+      weakenedUntil: 0,
+    };
+
+    this.events.emit('combat:bossStart', { bossId, bossName: config.name, isHidden: true });
+    return true;
+  }
+
+  /**
+   * 获取隐藏Boss掉落
+   */
+  getHiddenBossDrops(bossId: string): Record<string, number> {
+    return BossSystem.HIDDEN_BOSSES[bossId]?.drops ?? {};
+  }
+
   reset(): void {
     this.currentBattle = null;
   }

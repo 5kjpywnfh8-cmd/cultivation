@@ -61,13 +61,13 @@ function updatePosition(e: MouseEvent) {
 
 .tooltip-title {
   font-weight: bold;
-  color: #e0e0ff;
+  color: var(--text-highlight);
   margin-bottom: 4px;
   font-size: 13px;
 }
 
 .tooltip-desc {
-  color: #a0a0c0;
+  color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.4;
   margin-bottom: 4px;
@@ -80,13 +80,13 @@ function updatePosition(e: MouseEvent) {
 }
 
 .tooltip-stat {
-  color: #80ff80;
+  color: var(--color-success-light);
   font-size: 12px;
   line-height: 1.5;
 }
 
 .tooltip-usage {
-  color: #ffcc00;
+  color: var(--color-gold);
   font-size: 11px;
   font-style: italic;
   border-top: 1px solid rgba(100, 150, 255, 0.2);

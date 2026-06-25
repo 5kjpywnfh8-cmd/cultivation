@@ -88,7 +88,7 @@ function formatNumber(n: number): string {
 
 .locked-state {
   text-align: center;
-  color: #888;
+  color: var(--text-dimmer);
   padding: 40px;
 }
 
@@ -102,48 +102,48 @@ function formatNumber(n: number): string {
   flex: 1;
   text-align: center;
   padding: 10px;
-  background: #1a1a2a;
+  background: var(--bg-body);
   border-radius: 8px;
 }
 
 .status-item .label {
   display: block;
   font-size: 11px;
-  color: #888;
+  color: var(--text-dimmer);
   margin-bottom: 4px;
 }
 
 .status-item .value {
   font-size: 18px;
   font-weight: bold;
-  color: #ffcc00;
+  color: var(--color-gold);
 }
 
 .next-floor {
   padding: 12px;
-  background: #1a2a1a;
-  border: 1px solid #4a6a4a;
+  background: var(--bg-success);
+  border: 1px solid var(--border-success);
   border-radius: 8px;
   margin-bottom: 12px;
 }
 
 .next-floor h4 {
   margin: 0 0 8px;
-  color: #80ff80;
+  color: var(--color-success-light);
 }
 
 .monster-stats {
   display: flex;
   gap: 12px;
   font-size: 12px;
-  color: #aaa;
+  color: var(--text-dim);
   margin-bottom: 10px;
 }
 
 .btn-challenge {
   width: 100%;
   padding: 10px;
-  background: #4a8a4a;
+  background: var(--bg-success-accent);
   color: #fff;
   border: none;
   border-radius: 6px;
@@ -153,18 +153,18 @@ function formatNumber(n: number): string {
 }
 
 .btn-challenge:hover {
-  background: #5a9a5a;
+  background: var(--bg-success-accent-hover);
 }
 
 .reward-preview {
   padding: 10px;
-  background: #2a2a1a;
+  background: var(--bg-warning);
   border-radius: 6px;
 }
 
 .reward-preview h4 {
   margin: 0 0 6px;
-  color: #ffcc00;
+  color: var(--color-gold);
   font-size: 13px;
 }
 
@@ -173,6 +173,6 @@ function formatNumber(n: number): string {
   flex-wrap: wrap;
   gap: 8px;
   font-size: 12px;
-  color: #aaa;
+  color: var(--text-dim);
 }
 </style>

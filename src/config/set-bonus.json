@@ -1,12 +1,15 @@
 {
   "_comment": "套装效果配置表 - 数据源：04-装备系统.md 第六节",
-  "version": 1,
+  "version": 2,
   "setBonuses": {
     "xuantie": {
       "id": "xuantie",
       "name": "玄铁套装",
       "realm": "练气期",
+      "unlockCondition": { "level": 1 },
       "blueprintSource": { "shop": 1000, "currency": "starCoins" },
+      "craftCost": { "iron_ore": 20, "copper_ore": 15, "starCoins": 1000 },
+      "craftTime": 30,
       "pieces": {
         "2": { "atkPct": 0.10, "defPct": 0.10 },
         "4": { "hpPct": 0.20, "gatherSpeed": 0.15 },
@@ -17,7 +20,10 @@
       "id": "hejin",
       "name": "合金套装",
       "realm": "筑基期",
+      "unlockCondition": { "level": 11 },
       "blueprintSource": { "shop": 8000, "currency": "starCoins" },
+      "craftCost": { "alloy_ingot": 15, "refined_iron": 10, "starCoins": 8000 },
+      "craftTime": 60,
       "pieces": {
         "2": { "atkPct": 0.12, "defPct": 0.12 },
         "4": { "hpPct": 0.25, "critRate": 0.03 },
@@ -28,7 +34,10 @@
       "id": "youming",
       "name": "幽冥套装",
       "realm": "金丹期",
+      "unlockCondition": { "level": 21 },
       "blueprintSource": { "shop": 30000, "currency": "starCoins", "bossDrop": { "boss": "冥王守卫", "rate": 0.10 } },
+      "craftCost": { "youming_alloy": 12, "soul_stone": 8, "starCoins": 30000 },
+      "craftTime": 120,
       "pieces": {
         "2": { "atkPct": 0.15, "defPct": 0.15 },
         "4": { "hpPct": 0.30, "critDmg": 0.15, "penetration": 0.05 },
@@ -39,7 +48,10 @@
       "id": "tianjing",
       "name": "天晶套装",
       "realm": "元婴期",
+      "unlockCondition": { "level": 31 },
       "blueprintSource": { "shop": 100000, "currency": "starCoins", "spiritStones": 25, "bossDrop": { "boss": "雷狱天君", "rate": 0.30 } },
+      "craftCost": { "refined_alloy": 10, "sky_crystal": 6, "starCoins": 100000 },
+      "craftTime": 180,
       "pieces": {
         "2": { "atkPct": 0.18, "defPct": 0.18 },
         "4": { "hpPct": 0.35, "critRate": 0.05, "critDmg": 0.20 },
@@ -50,7 +62,10 @@
       "id": "hundun",
       "name": "混沌套装",
       "realm": "化神期",
+      "unlockCondition": { "level": 41 },
       "blueprintSource": { "shop": 500000, "currency": "starCoins", "spiritStones": 40, "bossDrop": { "boss": "混沌主宰", "rate": 0.25 } },
+      "craftCost": { "hundun_alloy": 8, "chaos_stone": 5, "starCoins": 500000 },
+      "craftTime": 300,
       "pieces": {
         "2": { "atkPct": 0.20, "defPct": 0.20 },
         "4": { "hpPct": 0.40, "critRate": 0.08, "penetration": 0.10 },
@@ -61,7 +76,10 @@
       "id": "tiandao",
       "name": "天道套装",
       "realm": "渡劫期",
+      "unlockCondition": { "level": 51 },
       "blueprintSource": { "tribulationClear": true },
+      "craftCost": { "equipment_core": 5, "daoYun": 10, "starCoins": 2000000 },
+      "craftTime": 600,
       "pieces": {
         "2": { "atkPct": 0.25, "defPct": 0.25 },
         "4": { "hpPct": 0.50, "critRate": 0.10, "critDmg": 0.30, "penetration": 0.15 },

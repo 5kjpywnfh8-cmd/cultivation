@@ -107,8 +107,8 @@ function handleClose() {
 }
 
 .admin-panel {
-  background: #1a1a2e;
-  border: 2px solid #ff6b6b;
+  background: var(--bg-body);
+  border: 2px solid var(--color-danger);
   border-radius: 12px;
   width: 500px;
   max-width: 90vw;
@@ -123,24 +123,24 @@ function handleClose() {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-bottom: 1px solid #2a2a4a;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .admin-header h2 {
-  color: #ff6b6b;
+  color: var(--color-danger);
   font-size: 18px;
 }
 
 .btn-close {
   background: none;
   border: none;
-  color: #8892b0;
+  color: var(--text-secondary);
   font-size: 20px;
   cursor: pointer;
 }
 
 .btn-close:hover {
-  color: #ff6b6b;
+  color: var(--color-danger);
 }
 
 .category-tabs {
@@ -148,24 +148,24 @@ function handleClose() {
   gap: 4px;
   padding: 12px 16px;
   overflow-x: auto;
-  border-bottom: 1px solid #2a2a4a;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .category-tab {
   padding: 6px 12px;
-  background: #2a2a4a;
-  border: 1px solid #3a3a5a;
+  background: var(--border-default);
+  border: 1px solid var(--border-alt);
   border-radius: 6px;
-  color: #8892b0;
+  color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
   font-size: 13px;
 }
 
 .category-tab.active {
-  background: #ff6b6b;
+  background: var(--color-danger);
   color: #fff;
-  border-color: #ff6b6b;
+  border-color: var(--color-danger);
 }
 
 .command-list {
@@ -178,7 +178,7 @@ function handleClose() {
 }
 
 .command-item {
-  background: #1e2a4a;
+  background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
   display: flex;
@@ -196,48 +196,48 @@ function handleClose() {
 
 .command-name {
   font-size: 14px;
-  color: #e0e0e0;
+  color: var(--text-light);
   font-weight: bold;
 }
 
 .command-desc {
   font-size: 12px;
-  color: #8892b0;
+  color: var(--text-secondary);
 }
 
 .btn-execute {
   padding: 6px 16px;
-  background: #2a4a3a;
-  border: 1px solid #64ffda;
+  background: var(--bg-success-strong);
+  border: 1px solid var(--accent-cyan);
   border-radius: 4px;
-  color: #64ffda;
+  color: var(--accent-cyan);
   cursor: pointer;
   font-size: 13px;
   white-space: nowrap;
 }
 
 .btn-execute:hover {
-  background: #3a5a4a;
+  background: var(--bg-success-stronger);
 }
 
 .btn-execute.danger {
-  background: #4a2a2a;
-  border-color: #ff6b6b;
-  color: #ff6b6b;
+  background: var(--bg-danger-strong);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .btn-execute.danger:hover {
-  background: #5a3a3a;
+  background: var(--bg-danger-stronger);
 }
 
 .admin-footer {
   padding: 12px 16px;
-  border-top: 1px solid #2a2a4a;
+  border-top: 1px solid var(--border-default);
   text-align: center;
 }
 
 .admin-hint {
   font-size: 12px;
-  color: #4a4a6a;
+  color: var(--border-alt);
 }
 </style>

@@ -30,6 +30,7 @@ export type EquipmentQuality =
   | 'epic'
   | 'legendary'
   | 'mythic'
+  | 'primordial'
   | 'ancient'
   | 'infinite';
 
@@ -427,6 +428,7 @@ export interface GameStats {
   uniqueMaterialsCollected: number;
   totalAreasExplored: number;
   areasExploredPerPlanet: Record<string, number>;
+  thunderSkillUses: number;
 }
 
 // ==================== 设置 ====================
@@ -517,6 +519,32 @@ export interface PlayerState {
   dailyQuest: {
     streak: number;
     lastRefreshDate: string;
+  };
+
+  // 成就系统持久化（由 AchievementSystem beforeSave/afterLoad 管理）
+  _achievements?: Record<string, { progress: number; stage: number; completed: boolean }>;
+  _titles?: Record<string, { unlocked: boolean; equipped: boolean }>;
+  _equippedTitle?: string | null;
+  /** 追踪的成就ID列表（最多3个） */
+  _trackedAchievementIds?: string[];
+
+  // 随机星球系统持久化（由 RandomPlanetSystem beforeSave/afterLoad 管理）
+  _randomPlanets?: {
+    discoveredPlanets: Array<{
+      id: string;
+      name: string;
+      terrainId: string;
+      resourceId: string;
+      monsterIds: string[];
+      discoveredAt: number;
+      explored: boolean;
+      width: number;
+      height: number;
+      seed: number;
+    }>;
+    explorePoints: number;
+    nextAutoDiscoverAt: number;
+    lastExplorePointRegen: number;
   };
 
   // 其他
@@ -743,7 +771,7 @@ export function createNewPlayerState(): PlayerState {
       consecutiveLoginDays: 0, skillKillCount: 0,
       killByType: {}, noHitBossKills: 0, speedKillBoss: 0, fastestDungeonClear: 999999,
       uniqueEquipmentsCollected: 0, qualityEquipments: {}, setsCompleted: 0, uniqueMaterialsCollected: 0,
-      totalAreasExplored: 0, areasExploredPerPlanet: {},
+      totalAreasExplored: 0, areasExploredPerPlanet: {}, thunderSkillUses: 0,
       gameCompleted: false,
     },
 

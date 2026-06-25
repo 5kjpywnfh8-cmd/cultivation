@@ -124,29 +124,29 @@ function formatTime(seconds: number): string {
   gap: 8px;
   margin-bottom: 12px;
   padding: 8px;
-  background: #1a1a2a;
+  background: var(--bg-body);
   border-radius: 6px;
 }
 
 .streak-label {
-  color: #aaa;
+  color: var(--text-dim);
   font-size: 12px;
 }
 
 .streak-count {
   font-weight: bold;
-  color: #ffcc00;
+  color: var(--color-gold);
   font-size: 14px;
 }
 
 .next-reward {
   margin-left: auto;
-  color: #888;
+  color: var(--text-dimmer);
   font-size: 11px;
 }
 
 .next-reward.complete {
-  color: #80ff80;
+  color: var(--color-success-light);
 }
 
 .quest-card {
@@ -155,13 +155,13 @@ function formatTime(seconds: number): string {
   gap: 10px;
   padding: 10px;
   margin-bottom: 6px;
-  background: #1a1a2a;
+  background: var(--bg-body);
   border-radius: 6px;
-  border: 1px solid #333;
+  border: 1px solid var(--border-subtle);
 }
 
 .quest-card.completed {
-  border-color: #4a6a4a;
+  border-color: var(--border-success);
 }
 
 .quest-card.claimed {
@@ -174,19 +174,19 @@ function formatTime(seconds: number): string {
 
 .quest-name {
   font-weight: bold;
-  color: #e0e0ff;
+  color: var(--text-highlight);
   font-size: 13px;
 }
 
 .quest-desc {
-  color: #888;
+  color: var(--text-dimmer);
   font-size: 11px;
   margin-top: 2px;
 }
 
 .progress-bar {
   height: 4px;
-  background: #333;
+  background: var(--border-subtle);
   border-radius: 2px;
   margin-top: 4px;
   overflow: hidden;
@@ -194,13 +194,13 @@ function formatTime(seconds: number): string {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #4a8a4a, #80ff80);
+  background: linear-gradient(90deg, var(--bg-success-accent), var(--color-success-light));
   transition: width 0.3s;
 }
 
 .progress-text {
   font-size: 10px;
-  color: #666;
+  color: var(--text-dimmest);
   margin-top: 2px;
   display: block;
 }
@@ -212,7 +212,7 @@ function formatTime(seconds: number): string {
 
 .reward-item {
   font-size: 12px;
-  color: #aaa;
+  color: var(--text-dim);
 }
 
 .btn {
@@ -224,24 +224,24 @@ function formatTime(seconds: number): string {
 }
 
 .btn-claim {
-  background: #4a8a4a;
+  background: var(--bg-success-accent);
   color: #fff;
 }
 
 .btn-abandon {
-  background: #5a3a3a;
-  color: #ff8080;
+  background: var(--bg-danger-stronger);
+  color: var(--color-danger-light);
 }
 
 .claimed-badge {
-  color: #666;
+  color: var(--text-dimmest);
   font-size: 11px;
 }
 
 .refresh-info {
   margin-top: 12px;
   text-align: center;
-  color: #666;
+  color: var(--text-dimmest);
   font-size: 11px;
 }
 </style>

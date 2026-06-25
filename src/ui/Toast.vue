@@ -113,47 +113,47 @@ function typeIcon(type: ToastItem['type']): string {
 
 /* 类型样式 */
 .toast-info {
-  background: #1e2a4a;
-  color: #e0e0e0;
-  border: 1px solid #2a2a4a;
+  background: var(--bg-card);
+  color: var(--text-light);
+  border: 1px solid var(--border-default);
 }
 
 .toast-info .toast-icon {
-  background: #3a5a8a;
-  color: #a0c4ff;
+  background: var(--bg-info-strong);
+  color: var(--accent-blue-light);
 }
 
 .toast-success {
-  background: #1a3a2a;
-  color: #6bcb77;
-  border: 1px solid #2a5a3a;
+  background: var(--bg-success);
+  color: var(--color-success);
+  border: 1px solid var(--bg-success-strong);
 }
 
 .toast-success .toast-icon {
-  background: #2a5a3a;
-  color: #6bcb77;
+  background: var(--bg-success-strong);
+  color: var(--color-success);
 }
 
 .toast-error {
-  background: #3a1a1a;
-  color: #ff6b6b;
-  border: 1px solid #5a2a2a;
+  background: var(--bg-danger);
+  color: var(--color-danger);
+  border: 1px solid var(--bg-danger-stronger);
 }
 
 .toast-error .toast-icon {
-  background: #5a2a2a;
-  color: #ff6b6b;
+  background: var(--bg-danger-stronger);
+  color: var(--color-danger);
 }
 
 .toast-warning {
-  background: #3a3a1a;
-  color: #ffd93d;
-  border: 1px solid #5a5a2a;
+  background: var(--bg-warning);
+  color: var(--color-warning);
+  border: 1px solid var(--bg-warning-strong);
 }
 
 .toast-warning .toast-icon {
-  background: #5a5a2a;
-  color: #ffd93d;
+  background: var(--bg-warning-strong);
+  color: var(--color-warning);
 }
 
 /* 动画 */

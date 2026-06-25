@@ -135,8 +135,8 @@ function getFacilityName(type: string): string {
 
 .facility-card {
   padding: 10px;
-  background: #1a1a2a;
-  border: 1px solid #333;
+  background: var(--bg-body);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
 }
 
@@ -148,16 +148,16 @@ function getFacilityName(type: string): string {
 
 .facility-name {
   font-weight: bold;
-  color: #e0e0ff;
+  color: var(--text-highlight);
 }
 
 .facility-count {
-  color: #888;
+  color: var(--text-dimmer);
   font-size: 12px;
 }
 
 .facility-desc {
-  color: #aaa;
+  color: var(--text-dim);
   font-size: 11px;
   margin: 4px 0;
 }
@@ -170,7 +170,7 @@ function getFacilityName(type: string): string {
 
 .stat {
   font-size: 11px;
-  color: #80ff80;
+  color: var(--color-success-light);
 }
 
 .facility-cost {
@@ -181,7 +181,7 @@ function getFacilityName(type: string): string {
 
 .cost-item {
   font-size: 11px;
-  color: #aaa;
+  color: var(--text-dim);
 }
 
 .btn {
@@ -193,18 +193,18 @@ function getFacilityName(type: string): string {
 }
 
 .btn-place {
-  background: #3a5a3a;
-  color: #80ff80;
+  background: var(--bg-success-stronger);
+  color: var(--color-success-light);
 }
 
 .btn-upgrade {
-  background: #3a3a5a;
-  color: #8080ff;
+  background: var(--border-alt);
+  color: var(--color-mana);
 }
 
 .btn-repair {
-  background: #5a5a3a;
-  color: #ffff80;
+  background: var(--bg-warning-strong);
+  color: var(--color-purity);
 }
 
 .btn:disabled {
@@ -215,7 +215,7 @@ function getFacilityName(type: string): string {
 .placed-section {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #333;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .placed-list {
@@ -229,19 +229,19 @@ function getFacilityName(type: string): string {
   align-items: center;
   gap: 8px;
   padding: 6px;
-  background: #1a2a1a;
+  background: var(--bg-success);
   border-radius: 4px;
 }
 
 .placed-name {
   font-weight: bold;
-  color: #e0e0ff;
+  color: var(--text-highlight);
   font-size: 12px;
   min-width: 60px;
 }
 
 .placed-level {
-  color: #ffcc00;
+  color: var(--color-gold);
   font-size: 11px;
   min-width: 30px;
 }
@@ -249,20 +249,20 @@ function getFacilityName(type: string): string {
 .durability-bar {
   flex: 1;
   height: 6px;
-  background: #333;
+  background: var(--border-subtle);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .durability-fill {
   height: 100%;
-  background: linear-gradient(90deg, #ff4444, #44ff44);
+  background: linear-gradient(90deg, var(--quality-mythic), var(--color-success-light));
   transition: width 0.3s;
 }
 
 .durability-text {
   font-size: 10px;
-  color: #888;
+  color: var(--text-dimmer);
   min-width: 50px;
   text-align: right;
 }
