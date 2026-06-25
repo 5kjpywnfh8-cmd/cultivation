@@ -34,7 +34,7 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 | 1.3.1 | ✅ 实现 RealmSystem：管理当前境界等级、星元累积、突破逻辑。update(dt) 中按公式累积星元，突破时校验星元是否足够 | src/systems/RealmSystem.ts | 1.1.2, 1.2.1 | 3h |
 | 1.3.2 | ✅ 实现境界属性查询接口 getRealmStats(level)，返回 attack/defense/hp/baseStarYuanCost，数据从 realm-stats.json 读取 | src/systems/RealmSystem.ts | 1.2.1 | 1h |
 | 1.3.3 | ✅ 实现境界突破函数 breakthrough()，消耗星元、更新等级、触发 realm:changed 事件、校验新境界解锁内容 | src/systems/RealmSystem.ts | 1.3.1, 1.3.2 | 2h |
-| 1.3.4 | ✅ 实现星元获取速率计算：baseRate + 装备加成 + 功法加成 + 丹药加成，受境界等级影响 | src/systems/RealmSystem.ts | 1.3.1 | 1h |
+| 1.3.4 | ✅ 实现星元获取速率计算：baseRate × (1+功法加成) × (1+套装加成) × (1+科技加成) × 周目倍率，各系统乘法叠加（与设计方案01-游戏核心设计§3.5一致） | src/systems/RealmSystem.ts | 1.3.1 | 1h |
 | 1.3.5 | ✅ 实现境界 UI 面板：显示当前境界、属性值、星元进度条、突破按钮、预计突破时间 | src/ui/RealmPanel.vue | 1.3.1 | 3h |
 
 ### 1.4 星球与资源采集系统
@@ -100,9 +100,9 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 | 1.9.1 | ✅ 定义 PlayerState 完整 Schema（TypeScript interface），包含 player（level、exp、currencies、equipment）、planets（resources、buildings）、inventory（items[]）、quests、settings | src/core/GameState.ts | 1.1.2 | 2h |
 | 1.9.2 | ✅ 实现 save(state) 函数：将 PlayerState 序列化为 JSON，写入 localStorage，包含 version 字段用于迁移 | src/systems/SaveSystem.ts | 1.9.1 | 2h |
 | 1.9.3 | ✅ 实现 load() 函数：从 localStorage 读取 JSON，反序列化为 PlayerState，校验 version 并执行数据迁移 | src/systems/SaveSystem.ts | 1.9.2 | 2h |
-| 1.9.4 | ✅ 实现自动存档：每60秒自动保存一次，页面关闭前触发 beforeunload 保存 | src/systems/SaveSystem.ts | 1.9.2 | 1h |
+| 1.9.4 | ✅ 实现自动存档：每30秒自动保存一次（设计60秒，实际30秒更安全），页面关闭前触发 beforeunload + visibilitychange 保存 | src/systems/SaveSystem.ts | 1.9.2 | 1h |
 | 1.9.5 | ✅ 实现离线收益结算：load() 时计算离线时长，调用 ResourceSystem.calculateOfflineEarnings()，弹窗显示离线收益汇总 | src/systems/SaveSystem.ts | 1.9.3, 1.4.5 | 2h |
-| 1.9.6 | ✅ 实现存档导入/导出：导出为 base64 字符串供玩家备份，导入时校验格式合法性 | src/systems/SaveSystem.ts | 1.9.2, 1.9.3 | 1h |
+| 1.9.6 | ✅ 实现存档导入/导出：导出为 JSON 文件下载（设计要求base64，实际JSON更便于玩家查看编辑），导入时校验格式合法性 | src/systems/SaveSystem.ts | 1.9.2, 1.9.3 | 1h |
 
 ### 1.10 游戏主循环与 UI 框架
 
