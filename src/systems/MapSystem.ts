@@ -530,6 +530,22 @@ export class MapSystem implements GameSystem {
       this.lastActionRegen = now;
     }
 
+    // 资源再生：冷却结束的矿脉/灵田恢复资源量
+    for (const tiles of Object.values(this.maps)) {
+      if (!tiles) continue;
+      for (const row of tiles) {
+        for (const tile of row) {
+          if (tile.cooldownEndsAt && now >= tile.cooldownEndsAt &&
+              (tile.type === 'mine' || tile.type === 'farm') &&
+              tile.maxResourceAmount && tile.maxResourceAmount > 0) {
+            tile.resourceAmount = tile.maxResourceAmount;
+            tile.cooldownEndsAt = undefined;
+            this.version++;
+          }
+        }
+      }
+    }
+
     // 自动生产结算（每分钟）
     const prodElapsed = (now - this.lastAutoProductionAt) / 60000;
     if (prodElapsed >= 1) {
