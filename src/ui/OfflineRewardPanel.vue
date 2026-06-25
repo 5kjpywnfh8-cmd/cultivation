@@ -101,12 +101,6 @@ const details = computed(() => {
   return items;
 });
 
-/** 总收益项数（用于布局） */
-const _totalRewardItems = computed(() => {
-  let count = 2; // 星币 + 星元
-  count += Object.keys(props.resources).length;
-  return count;
-});
 </script>
 
 <template>

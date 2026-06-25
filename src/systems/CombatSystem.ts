@@ -451,18 +451,19 @@ export class CombatSystem implements GameSystem {
       : drops;
     const result = this.rollDrops(normalizedDrops);
 
-    // 装备掉落概率（普通30%，Boss80%）
-    const equipChances = { normal: 0.30, boss: 0.80 };
-    // 品质权重（普通偏向白色，Boss偏向蓝色/紫色）
-    const qualityWeights = {
+    // 装备掉落概率（普通30%，精英50%，Boss80%）
+    const equipChances: Record<string, number> = { normal: 0.30, elite: 0.50, boss: 0.80 };
+    // 品质权重（普通偏向白色，精英偏向绿色/蓝色，Boss偏向蓝色/紫色）
+    const qualityWeights: Record<string, Record<string, number>> = {
       normal: { common: 70, fine: 25, rare: 5 },
+      elite: { common: 20, fine: 35, rare: 30, epic: 10, legendary: 5 },
       boss: { common: 10, fine: 25, rare: 35, epic: 25, legendary: 5 },
     };
 
-    if (Math.random() < equipChances[monsterType]) {
+    if (Math.random() < (equipChances[monsterType] ?? 0)) {
       // 随机装备品质
-      const weights = qualityWeights[monsterType];
-      const total = Object.values(weights).reduce((a, b) => a + b, 0);
+      const weights = qualityWeights[monsterType] ?? qualityWeights['normal']!;
+      const total = Object.values(weights).reduce((a: number, b: number) => a + b, 0);
       let roll = Math.random() * total;
       let quality = 'common';
       for (const [q, w] of Object.entries(weights)) {

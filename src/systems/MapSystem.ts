@@ -86,6 +86,8 @@ export interface MapTile {
   status: TileStatus;
   resourceId?: string;
   resourceAmount?: number;
+  /** 资源最大储量（采集后冷却结束时再生至此值） */
+  maxResourceAmount?: number;
   buildingId?: string;
   cooldownEndsAt?: number;
   /** 建造前的原始格子类型（拆除时恢复用） */
@@ -658,13 +660,16 @@ export class MapSystem implements GameSystem {
               const res = rollResource(mineResources, rng);
               tile.resourceId = res.id;
               tile.resourceAmount = res.amount;
+              tile.maxResourceAmount = res.amount;
             } else if (type === 'farm') {
               const res = rollResource(farmResources, rng);
               tile.resourceId = res.id;
               tile.resourceAmount = res.amount;
+              tile.maxResourceAmount = res.amount;
             } else if (type === 'nest') {
               tile.resourceId = 'monster_drop';
               tile.resourceAmount = 10 + rng.nextInt(0, 15);
+              tile.maxResourceAmount = tile.resourceAmount;
             }
             break;
           }
