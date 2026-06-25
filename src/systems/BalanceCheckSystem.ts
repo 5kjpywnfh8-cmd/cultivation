@@ -252,8 +252,8 @@ export class BalanceCheckSystem {
     // 检查：灵石商品价格是否随解锁等级递增
     const sorted = spiritItems.sort((a, b) => a.unlockLevel - b.unlockLevel);
     for (let i = 1; i < sorted.length; i++) {
-      const prev = sorted[i - 1];
-      const curr = sorted[i];
+      const prev = sorted[i - 1]!;
+      const curr = sorted[i]!;
 
       if (curr.totalPrice < prev.totalPrice) {
         results.push({
@@ -396,9 +396,11 @@ export class BalanceCheckSystem {
     const unlockLevels = [...new Set(items.map(i => i.unlockLevel))].sort((a, b) => a - b);
     const gaps: string[] = [];
     for (let i = 1; i < unlockLevels.length; i++) {
-      const gap = unlockLevels[i] - unlockLevels[i - 1];
+      const prev = unlockLevels[i - 1]!;
+      const curr = unlockLevels[i]!;
+      const gap = curr - prev;
       if (gap > 20) {
-        gaps.push(`Lv${unlockLevels[i - 1]}~Lv${unlockLevels[i]}(${gap}级无新商品)`);
+        gaps.push(`Lv${prev}~Lv${curr}(${gap}级无新商品)`);
       }
     }
     if (gaps.length > 0) {

@@ -11,7 +11,6 @@
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, DungeonId } from '../core/GameState';
-import type { EquipmentSystem } from './EquipmentSystem';
 import { addToInventory } from '../utils/inventory';
 
 /** 副本配置 */

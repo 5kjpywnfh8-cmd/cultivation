@@ -102,9 +102,9 @@ export class TutorialSystem implements GameSystem {
       {
         id: 3,
         title: '采集资源',
-        description: '在星球面板点击"采集"按钮获取资源，或开启自动采集。',
-        target: '.btn-gather',
-        action: '点击"采集"按钮',
+        description: '在星球面板选择矿脉/灵田/巢穴格子，点击"采集"按钮获取资源。',
+        target: '.btn-collect',
+        action: '选择一个资源格子，点击"采集"按钮',
         hint: '资源用于打造装备和炼丹',
         completed: false,
       },

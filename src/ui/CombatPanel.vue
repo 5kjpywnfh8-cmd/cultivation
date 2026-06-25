@@ -47,7 +47,7 @@ const playerHpPct = computed(() => {
   return Math.max(0, Math.min(100, (currentHp / hp) * 100));
 });
 
-const combatLog = computed(() => props.combatSystem.combatLog.slice(0, 20));
+const _combatLog = computed(() => props.combatSystem.combatLog.slice(0, 20));
 
 function toggleAutoCombat() {
   props.combatSystem.autoCombatEnabled = !props.combatSystem.autoCombatEnabled;

@@ -419,10 +419,11 @@ export class AchievementSystem implements GameSystem {
       return { current: achievement.progress, target: thresholds[2], pct: 100, stageName: '金' };
     }
 
-    // 下一阶段的目标
-    const nextTarget = thresholds[stage] ?? 0; // stage=0->铜, stage=1->银, stage=2->金
-    const stageNames = ['铜', '银', '金'];
-    const stageName = stageNames[stage] ?? '铜';
+    // 下一阶段的目标 (stage 已排除 >= 3 的情况，安全范围 0-2)
+    const safeIdx = Math.min(stage, 2) as 0 | 1 | 2;
+    const nextTarget = thresholds[safeIdx]; // stage=0->铜, stage=1->银, stage=2->金
+    const stageNames = ['铜', '银', '金'] as const;
+    const stageName = stageNames[safeIdx];
 
     if (nextTarget <= 0) return { current: achievement.progress, target: 0, pct: 0, stageName };
     const pct = Math.min(100, (achievement.progress / nextTarget) * 100);

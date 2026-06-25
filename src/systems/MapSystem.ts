@@ -205,13 +205,13 @@ const ADJACENCY_RULES: AdjacencyRule[] = [
   { pair: ['warehouse', 'distiller'], desc: '物流加成: 产出+10%', productionMultiplier: 1.1 },
 ];
 
-/** 建筑配置表 */
+/** 建筑配置表（12种，对应设计文档13-建筑系统设计.md） */
 const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
   miner: {
     name: '矿机',
     cost: { iron_ore: 15, copper_ore: 10 },
     desc: '自动采集附近矿脉资源',
-    maxHp: 200,
+    maxHp: 300,
     productionPerMin: { iron_ore: 2, copper_ore: 1 },
     consumePerMin: {},
   },
@@ -219,23 +219,87 @@ const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
     name: '灵田设施',
     cost: { wood_crystal: 10, spirit_liquid: 5 },
     desc: '自动种植和收获灵草',
-    maxHp: 150,
+    maxHp: 300,
     productionPerMin: { herb: 2, spirit_liquid: 1 },
     consumePerMin: {},
+  },
+  smelter: {
+    name: '熔炼炉',
+    cost: { iron_ore: 20, copper_ore: 15 },
+    desc: '加工矿石→锭材',
+    maxHp: 500,
+    productionPerMin: { alloy_ingot: 1 },
+    consumePerMin: { iron_ore: 3, copper_ore: 2 },
+  },
+  distiller: {
+    name: '蒸馏器',
+    cost: { wood_crystal: 15, spirit_liquid: 10 },
+    desc: '提纯灵液→精华',
+    maxHp: 500,
+    productionPerMin: { essence: 1 },
+    consumePerMin: { spirit_liquid: 5 },
+  },
+  extractor: {
+    name: '萃取机',
+    cost: { iron_ore: 25, star_dust: 20 },
+    desc: '萃取强化材料',
+    maxHp: 500,
+    productionPerMin: { enhancement_stone: 0.5 },
+    consumePerMin: { essence: 2, dark_moss: 2 },
+  },
+  alchemy_furnace: {
+    name: '炼丹炉',
+    cost: { wood_crystal: 20, spirit_liquid: 15 },
+    desc: '炼制丹药',
+    maxHp: 500,
+    productionPerMin: { life_pill: 0.5 },
+    consumePerMin: { herb: 3, spirit_liquid: 2 },
+  },
+  refining_station: {
+    name: '精炼台',
+    cost: { alloy_ingot: 10, sky_crystal: 5 },
+    desc: '精炼高级材料',
+    maxHp: 600,
+    productionPerMin: { refined_alloy: 0.3 },
+    consumePerMin: { alloy_ingot: 1, sky_crystal: 0.5 },
+  },
+  forging_station: {
+    name: '锻造台',
+    cost: { alloy_ingot: 15, refined_iron: 10 },
+    desc: '锻造装备核心',
+    maxHp: 600,
+    productionPerMin: { equipment_core: 0.2 },
+    consumePerMin: { refined_alloy: 0.5, refined_iron: 1 },
   },
   defense_tower: {
     name: '防御塔',
     cost: { iron_ore: 20, alloy_ingot: 5 },
     desc: '保护周围3x3区域，攻击靠近的怪物',
-    maxHp: 300,
+    maxHp: 500,
     productionPerMin: {},
     consumePerMin: {},
   },
   teleport_pad: {
     name: '传送阵',
-    cost: { star_dust: 20, sky_crystal: 5 },
-    desc: '快速传送到其他传送阵',
-    maxHp: 500,
+    cost: { chaos_stone: 3, star_dust: 50 },
+    desc: '快速传送到其他传送阵，跨星球物流',
+    maxHp: 200,
+    productionPerMin: {},
+    consumePerMin: {},
+  },
+  warehouse: {
+    name: '仓库',
+    cost: { wood_crystal: 15, iron_ore: 10 },
+    desc: '扩大资源暂存容量+2小时',
+    maxHp: 400,
+    productionPerMin: {},
+    consumePerMin: {},
+  },
+  watchtower: {
+    name: '瞭望塔',
+    cost: { iron_ore: 12, copper_ore: 8 },
+    desc: '扩大视野范围+1格',
+    maxHp: 300,
     productionPerMin: {},
     consumePerMin: {},
   },
@@ -407,7 +471,7 @@ export class MapSystem implements GameSystem {
       if (!isBoss) return;
 
       // Boss战胜利时对当前星球建筑造成少量伤害（Boss技能余波）
-      const currentPlanet = this.state.planets.currentPlanet as PlanetId;
+      const currentPlanet = this.state.combat.currentPlanet as PlanetId;
       if (!currentPlanet) return;
 
       const buildings = this.getBuildingsOnPlanet(currentPlanet);
@@ -487,8 +551,8 @@ export class MapSystem implements GameSystem {
    * 覆盖 config 中的 seed，返回生成的地图引用。
    */
   generateMapWithSeed(planetId: string, seed: number, config: PlanetMapConfig): MapTile[][] {
-    config.seed = seed;
-    this.mapConfigs[planetId] = config;
+    // 使用展开运算符避免修改调用方传入的原始 config 对象
+    this.mapConfigs[planetId] = { ...config, seed };
     this.generateMap(planetId as PlanetId);
     return this.maps[planetId] ?? [];
   }
@@ -514,7 +578,7 @@ export class MapSystem implements GameSystem {
     const config = this.mapConfigs[planetId];
     if (!config) return;
 
-    const { width, height, fixedLayout, teleportPoints, bossPosition } = config;
+    const { width, height, teleportPoints, bossPosition } = config;
     const tiles: MapTile[][] = [];
 
     // 初始化空地图
@@ -525,13 +589,8 @@ export class MapSystem implements GameSystem {
       }
     }
 
-    if (fixedLayout) {
-      // 固定布局：按配置放置
-      this.placeFixedLayout(tiles, config);
-    } else {
-      // 随机布局：按概率分布生成
-      this.placeRandomLayout(tiles, config);
-    }
+    // 按概率分布放置地形（固定/随机布局逻辑一致，种子来源不同）
+    this.placeLayout(tiles, config);
 
     // 放置传送点
     for (const tp of teleportPoints) {
@@ -565,9 +624,10 @@ export class MapSystem implements GameSystem {
   }
 
   /**
-   * 固定布局放置（种子确定性，同一星球每次生成相同地图）
+   * 布局放置（统一方法，种子确定性，同一种子产出相同地图）
+   * 固定布局和随机布局逻辑完全一致，仅种子来源不同（固定布局用 hashCode(id)，随机布局由外部传入）。
    */
-  private placeFixedLayout(tiles: MapTile[][], config: PlanetMapConfig): void {
+  private placeLayout(tiles: MapTile[][], config: PlanetMapConfig): void {
     const { width, height, terrainDistribution } = config;
     const planetId = config.id;
 
@@ -576,58 +636,6 @@ export class MapSystem implements GameSystem {
       .filter(([type]) => type !== 'boss_territory' && type !== 'teleport');
     const totalProb = functionalTypes.reduce((sum, [, p]) => sum + p, 0);
 
-    // 使用种子随机数确保固定布局一致
-    const rng = new SeededRandom(config.seed ?? hashCode(config.id));
-
-    const mineResources = PLANET_MINE_RESOURCES[planetId] ?? PLANET_MINE_RESOURCES['origin']!;
-    const farmResources = PLANET_FARM_RESOURCES[planetId] ?? PLANET_FARM_RESOURCES['origin']!;
-
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const tile = tiles[y]?.[x];
-        if (!tile) continue;
-
-        const roll = rng.next() * totalProb;
-        let cumulative = 0;
-
-        for (const [type, prob] of functionalTypes) {
-          cumulative += prob;
-          if (roll < cumulative) {
-            tile.type = type as TileType;
-
-            if (type === 'mine') {
-              const res = rollResource(mineResources, rng);
-              tile.resourceId = res.id;
-              tile.resourceAmount = res.amount;
-            } else if (type === 'farm') {
-              const res = rollResource(farmResources, rng);
-              tile.resourceId = res.id;
-              tile.resourceAmount = res.amount;
-            } else if (type === 'nest') {
-              tile.resourceId = 'monster_drop';
-              tile.resourceAmount = 10 + rng.nextInt(0, 15);
-            }
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  /**
-   * 随机布局放置（种子确定性，同一种子产出相同地图）
-   * config.seed 由外部（如 RandomPlanetSystem）传入。
-   */
-  private placeRandomLayout(tiles: MapTile[][], config: PlanetMapConfig): void {
-    const { width, height, terrainDistribution } = config;
-    const planetId = config.id;
-
-    // 过滤掉会被 generateMap 覆盖的类型
-    const functionalTypes = Object.entries(terrainDistribution)
-      .filter(([type]) => type !== 'boss_territory' && type !== 'teleport');
-    const totalProb = functionalTypes.reduce((sum, [, p]) => sum + p, 0);
-
-    // 随机布局必须有种子，否则回退到 hashCode
     const rng = new SeededRandom(config.seed ?? hashCode(config.id));
 
     const mineResources = PLANET_MINE_RESOURCES[planetId] ?? PLANET_MINE_RESOURCES['origin']!;
@@ -1183,7 +1191,7 @@ export class MapSystem implements GameSystem {
   /**
    * 检查建筑是否有足够原料供指定分钟数的生产
    */
-  private canConsumeMaterials(building: Building, config: BuildingConfig, minutes: number): boolean {
+  private canConsumeMaterials(_building: Building, config: BuildingConfig, minutes: number): boolean {
     for (const [matId, perMin] of Object.entries(config.consumePerMin)) {
       const needed = perMin * minutes;
       const available = this.state.inventory.items[matId]?.quantity ?? 0;
@@ -1195,7 +1203,7 @@ export class MapSystem implements GameSystem {
   /**
    * 从背包消耗建筑原料
    */
-  private consumeMaterials(building: Building, config: BuildingConfig, minutes: number): void {
+  private consumeMaterials(_building: Building, config: BuildingConfig, minutes: number): void {
     for (const [matId, perMin] of Object.entries(config.consumePerMin)) {
       const needed = perMin * minutes;
       const item = this.state.inventory.items[matId];

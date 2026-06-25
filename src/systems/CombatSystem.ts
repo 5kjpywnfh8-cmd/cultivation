@@ -441,11 +441,15 @@ export class CombatSystem implements GameSystem {
    * 增强掉落判定（含装备品质掉落）
    */
   private rollEnhancedDrops(
-    drops: Record<string, { min: number; max: number; chance?: number }>,
-    monsterType: 'normal' | 'boss',
+    drops: Record<string, { min: number; max: number; chance?: number }> | Array<{ id: string; chance: number; min: number; max: number }>,
+    monsterType: 'normal' | 'elite' | 'boss',
     monsterLevel: number,
   ): Record<string, number> {
-    const result = this.rollDrops(drops);
+    // 统一转换为 Record 格式
+    const normalizedDrops: Record<string, { min: number; max: number; chance?: number }> = Array.isArray(drops)
+      ? Object.fromEntries(drops.map(d => [d.id, { min: d.min, max: d.max, chance: d.chance }]))
+      : drops;
+    const result = this.rollDrops(normalizedDrops);
 
     // 装备掉落概率（普通30%，Boss80%）
     const equipChances = { normal: 0.30, boss: 0.80 };
