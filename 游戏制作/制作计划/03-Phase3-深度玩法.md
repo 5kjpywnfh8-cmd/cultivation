@@ -27,7 +27,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
 |------|------|---------|------|------|
 | 3.2.1 | ✅ 编写成就配置表 achievement-config.json，7大类70个成就（3阶=210个目标）：修炼15/战斗杀怪5/Boss6/战斗技巧7/生产10/探索6/收集7/强化7/挑战7 | src/config/achievement-config.json | 无 | 4h |
-| 3.2.2 | ✅ 编写称号配置表 title-config.json，20个称号（10标准+10无尽）：矿脉征服者/灵植大师/星际旅者/装备大师/生产大师/挑战之王/世代传说/日常达人/全能之王/不死之王 + 无尽新手~无尽永恒10个 | src/config/title-config.json | 无 | 1h |
+| 3.2.2 | ⏳ 编写称号配置表 title-config.json，20个称号（10标准+10无尽）。**部分完成**：已有20个称号，但解锁条件和奖励与设计方案不符（设计要求"完成星球全部成就"解锁+星球采集+30%，实际用单项成就+属性百分比） | src/config/title-config.json | 无 | 1h |
 | 3.2.3 | ✅ 实现 AchievementSystem：成就状态管理、自动更新进度 | src/systems/AchievementSystem.ts | 1.1.3 | 3h |
 | 3.2.4 | ✅ 实现成就奖励发放：属性加成 | src/systems/AchievementSystem.ts | 3.2.3 | 2h |
 | 3.2.5 | ✅ 实现称号系统：解锁条件判定、称号装备 | src/systems/AchievementSystem.ts | 3.2.3, 3.2.2 | 2h |
@@ -39,14 +39,14 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
 |------|------|---------|------|------|
-| 3.3.1 | ✅ 扩展 skill-templates.json，新增元婴期技能 | src/config/skill-templates.json | Phase 2.9 | 1h |
-| 3.3.2 | ✅ 扩展 skill-templates.json，新增化神期技能 | src/config/skill-templates.json | 无 | 1h |
-| 3.3.3 | ✅ 扩展 skill-templates.json，新增渡劫期技能 | src/config/skill-templates.json | 无 | 1h |
-| 3.3.4 | ✅ 扩展 skill-templates.json，新增渡劫期被动技能 | src/config/skill-templates.json | 无 | 1h |
+| 3.3.1 | ⏳ 扩展 skill-templates.json，新增元婴期技能。**未完成**：当前配置仅10个主动技能，缺失5个（混沌掌/诛仙剑阵/天地归虚/万法归宗/净化之光） | src/config/skill-templates.json | Phase 2.9 | 1h |
+| 3.3.2 | ⏳ 扩展 skill-templates.json，新增化神期技能。**未完成**：同上 | src/config/skill-templates.json | 无 | 1h |
+| 3.3.3 | ⏳ 扩展 skill-templates.json，新增渡劫期技能。**未完成**：同上 | src/config/skill-templates.json | 无 | 1h |
+| 3.3.4 | ⏳ 扩展 skill-templates.json，新增渡劫期被动技能。**未完成**：设计要求15主动+8被动，当前仅10主动 | src/config/skill-templates.json | 无 | 1h |
 | 3.3.5 | ✅ 实现技能槽扩展：元婴4主动2被动、化神4主动2被动、渡劫5主动3被动（设计方案06-技能系统.md §1） | src/systems/SkillSystem.ts | 2.9.1 | 1h |
 | 3.3.6 | ✅ 实现打断机制：Boss蓄力→虚弱 | src/systems/SkillSystem.ts, src/systems/BossSystem.ts | 3.3.1 | 2h |
 | 3.3.7 | ✅ 实现雷属性标签系统 | src/systems/SkillSystem.ts | 3.3.1 | 1h |
-| 3.3.8 | ✅ 实现万法归宗技能逻辑：复制上一技能，倍率上限500% | src/systems/SkillSystem.ts | 3.3.3 | 2h |
+| 3.3.8 | ⏳ 实现万法归宗技能逻辑：复制上一技能，倍率上限500%。**未完成**：skill-templates.json中无此技能配置 | src/systems/SkillSystem.ts | 3.3.3 | 2h |
 | 3.3.9 | ✅ 实现功法残页合成系统：残页合成学习技能 | src/systems/SkillSystem.ts | 2.5.4 | 2h |
 | 3.3.10 | ✅ 实现道韵殿商店：12种商品，道韵货币购买 | src/systems/ShopSystem.ts | 3.3.3 | 2h |
 | 3.3.11 | ✅ 实现道韵获取系统：混沌星Boss 60%概率1~2道韵 | src/systems/CombatSystem.ts | 3.3.10 | 1h |
@@ -100,7 +100,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 
 1. **入侵防御系统**：8个星球入侵防御，7种防御设施（各5级），巢穴摧毁机制，离线保护
 2. **成就系统**：7大类70个成就（3阶段=210个目标），20个称号（10标准+10无尽），累计属性加成约+200%。**注意**：设计方案目标为115个成就，当前实现70个，需Phase 4补充45个（图鉴类/社交类/特殊挑战类）
-3. **完整技能系统**：练气→渡劫期全部技能（主动15个+被动8个），打断机制、雷属性标签、万法归宗、功法残页合成
+3. **技能系统**：当前10个主动+8个被动+7个无尽技能，缺失5个高级主动技能（混沌掌/诛仙剑阵/天地归虚/万法归宗/净化之光）。打断机制、雷属性标签、功法残页合成已实现
 4. **套装系统**：6套套装（练气→渡劫），2/4/6件效果，混合品质规则
 5. **主线任务完整版**：11章104个任务（第零章7+第一章11+第二章9+第三章12+第四章9+第五章12+第六章7+第七章9+第八章9+第九章11+第十章8），引导从初始到飞升通关
 6. **渡劫副本**：9重天劫Boss，最终挑战内容
