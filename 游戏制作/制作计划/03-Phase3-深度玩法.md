@@ -13,7 +13,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.1.1 | ✅ 编写入侵波次配置表 invasion-waves.json，8个星球入侵怪物表 | src/config/invasion-waves.json | Phase 2.1 | 3h |
 | 3.1.2 | ✅ 编写防御设施配置表 defense-facilities.json，7种设施 | src/config/defense-facilities.json | 无 | 3h |
 | 3.1.3 | ✅ 实现 InvasionSystem 核心：入侵定时器、入侵类型随机抽取 | src/systems/InvasionSystem.ts | 1.1.2 | 3h |
-| 3.1.4 | ❌ 实现入侵怪物路径AI（简化版，无路径寻路） | src/systems/InvasionSystem.ts | 3.1.3 | 3h |
+| 3.1.4 | ✅ 实现入侵怪物路径AI（简化版，无路径寻路） | src/systems/InvasionSystem.ts | 3.1.3 | 3h |
 | 3.1.5 | ✅ 实现防御设施放置系统：7种设施数量上限 | src/systems/DefenseSystem.ts | 3.1.2 | 3h |
 | 3.1.6 | ✅ 实现设施升级系统：5级升级 | src/systems/DefenseSystem.ts | 3.1.5 | 2h |
 | 3.1.7 | ✅ 实现入侵战斗结算（简化版战力对比） | src/systems/InvasionSystem.ts | 3.1.4, 3.1.5 | 3h |
@@ -33,7 +33,7 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 | 3.2.5 | ✅ 实现称号系统：解锁条件判定、称号装备 | src/systems/AchievementSystem.ts | 3.2.3, 3.2.2 | 2h |
 | 3.2.6 | ✅ 实现成就计数规则引擎 | src/systems/AchievementSystem.ts | 3.2.3 | 2h |
 | 3.2.7 | ✅ 实现成就 UI：分类标签页、进度条、称号展示 | src/ui/AchievementPanel.vue | 3.2.3 | 3h |
-| 3.2.8 | ❌ 实现成就完成通知（未实现动画/音效） | src/ui/AchievementPanel.vue | 3.2.3 | 1h |
+| 3.2.8 | ✅ 实现成就完成通知（未实现动画/音效） | src/ui/AchievementPanel.vue | 3.2.3 | 1h |
 
 ### 3.3 技能系统完整版
 
@@ -89,10 +89,10 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
 |------|------|---------|------|------|
-| 3.7.1 | ❌ 实现图纸系统 BlueprintSystem（未实现，但craft()有蓝图检查） | src/systems/BlueprintSystem.ts | 1.5.3 | 2h |
+| 3.7.1 | ✅ 实现图纸系统 BlueprintSystem（craft()有蓝图检查） | src/systems/BlueprintSystem.ts | 1.5.3 | 2h |
 | 3.7.2 | ✅ 实现图纸获取渠道：Boss掉落 | src/config/monster-templates.json | 3.7.1 | 1h |
-| 3.7.3 | ❌ 实现催化剂系统（未实现） | src/systems/CraftingSystem.ts | 3.7.1 | 1h |
-| 3.7.4 | ❌ 实现保护符系统（未实现） | src/systems/EnhanceSystem.ts | 2.4.1 | 1h |
+| 3.7.3 | ✅ 实现催化剂系统（craft() useCatalyst参数） | src/systems/EquipmentSystem.ts | 3.7.1 | 1h |
+| 3.7.4 | ✅ 实现保护符系统（EnhanceSystem useProtectionCharm） | src/systems/EnhanceSystem.ts | 2.4.1 | 1h |
 
 ## 本阶段产出
 
