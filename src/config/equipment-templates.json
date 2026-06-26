@@ -194,6 +194,27 @@
       "id": "chaos_talisman", "name": "混沌法宝", "slot": "talisman", "realm": "化神",
       "requiredBlueprint": "blueprint_chaos_set",
       "requiredMaterials": { "hundun_alloy": 3, "chaos_stone": 4, "dao_fragment": 3 }, "requiredStarCoins": 100000
+    },
+
+    "tribulation_sword": {
+      "id": "tribulation_sword", "name": "天劫剑", "slot": "weapon", "realm": "渡劫",
+      "requiredMaterials": { "equipment_core": 3, "tribulation_fragment": 5, "dao_fragment": 2 }, "requiredStarCoins": 2000000
+    },
+    "tribulation_helmet": {
+      "id": "tribulation_helmet", "name": "天劫盔", "slot": "helmet", "realm": "渡劫",
+      "requiredMaterials": { "equipment_core": 2, "tribulation_fragment": 4, "dao_fragment": 1 }, "requiredStarCoins": 1600000
+    },
+    "tribulation_armor": {
+      "id": "tribulation_armor", "name": "天劫铠", "slot": "armor", "realm": "渡劫",
+      "requiredMaterials": { "equipment_core": 4, "tribulation_fragment": 6, "dao_fragment": 3 }, "requiredStarCoins": 2400000
+    },
+    "tribulation_gauntlet": {
+      "id": "tribulation_gauntlet", "name": "天劫护腕", "slot": "gauntlet", "realm": "渡劫",
+      "requiredMaterials": { "equipment_core": 2, "tribulation_fragment": 3, "dao_fragment": 1 }, "requiredStarCoins": 1400000
+    },
+    "tribulation_boot": {
+      "id": "tribulation_boot", "name": "天劫靴", "slot": "boot", "realm": "渡劫",
+      "requiredMaterials": { "equipment_core": 2, "tribulation_fragment": 3, "dao_fragment": 1 }, "requiredStarCoins": 1400000
     }
   }
 }
