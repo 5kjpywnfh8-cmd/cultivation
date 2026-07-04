@@ -242,8 +242,6 @@ const randomPlanetSystem = new RandomPlanetSystem(state.value, events, mapSystem
 saveSystem.setRandomPlanetSystem(randomPlanetSystem);
 // 交易系统
 const tradeSystem = new TradeSystem(state.value, events, equipmentSystem);
-// 交易系统
-const tradeSystem = new TradeSystem(state.value, events);
 // 事件系统
 const eventSystem = new EventSystem(state.value, events);
 // 配置系统
@@ -1261,12 +1259,10 @@ onUnmounted(() => {
         @enhance="handleEnhance"
       />
       <ProductionPanel
+        :state="state"
         :productionSystem="productionSystem"
         :mapSystem="mapSystem"
-        :mapSystem="mapSystem"
         :currentPlanet="planetSystem.getCurrentPlanet()"
-        :currentPlanet="planetSystem.getCurrentPlanet()"
-        :planetNames="Object.fromEntries(Object.entries(state.planets).map(([id, p]) => [id, p.name]))"
         :planetNames="Object.fromEntries(Object.entries(state.planets).map(([id, p]) => [id, p.name]))"
         @produce="handleProduce"
         @collect="handleCollect"
