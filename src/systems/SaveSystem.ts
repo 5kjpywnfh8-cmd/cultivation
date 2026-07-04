@@ -5,10 +5,11 @@
  * - save(state): 序列化为 JSON 写入 localStorage
  * - load(): 读取 JSON 反序列化，校验版本并执行迁移
  * - 自动存档：每30秒 + 页面关闭前
- * - 离线收益结算
+ * - 离线收益结算：战斗/采集/生产/灵田 四档系数
+ * - 离线自动探索：随机星球发现
  * - 存档导入/导出
  *
- * 设计参考：补充-存档数据结构.md
+ * 设计参考：补充-存档数据结构.md、09-存档系统设计.md 第五节"离线收益计算函数"
  */
 
 import type { GameSystem } from '../core/GameLoop';
@@ -16,10 +17,18 @@ import type { EventBus } from '../core/EventBus';
 import type { PlayerState } from '../core/GameState';
 import { createNewPlayerState } from '../core/GameState';
 import type { ResourceSystem } from './ResourceSystem';
+import type { FarmSystem } from './FarmSystem';
+import type { RandomPlanetSystem } from './RandomPlanetSystem';
 
 const SAVE_KEY = 'xingyan_xiantu_save';
 const BACKUP_PREFIX = 'xingyan_backup_';
 const SAVE_VERSION = 1;
+
+/** 离线收益分类系数（设计文档 01-游戏核心设计.md §6 离线收益公式） */
+const COMBAT_OFFLINE_COEFF = 0.2;      // 自动战斗：20%
+const PRODUCTION_OFFLINE_COEFF = 0.5;  // 建筑生产：50%
+const FARM_OFFLINE_COEFF = 1.0;        // 灵田：100%
+const STAR_YUAN_OFFLINE_COEFF = 0.3;   // 星元获取：30%
 
 /** 资源 ID → 中文名映射（离线收益物品创建用） */
 const RESOURCE_NAME_MAP: Record<string, string> = {
@@ -62,11 +71,26 @@ export class SaveSystem implements GameSystem {
   private state: PlayerState;
   private events: EventBus;
   private resourceSystem?: ResourceSystem;
+  private farmSystem?: FarmSystem;
+  private randomPlanetSystem?: RandomPlanetSystem;
 
-  constructor(state: PlayerState, events: EventBus, resourceSystem?: ResourceSystem) {
+  constructor(
+    state: PlayerState,
+    events: EventBus,
+    resourceSystem?: ResourceSystem,
+    farmSystem?: FarmSystem,
+  ) {
     this.state = state;
     this.events = events;
     this.resourceSystem = resourceSystem;
+    this.farmSystem = farmSystem;
+  }
+
+  /**
+   * 注入随机星球系统（用于离线自动探索计算）
+   */
+  setRandomPlanetSystem(system: RandomPlanetSystem): void {
+    this.randomPlanetSystem = system;
   }
 
   update(_dt: number): void {}
@@ -74,8 +98,17 @@ export class SaveSystem implements GameSystem {
   /**
    * 计算离线收益
    *
-   * 公式：收益 = 基础速率 × 离线系数 × min(离线时长, 境界上限)
-   * 使用 offlineConfig 统一配置，不再硬编码上限和系数。
+   * 公式：收益 = 基础速率 × 离线系数 × 蓝图倍率 × 周目倍率 × min(离线时长, 境界上限)
+   *
+   * 离线系数（设计文档 01-游戏核心设计.md §6）：
+   * - 自动战斗（星币）: 20%
+   * - 资源采集: 50%
+   * - 建筑生产: 50%
+   * - 灵田: 100%
+   * - 星元获取: 30%
+   *
+   * 蓝图倍率：offlineConfig.offlineMultiplier（默认 0.5，蓝图可升级至 1.0）
+   * 周目倍率：cycle.dropMultiplier（星币）/ cycle.starYuanMultiplier（星元）
    */
   calculateOfflineRewards(): {
     offlineMinutes: number;
@@ -83,12 +116,22 @@ export class SaveSystem implements GameSystem {
     starCoins: number;
     starYuan: number;
     resources: Record<string, number>;
+    farmHarvests: Record<string, number>;
+    breakdown: {
+      combatStarCoins: number;
+      gatherResources: Record<string, number>;
+      productionItems: Record<string, number>;
+      farmItems: Record<string, number>;
+      realmStarYuan: number;
+    };
+    offlineDiscoveries?: number;
   } | null {
     const lastOnline = this.state.lastOnlineAt;
     if (!lastOnline) return null;
 
     const now = Date.now();
     const offlineMs = now - lastOnline;
+    if (offlineMs <= 0) return null;
     const rawOfflineMinutes = Math.floor(offlineMs / 60000);
 
     if (rawOfflineMinutes < 1) return null;
@@ -96,34 +139,151 @@ export class SaveSystem implements GameSystem {
     // 离线上限：使用 offlineConfig.maxOfflineSeconds（由 RealmSystem 按境界维护）
     const maxMinutes = Math.floor(this.state.offlineConfig.maxOfflineSeconds / 60);
     const cappedMinutes = Math.min(rawOfflineMinutes, maxMinutes);
+    const cappedSeconds = cappedMinutes * 60;
 
-    // 离线系数：使用 offlineConfig.offlineMultiplier（默认 0.5，蓝图可升级至 1.0）
-    const multiplier = this.state.offlineConfig.offlineMultiplier;
+    // 蓝图离线倍率（默认 0.5，蓝图可升级至 1.0）
+    const blueprintMultiplier = this.state.offlineConfig.offlineMultiplier;
 
-    // 战斗星币收益
+    // 周目倍率
+    const dropMultiplier = this.state.cycle.dropMultiplier;
+    const starYuanMultiplier = this.state.cycle.starYuanMultiplier;
+
+    // ========== 1. 战斗星币收益（离线系数 20%）==========
     const baseStarCoinsPerMin = 50 + this.state.realm.level * 30;
-    const starCoins = Math.floor(baseStarCoinsPerMin * cappedMinutes * multiplier);
+    const combatStarCoins = Math.floor(
+      baseStarCoinsPerMin * cappedMinutes * COMBAT_OFFLINE_COEFF * blueprintMultiplier * dropMultiplier,
+    );
 
-    // 星元收益
-    const baseStarYuanPerMin = 1 + this.state.realm.level * 0.5;
-    const starYuan = Math.floor(baseStarYuanPerMin * cappedMinutes * multiplier);
+    // ========== 2. 星元收益（离线系数 30%）==========
+    const baseStarYuanPerMin = 10 + this.state.realm.level * 5;
+    const realmStarYuan = Math.floor(
+      baseStarYuanPerMin * cappedMinutes * STAR_YUAN_OFFLINE_COEFF * blueprintMultiplier * starYuanMultiplier,
+    );
 
-    // 资源收益：委托 ResourceSystem 计算（基于 autoCollectPlanets）
-    const offlineSeconds = cappedMinutes * 60;
-    const resources = this.resourceSystem
-      ? this.resourceSystem.calculateOfflineEarnings(offlineSeconds)
+    // ========== 3. 资源采集收益（由 ResourceSystem 计算，其内部已应用离线系数 50%）==========
+    const gatherResources: Record<string, number> = this.resourceSystem
+      ? this.resourceSystem.calculateOfflineEarnings(cappedSeconds)
       : {};
 
-    const rewards = { offlineMinutes: cappedMinutes, rawOfflineMinutes, starCoins, starYuan, resources };
+    // ========== 4. 生产队列离线完成（离线系数 50%）==========
+    const productionItems: Record<string, number> = {};
+    if (this.state.offlineConfig.autoProduce) {
+      for (const device of Object.values(this.state.devices)) {
+        if (device.level === 0) continue;
+
+        const completedIndices: number[] = [];
+        for (let i = 0; i < device.queue.length; i++) {
+          const item = device.queue[i];
+          if (item && item.finishAt <= now) {
+            const amount = Math.floor(
+              item.quantity * PRODUCTION_OFFLINE_COEFF * blueprintMultiplier,
+            );
+            if (amount > 0) {
+              productionItems[item.outputName] =
+                (productionItems[item.outputName] ?? 0) + amount;
+            }
+            completedIndices.push(i);
+          }
+        }
+
+        // 从队列中移除已完成的项（倒序删除避免索引错乱）
+        for (let i = completedIndices.length - 1; i >= 0; i--) {
+          const idx = completedIndices[i];
+          if (idx !== undefined) {
+            device.queue.splice(idx, 1);
+          }
+        }
+      }
+    }
+
+    // ========== 5. 灵田离线收获（离线系数 100%）==========
+    const farmItems: Record<string, number> = {};
+    if (this.state.offlineConfig.autoHarvest && this.farmSystem) {
+      const lingzhi = this.state.planets.lingzhi;
+      if (lingzhi?.unlocked) {
+        for (const plot of lingzhi.farmPlots) {
+          if (!plot.seedId) continue;
+
+          const seedConfig = this.farmSystem.getSeedConfigs().find(s => s.id === plot.seedId);
+          if (!seedConfig) continue;
+
+          const growMs = seedConfig.growTime * 1000;
+          if (growMs <= 0) continue;
+
+          // 计算离线期间完整成熟了几个周期（基准时间排除已成熟时段）
+          const baseTime = Math.max(plot.plantedAt, lastOnline);
+          const elapsedMs = now - baseTime;
+          const cyclesCompleted = Math.floor(elapsedMs / growMs);
+          if (cyclesCompleted <= 0) continue;
+
+          // 灵田等级加成（每级 +10% 产量）
+          const levelBonus = 1 + plot.level * 0.1;
+          // 使用随机产量平均值
+          const avgAmount =
+            (seedConfig.output.minAmount + seedConfig.output.maxAmount) / 2;
+          const totalAmount = Math.floor(
+            avgAmount * levelBonus * cyclesCompleted * FARM_OFFLINE_COEFF * blueprintMultiplier,
+          );
+
+          if (totalAmount > 0) {
+            farmItems[seedConfig.output.id] =
+              (farmItems[seedConfig.output.id] ?? 0) + totalAmount;
+          }
+
+          // 推进灵田到最后一个完整周期结束后
+          const lastCycleStart = plot.plantedAt + cyclesCompleted * growMs;
+          plot.plantedAt = lastCycleStart;
+          plot.harvestAt = lastCycleStart + growMs;
+        }
+      }
+    }
+
+    // ========== 合并所有资源 ==========
+    const resources: Record<string, number> = {};
+    for (const [id, amount] of Object.entries(gatherResources)) {
+      if (amount > 0) resources[id] = amount;
+    }
+    for (const [id, amount] of Object.entries(productionItems)) {
+      resources[id] = (resources[id] ?? 0) + amount;
+    }
+    for (const [id, amount] of Object.entries(farmItems)) {
+      resources[id] = (resources[id] ?? 0) + amount;
+    }
+
+    const breakdown = {
+      combatStarCoins,
+      gatherResources: { ...gatherResources },
+      productionItems: { ...productionItems },
+      farmItems: { ...farmItems },
+      realmStarYuan,
+    };
 
     // 写入 pendingOfflineRewards 供 UI 展示和断线恢复
     this.state.pendingOfflineRewards = {
-      offlineSeconds: cappedMinutes * 60,
+      offlineSeconds: cappedSeconds,
       resources,
-      starCoins,
-      starYuan,
-      farmHarvests: {},
+      starCoins: combatStarCoins,
+      starYuan: realmStarYuan,
+      farmHarvests: { ...farmItems },
       claimed: false,
+    };
+
+    // 离线自动探索：模拟离线期间的星球发现（25%/小时概率）
+    let offlineDiscoveries = 0;
+    if (this.randomPlanetSystem) {
+      offlineDiscoveries = this.randomPlanetSystem.calculateOfflineDiscoveryCount(cappedSeconds);
+      this.randomPlanetSystem.applyOfflineDiscoveries(offlineDiscoveries);
+    }
+
+    const rewards = {
+      offlineMinutes: cappedMinutes,
+      rawOfflineMinutes,
+      starCoins: combatStarCoins,
+      starYuan: realmStarYuan,
+      resources,
+      farmHarvests: { ...farmItems },
+      breakdown,
+      ...(offlineDiscoveries > 0 ? { offlineDiscoveries } : {}),
     };
 
     return rewards;
@@ -131,14 +291,26 @@ export class SaveSystem implements GameSystem {
 
   /**
    * 领取离线收益
+   *
+   * 优先使用 calculateOfflineRewards() 写入的 pendingOfflineRewards，
+   * 避免重复计算导致展示值和领取值不一致。
    */
   claimOfflineRewards(): boolean {
-    const rewards = this.calculateOfflineRewards();
-    if (!rewards) return false;
+    // 优先使用已计算的 pendingOfflineRewards，避免重复计算
+    const pending = this.state.pendingOfflineRewards;
+    if (!pending || pending.claimed) {
+      // Fallback：pending 不存在或已领取时重新计算
+      const calculated = this.calculateOfflineRewards();
+      if (!calculated || !this.state.pendingOfflineRewards) return false;
+    }
+
+    const rewards = this.state.pendingOfflineRewards!;
+    if (!rewards || rewards.claimed) return false;
 
     this.state.currency.starCoins += rewards.starCoins;
     this.state.realm.starYuan += rewards.starYuan;
 
+    // 添加离线资源到背包
     for (const [itemId, amount] of Object.entries(rewards.resources)) {
       if (amount <= 0) continue;
       const existing = this.state.inventory.items[itemId];
@@ -152,14 +324,12 @@ export class SaveSystem implements GameSystem {
       }
     }
 
-    // 更新统计
-    this.state.stats_log.totalOfflineSeconds += rewards.offlineMinutes * 60;
+    // 更新统计（OfflineRewards 使用 offlineSeconds）
+    this.state.stats_log.totalOfflineSeconds += rewards.offlineSeconds;
     this.state.stats_log.totalStarCoinsEarned += rewards.starCoins;
 
     // 标记已领取
-    if (this.state.pendingOfflineRewards) {
-      this.state.pendingOfflineRewards.claimed = true;
-    }
+    rewards.claimed = true;
 
     this.state.lastOnlineAt = Date.now();
     this.events.emit('offline:claimed', rewards);
@@ -385,14 +555,17 @@ export class SaveSystem implements GameSystem {
 
   /**
    * 绑定自动保存事件（页面关闭/切后台）
+   * @param onBeforeSave 可选的存档前回调（用于同步各系统内存态到 state）
    */
-  bindAutoSaveEvents(): void {
+  bindAutoSaveEvents(onBeforeSave?: () => void): void {
     window.addEventListener('beforeunload', () => {
+      onBeforeSave?.();
       this.save();
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        onBeforeSave?.();
         this.save();
       }
     });

@@ -1,123 +1,145 @@
 <script setup lang="ts">
 /**
- * 战斗日志面板
+ * 战斗日志面板（结构化版）
  *
- * 可折叠的日志面板，显示战斗事件（伤害/暴击/闪避/胜利/失败）。
- * 支持过滤和自动滚动。
+ * 消费 CombatSystem.structuredLog（CombatLogEntry[]），展示战斗过程记录。
+ * 支持按类型过滤（伤害/暴击/闪避/技能/状态/掉落/治疗/胜利/失败/信息），
+ * 自动滚动到最新条目，可折叠。
+ *
+ * 设计参考：06-战斗与Boss系统.md
  */
 import { ref, computed, watch, nextTick } from 'vue';
-
-interface LogEntry {
-  id: number;
-  time: number;
-  message: string;
-  type: 'damage' | 'crit' | 'dodge' | 'victory' | 'defeat' | 'info' | 'heal';
-}
+import type { CombatLogEntry, CombatLogType } from '../systems/CombatSystem';
+import { displayValue } from '../utils/ScientificNumber';
 
 const props = defineProps<{
-  logs: string[];
+  /** 结构化战斗日志（来自 CombatSystem.structuredLog） */
+  log: CombatLogEntry[];
+  /** 最大显示条数，默认 200 */
+  maxEntries?: number;
 }>();
 
+// ---- 折叠 / 过滤状态 ----
 const collapsed = ref(false);
-const filter = ref<string>('all');
+const autoScroll = ref(true);
+const activeFilter = ref<CombatLogType | 'all'>('all');
 const logContainer = ref<HTMLDivElement | null>(null);
 
-let logId = 0;
-const entries = ref<LogEntry[]>([]);
-
-/** 根据消息内容推断日志类型 */
-function inferType(msg: string): LogEntry['type'] {
-  if (msg.includes('暴击')) return 'crit';
-  if (msg.includes('闪避')) return 'dodge';
-  if (msg.includes('被') && msg.includes('击败')) return 'defeat'; // 必须在 victory 之前
-  if (msg.includes('击败') || msg.includes('通关')) return 'victory';
-  if (msg.includes('未能')) return 'defeat'; // 超时失败
-  if (msg.includes('恢复') || msg.includes('治疗')) return 'heal';
-  if (msg.includes('造成') || msg.includes('攻击')) return 'damage';
-  return 'info';
-}
-
-/** 类型标签 */
+// ---- 类型元数据 ----
 const TYPE_LABELS: Record<string, string> = {
   all: '全部',
   damage: '伤害',
   crit: '暴击',
   dodge: '闪避',
+  skill: '技能',
+  status: '状态',
+  drop: '掉落',
+  heal: '治疗',
   victory: '胜利',
   defeat: '失败',
-  heal: '治疗',
   info: '信息',
 };
 
-/** 类型颜色 */
 const TYPE_COLORS: Record<string, string> = {
-  damage: '#ff6b6b',
-  crit: '#ffd93d',
-  dodge: '#64ffda',
-  victory: '#6bcb77',
-  defeat: '#ff4444',
-  heal: '#4ecdc4',
-  info: '#8892b0',
+  damage: 'var(--color-danger-light, #ff6b6b)',
+  crit: 'var(--color-warning, #ffd93d)',
+  dodge: 'var(--accent-cyan, #64ffda)',
+  skill: 'var(--accent-orange, #ff9f43)',
+  status: 'var(--quality-epic, #a855f7)',
+  drop: 'var(--color-gold, #f0c040)',
+  heal: 'var(--color-success, #4ecdc4)',
+  victory: 'var(--color-success, #6bcb77)',
+  defeat: 'var(--color-danger, #ff4444)',
+  info: 'var(--text-secondary, #8892b0)',
 };
 
-/** 过滤后的日志 */
+const TYPE_ICONS: Record<string, string> = {
+  damage: '⚔',
+  crit: '💥',
+  dodge: '💨',
+  skill: '✨',
+  status: '🔮',
+  drop: '🎁',
+  heal: '💚',
+  victory: '🏆',
+  defeat: '💀',
+  info: 'ℹ',
+};
+
+// ---- 过滤后的日志（最新在后） ----
 const filteredEntries = computed(() => {
-  if (filter.value === 'all') return entries.value;
-  return entries.value.filter(e => e.type === filter.value);
+  const src = props.log;
+  const filtered = activeFilter.value === 'all'
+    ? src
+    : src.filter(e => e.type === activeFilter.value);
+  // 限制显示条数，取尾部（最新）
+  const max = props.maxEntries ?? 200;
+  return filtered.slice(-max);
 });
 
-/** 监听日志变化 */
-watch(() => props.logs, (newLogs) => {
-  // 日志被外部清空或缩短时，重新同步
-  if (newLogs.length < entries.value.length) {
-    entries.value = newLogs.map(msg => ({
-      id: ++logId,
-      time: Date.now(),
-      message: msg,
-      type: inferType(msg),
-    }));
-    return;
+/** 各类型在当前日志中的计数 */
+const typeCounts = computed(() => {
+  const counts: Record<string, number> = { all: props.log.length };
+  for (const entry of props.log) {
+    counts[entry.type] = (counts[entry.type] ?? 0) + 1;
   }
+  return counts;
+});
 
-  if (newLogs.length === 0) return;
+/** 有数据的过滤器列表 */
+const filterKeys = computed(() => {
+  const keys: string[] = ['all'];
+  const order: CombatLogType[] = ['damage', 'crit', 'dodge', 'skill', 'status', 'drop', 'heal', 'victory', 'defeat', 'info'];
+  for (const key of order) {
+    if (typeCounts.value[key]) keys.push(key);
+  }
+  return keys;
+});
 
-  // 只处理新增的日志
-  const newCount = newLogs.length - entries.value.length;
-  if (newCount <= 0) return;
-
-  const newEntries = newLogs.slice(0, newCount).map(msg => ({
-    id: ++logId,
-    time: Date.now(),
-    message: msg,
-    type: inferType(msg),
-  }));
-
-  entries.value = [...newEntries, ...entries.value].slice(0, 100);
-
-  // 自动滚动
+// ---- 自动滚动 ----
+watch(() => props.log.length, () => {
+  if (!autoScroll.value) return;
   nextTick(() => {
     if (logContainer.value) {
-      logContainer.value.scrollTop = 0;
+      logContainer.value.scrollTop = logContainer.value.scrollHeight;
     }
   });
-}, { immediate: true });
+});
 
-/** 清空日志 */
-function clearLogs() {
-  entries.value = [];
+function onScroll() {
+  if (!logContainer.value) return;
+  const { scrollTop, scrollHeight, clientHeight } = logContainer.value;
+  // 距底部 30px 以内视为"在底部"
+  autoScroll.value = scrollHeight - scrollTop - clientHeight < 30;
 }
 
-/** 格式化时间 */
+function scrollToBottom() {
+  autoScroll.value = true;
+  nextTick(() => {
+    if (logContainer.value) {
+      logContainer.value.scrollTop = logContainer.value.scrollHeight;
+    }
+  });
+}
+
+// ---- 格式化 ----
 function formatTime(ts: number): string {
   const d = new Date(ts);
   return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}:${d.getSeconds().toString().padStart(2, '0')}`;
+}
+
+/** 渲染一条日志的核心内容（高亮数值和名称） */
+function renderEntry(entry: CombatLogEntry): string {
+  return entry.message;
 }
 </script>
 
 <template>
   <div class="combat-log" :class="{ collapsed }">
+    <!-- 头部：标题 + 折叠 -->
     <div class="log-header" @click="collapsed = !collapsed">
-      <span class="log-title">📋 战斗日志</span>
+      <span class="log-title">战斗日志</span>
+      <span class="log-count" v-if="log.length > 0">{{ log.length }}</span>
       <span class="log-toggle">{{ collapsed ? '▼' : '▲' }}</span>
     </div>
 
@@ -125,29 +147,42 @@ function formatTime(ts: number): string {
       <!-- 过滤器 -->
       <div class="log-filters">
         <button
-          v-for="(label, key) in TYPE_LABELS"
+          v-for="key in filterKeys"
           :key="key"
           class="filter-btn"
-          :class="{ active: filter === key }"
-          :style="filter === key ? { borderColor: TYPE_COLORS[key] ?? '#8892b0', color: TYPE_COLORS[key] ?? '#8892b0' } : {}"
-          @click="filter = key"
+          :class="{ active: activeFilter === key }"
+          :style="activeFilter === key ? { borderColor: TYPE_COLORS[key] ?? 'var(--text-secondary)', color: TYPE_COLORS[key] ?? 'var(--text-secondary)' } : {}"
+          :title="TYPE_LABELS[key] ?? key"
+          @click="activeFilter = key as CombatLogType | 'all'"
         >
-          {{ label }}
+          <span class="filter-icon">{{ TYPE_ICONS[key] ?? '•' }}</span>
+          <span class="filter-label">{{ TYPE_LABELS[key] ?? key }}</span>
+          <span class="filter-count" v-if="typeCounts[key]">{{ typeCounts[key] }}</span>
         </button>
-        <button class="filter-btn clear-btn" @click="clearLogs">清空</button>
       </div>
 
       <!-- 日志列表 -->
-      <div ref="logContainer" class="log-list">
+      <div
+        ref="logContainer"
+        class="log-list"
+        @scroll="onScroll"
+      >
         <div
           v-for="entry in filteredEntries"
           :key="entry.id"
           class="log-entry"
-          :style="{ borderLeftColor: TYPE_COLORS[entry.type] ?? '#8892b0' }"
+          :class="[`type-${entry.type}`]"
         >
-          <span class="log-time">{{ formatTime(entry.time) }}</span>
-          <span class="log-msg" :style="{ color: TYPE_COLORS[entry.type] ?? '#e0e0e0' }">
-            {{ entry.message }}
+          <span class="entry-time">{{ formatTime(entry.timestamp) }}</span>
+          <span
+            class="entry-icon"
+            :style="{ color: TYPE_COLORS[entry.type] ?? 'var(--text-secondary)' }"
+          >{{ TYPE_ICONS[entry.type] ?? '•' }}</span>
+          <span class="entry-msg" :style="{ color: TYPE_COLORS[entry.type] ?? 'var(--text-light)' }">
+            {{ renderEntry(entry) }}
+          </span>
+          <span v-if="entry.value != null" class="entry-value" :style="{ color: TYPE_COLORS[entry.type] ?? 'var(--text-light)' }">
+            {{ displayValue(entry.value) }}
           </span>
         </div>
 
@@ -155,67 +190,82 @@ function formatTime(ts: number): string {
           暂无战斗日志
         </div>
       </div>
+
+      <!-- 底部：滚动到底部按钮 -->
+      <div v-if="!autoScroll && log.length > 0" class="log-scroll-hint" @click="scrollToBottom">
+        ↓ 有新日志
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .combat-log {
-  background: var(--bg-body);
-  border: 1px solid var(--border-default);
+  background: var(--bg-body, #1a1a2e);
+  border: 1px solid var(--border-default, #2a2a4a);
   border-radius: 8px;
   overflow: hidden;
   max-width: 100%;
 }
 
+/* ---- 头部 ---- */
 .log-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 8px 12px;
-  background: var(--bg-header);
+  background: var(--bg-header, #16162a);
   cursor: pointer;
   user-select: none;
 }
 
 .log-header:hover {
-  background: var(--bg-card);
+  background: var(--bg-card, #22223a);
 }
 
 .log-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-light);
+  color: var(--text-light, #e0e0e0);
+}
+
+.log-count {
+  font-size: 11px;
+  color: var(--text-muted, #555);
+  margin-left: 6px;
+  background: var(--bg-card, #22223a);
+  padding: 1px 6px;
+  border-radius: 10px;
 }
 
 .log-toggle {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--text-secondary, #888);
 }
 
-.log-body {
-  max-height: 300px;
-  display: flex;
-  flex-direction: column;
-}
-
+/* ---- 过滤器 ---- */
 .log-filters {
   display: flex;
   gap: 4px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--border-default);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-default, #2a2a4a);
   flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 .filter-btn {
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
   background: transparent;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-default, #2a2a4a);
   border-radius: 4px;
-  color: var(--text-secondary);
+  color: var(--text-secondary, #888);
   cursor: pointer;
   font-size: 12px;
-  transition: all 0.2s;
+  transition: all 0.15s;
+  line-height: 1.5;
 }
 
 .filter-btn:hover {
@@ -223,48 +273,119 @@ function formatTime(ts: number): string {
 }
 
 .filter-btn.active {
-  font-weight: bold;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
 }
 
-.clear-btn {
-  margin-left: auto;
-  color: var(--color-danger);
-  border-color: var(--color-danger)40;
+.filter-icon {
+  font-size: 11px;
 }
 
+.filter-label {
+  font-size: 11px;
+}
+
+.filter-count {
+  font-size: 10px;
+  opacity: 0.6;
+  margin-left: 1px;
+}
+
+/* ---- 日志列表 ---- */
 .log-list {
   flex: 1;
   overflow-y: auto;
-  padding: 6px 12px;
-  max-height: 220px;
+  padding: 4px 10px;
+  max-height: 260px;
+  scroll-behavior: smooth;
 }
 
 .log-entry {
   display: flex;
-  gap: 8px;
-  padding: 3px 0 3px 8px;
-  border-left: 2px solid var(--text-secondary);
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0 3px 6px;
+  border-left: 2px solid var(--border-default, #2a2a4a);
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.5;
+  transition: background 0.1s;
 }
 
-.log-time {
-  color: var(--text-muted);
+.log-entry:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.log-entry.type-victory {
+  border-left-color: var(--color-success, #6bcb77);
+  background: rgba(107, 203, 119, 0.04);
+}
+
+.log-entry.type-defeat {
+  border-left-color: var(--color-danger, #ff4444);
+  background: rgba(255, 68, 68, 0.04);
+}
+
+.log-entry.type-crit {
+  border-left-color: var(--color-warning, #ffd93d);
+}
+
+.log-entry.type-drop {
+  border-left-color: var(--color-gold, #f0c040);
+  background: rgba(240, 192, 64, 0.04);
+}
+
+.entry-time {
+  color: var(--text-muted, #555);
   white-space: nowrap;
   flex-shrink: 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
-.log-msg {
-  color: var(--text-light);
+.entry-icon {
+  flex-shrink: 0;
+  font-size: 11px;
+  width: 14px;
+  text-align: center;
+}
+
+.entry-msg {
+  color: var(--text-light, #e0e0e0);
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.entry-value {
+  flex-shrink: 0;
+  font-weight: 600;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .log-empty {
   text-align: center;
-  padding: 20px;
-  color: var(--text-muted);
+  padding: 24px 12px;
+  color: var(--text-muted, #555);
   font-size: 13px;
 }
 
+/* ---- 滚动提示 ---- */
+.log-scroll-hint {
+  text-align: center;
+  padding: 4px;
+  font-size: 12px;
+  color: var(--accent-cyan, #64ffda);
+  cursor: pointer;
+  border-top: 1px solid var(--border-default, #2a2a4a);
+  background: var(--bg-header, #16162a);
+}
+
+.log-scroll-hint:hover {
+  background: var(--bg-card, #22223a);
+}
+
+/* ---- 折叠态 ---- */
 .collapsed .log-body {
   display: none;
 }

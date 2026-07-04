@@ -1,6 +1,8 @@
 ---
 name: git
 description: Git操作，支持提交、分支、状态查询
+model: sonnet
+effort: xhigh
 ---
 
 Git版本控制操作。

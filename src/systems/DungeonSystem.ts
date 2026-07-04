@@ -222,6 +222,7 @@ export class DungeonSystem implements GameSystem {
     this.state.stats_log.totalDungeonClears += 1;
 
     this.events.emit('combat:victory', { dungeonId, rewards, spiritStones });
+    this.events.emit('dungeon:cleared', { dungeonId, rewards, spiritStones });
     return { victory: true, rewards, spiritStones };
   }
 
@@ -286,6 +287,7 @@ export class DungeonSystem implements GameSystem {
 
     this.state.stats_log.totalDungeonClears += 1;
     this.events.emit('combat:victory', { dungeonId: 'abyssRift', floor, rewards, spiritStones });
+    this.events.emit('dungeon:cleared', { dungeonId: 'abyssRift', floor, rewards, spiritStones });
 
     return { victory: true, floor, rewards, spiritStones };
   }
@@ -357,6 +359,7 @@ export class DungeonSystem implements GameSystem {
 
     this.state.stats_log.totalDungeonClears += 1;
     this.events.emit('combat:victory', { dungeonId: 'tribulation', trial, rewards, spiritStones });
+    this.events.emit('dungeon:cleared', { dungeonId: 'tribulation', trial, rewards, spiritStones });
 
     return { victory: true, trial, rewards, spiritStones };
   }

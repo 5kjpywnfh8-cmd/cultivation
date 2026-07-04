@@ -9,6 +9,9 @@ export interface PlanetResourceConfig {
   id: string;
   name: string;
   description: string;
+  size: number;
+  biome: string;
+  starSystem: string;
   unlockCondition: { level: number } | null;
   gatherMultiplier: number;
   resources: Record<string, {
@@ -19,7 +22,10 @@ export interface PlanetResourceConfig {
     maxReserve: number;
     regenRate: number;
     type: 'basic' | 'rare';
+    weatherRequired?: string;
   }>;
+  monsters: string[];
+  boss: string | null;
 }
 
 /** 星球配置表 */
@@ -86,5 +92,59 @@ export interface EnhanceConfigData {
   failurePenalty: {
     safeLevel: number;
     penaltyLevels: { minLevel: number; maxLevel: number; downgrade: number }[];
+  };
+}
+
+/** 掉落表配置 - 数据源：drop-tables.json */
+export interface DropTableItemConfig {
+  id: string;
+  name: string;
+  chance: number;
+  min?: number;
+  max?: number;
+  count?: number;
+  category: string;
+  qualityBias?: Record<string, number>;
+  note?: string;
+}
+
+export interface DropTableEntry {
+  id: string;
+  name: string;
+  monsterType: string;
+  items: DropTableItemConfig[];
+}
+
+export interface BossDropTableEntry extends DropTableEntry {
+  description?: string;
+  starCoinsByRealm?: Record<string, { min: number; max: number }>;
+  materialQuantityByRealm?: Record<string, { min: number; max: number }>;
+  materialPools?: Record<string, string[]>;
+  equipmentQualityBias?: Record<string, number>;
+  skillFragmentQuantityByRealm?: Record<string, { min: number; max: number }>;
+  skillFragmentPools?: Record<string, string[]>;
+  specialItemPools?: Record<string, SpecialItemPoolEntry[]>;
+}
+
+export interface SpecialItemPoolEntry {
+  id: string;
+  weight: number;
+  min: number;
+  max: number;
+}
+
+export interface DropTablesConfig {
+  _comment?: string;
+  version: number;
+  formula: {
+    description: string;
+    monsterMultipliers: { normal: number; elite: number; boss: number };
+    difficultyMultiplierSource: string;
+    bonusSource: string;
+  };
+  dropTables: {
+    normal: DropTableEntry;
+    elite: DropTableEntry;
+    boss: BossDropTableEntry;
   };
 }

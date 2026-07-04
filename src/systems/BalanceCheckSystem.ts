@@ -87,6 +87,8 @@ export class BalanceCheckSystem {
     results.push(...this.checkCurrencyFlowBalance());
     results.push(...this.checkUnlockLevelProgression());
     results.push(...this.checkEnhancementCostCurve());
+    results.push(...this.checkEquipmentEconomy());
+    results.push(...this.checkSetBonusBlueprintPrice());
 
     return results;
   }
@@ -235,6 +237,23 @@ export class BalanceCheckSystem {
         const costs = resourceUnitCosts.get(giveId) || [];
         costs.push(perUnit);
         resourceUnitCosts.set(giveId, costs);
+      }
+    }
+
+    // 如果同一资源出现在多个包中，检查单价差异
+    for (const [resourceId, costs] of resourceUnitCosts) {
+      if (costs.length >= 2) {
+        const minCost = Math.min(...costs);
+        const maxCost = Math.max(...costs);
+        const ratio = maxCost / minCost;
+        if (ratio > 3) {
+          results.push({
+            level: 'warning',
+            category: '性价比',
+            message: `资源 ${resourceId} 在不同包中单价差异过大(${ratio.toFixed(1)}倍)`,
+            detail: `最低${minCost.toFixed(0)}星币/个，最高${maxCost.toFixed(0)}星币/个`,
+          });
+        }
       }
     }
 
@@ -462,6 +481,151 @@ export class BalanceCheckSystem {
           message: `元婴期强化+15需击杀${bossKillsNeeded.toFixed(0)}个Boss，消耗偏高`,
           detail: `星币消耗${coinsCost.toFixed(0)}，Boss平均掉落${avgBossDrop.toFixed(0)}`,
         });
+      }
+    }
+
+    return results;
+  }
+
+  // ==================== 校验7：装备打造/出售经济 ====================
+
+  private checkEquipmentEconomy(): CheckResult[] {
+    const results: CheckResult[] = [];
+
+    // 装备出售价格表（与 EquipmentSystem 一致）
+    const sellPrices: Record<string, number> = {
+      common: 100, fine: 500, rare: 2000, epic: 8000,
+      legendary: 30000, mythic: 100000, primordial: 300000, ancient: 500000,
+    };
+
+    // 打造概率表
+    const craftProbs: Record<string, number> = {
+      common: 0.40, fine: 0.30, rare: 0.18, epic: 0.09, legendary: 0.025, mythic: 0.005,
+    };
+
+    // 计算期望出售价值
+    let expectedSellValue = 0;
+    for (const [quality, prob] of Object.entries(craftProbs)) {
+      expectedSellValue += (sellPrices[quality] ?? 0) * prob;
+    }
+
+    // 检查各境界装备打造成本 vs 期望出售价值
+    const templates = this.shopData?._equipTemplates ?? {};
+    const templateList = Object.values(templates) as Array<{
+      id: string; name: string; realm: string;
+      requiredMaterials: Record<string, number>; requiredStarCoins: number;
+    }>;
+
+    // 按境界分组
+    const byRealm = new Map<string, typeof templateList>();
+    for (const t of templateList) {
+      const list = byRealm.get(t.realm) || [];
+      list.push(t);
+      byRealm.set(t.realm, list);
+    }
+
+    for (const [realm, realmTemplates] of byRealm) {
+      const avgCraftCost = realmTemplates.reduce((s, t) => s + t.requiredStarCoins, 0) / realmTemplates.length;
+
+      // 打造成本 vs 期望出售价值
+      if (avgCraftCost > expectedSellValue * 5) {
+        results.push({
+          level: 'warning',
+          category: '装备经济',
+          message: `[${realm}] 打造成本(${avgCraftCost.toFixed(0)})远高于期望出售价值(${expectedSellValue.toFixed(0)})`,
+          detail: `比率 ${(avgCraftCost / expectedSellValue).toFixed(1)}倍，出售回收率低`,
+        });
+      }
+
+      // 打造成本过低（可能被刷金）
+      if (avgCraftCost < expectedSellValue * 0.1 && avgCraftCost > 0) {
+        results.push({
+          level: 'warning',
+          category: '装备经济',
+          message: `[${realm}] 打造成本(${avgCraftCost.toFixed(0)})远低于期望出售价值(${expectedSellValue.toFixed(0)})`,
+          detail: `可能被利用刷星币`,
+        });
+      }
+    }
+
+    return results;
+  }
+
+  // ==================== 校验8：套装蓝图价格 ====================
+
+  private checkSetBonusBlueprintPrice(): CheckResult[] {
+    const results: CheckResult[] = [];
+
+    // 套装蓝图价格（从 set-bonus.json 读取）
+    const setBonuses = this.shopData?._setBonuses ?? {};
+    const setList = Object.values(setBonuses) as Array<{
+      id: string; name: string; realm: string;
+      blueprintSource?: { shop?: number; spiritStones?: number };
+      craftCost?: Record<string, number>;
+    }>;
+
+    for (const set of setList) {
+      if (!set.blueprintSource?.shop) continue;
+
+      const blueprintPrice = set.blueprintSource.shop;
+      const spiritStonePrice = set.blueprintSource.spiritStones ?? 0;
+
+      // 检查蓝图价格是否随境界递增
+      const prevSets = setList.filter(s =>
+        s.blueprintSource?.shop && s.realm < set.realm
+      );
+      if (prevSets.length > 0) {
+        const maxPrevPrice = Math.max(...prevSets.map(s => s.blueprintSource!.shop!));
+        if (blueprintPrice < maxPrevPrice) {
+          results.push({
+            level: 'warning',
+            category: '套装蓝图',
+            message: `${set.name}蓝图价格(${blueprintPrice})低于前境界套装蓝图最高价(${maxPrevPrice})`,
+            detail: `境界: ${set.realm}`,
+          });
+        }
+      }
+
+      // 检查蓝图价格与打造成本的比例
+      if (set.craftCost) {
+        const craftStarCoins = set.craftCost['starCoins'] ?? 0;
+        if (craftStarCoins > 0) {
+          const ratio = blueprintPrice / craftStarCoins;
+          if (ratio > 5) {
+            results.push({
+              level: 'info',
+              category: '套装蓝图',
+              message: `${set.name}蓝图价格(${blueprintPrice})是打造星币(${craftStarCoins})的${ratio.toFixed(1)}倍`,
+              detail: `蓝图可能过贵，影响玩家购买意愿`,
+            });
+          }
+          if (ratio < 0.1) {
+            results.push({
+              level: 'info',
+              category: '套装蓝图',
+              message: `${set.name}蓝图价格(${blueprintPrice})仅是打造星币(${craftStarCoins})的${(ratio * 100).toFixed(0)}%`,
+              detail: `蓝图过便宜，可能降低套装稀有感`,
+            });
+          }
+        }
+      }
+
+      // 检查灵石蓝图价格
+      if (spiritStonePrice > 0) {
+        const prevSpiritStones = setList
+          .filter(s => s.blueprintSource?.spiritStones && s.realm < set.realm)
+          .map(s => s.blueprintSource!.spiritStones!);
+        if (prevSpiritStones.length > 0) {
+          const maxPrev = Math.max(...prevSpiritStones);
+          if (spiritStonePrice < maxPrev) {
+            results.push({
+              level: 'warning',
+              category: '套装蓝图',
+              message: `${set.name}灵石蓝图价格(${spiritStonePrice})低于前境界最高(${maxPrev})`,
+              detail: `境界: ${set.realm}`,
+            });
+          }
+        }
       }
     }
 

@@ -1,0 +1,141 @@
+{
+  "_comment": "资源模板配置表(10种) - 用于随机星球生成，数据源：02-星球与资源系统.md + 14-探索系统设计.md",
+  "version": 1,
+  "templates": {
+    "mineral_rich": {
+      "id": "mineral_rich",
+      "name": "矿产丰富",
+      "description": "矿脉密布，矿物产量极高",
+      "category": "mineral",
+      "minerals": ["iron_ore", "copper_ore", "refined_iron"],
+      "herbs": [],
+      "special": "star_dust",
+      "mineRateBonus": 0.15,
+      "farmRateBonus": -0.10,
+      "weight": 12
+    },
+    "farm_rich": {
+      "id": "farm_rich",
+      "name": "灵田丰富",
+      "description": "灵气充沛，灵田遍布",
+      "category": "farm",
+      "minerals": ["iron_ore"],
+      "herbs": ["herb", "spirit_liquid", "wood_crystal"],
+      "special": "life_dew",
+      "mineRateBonus": -0.08,
+      "farmRateBonus": 0.15,
+      "weight": 10
+    },
+    "rare_mineral": {
+      "id": "rare_mineral",
+      "name": "稀有矿丰富",
+      "description": "蕴含珍稀矿物，价值极高",
+      "category": "rare_mineral",
+      "minerals": ["chaos_stone", "abyss_stone", "sky_crystal"],
+      "herbs": [],
+      "special": "dao_fragment",
+      "mineRateBonus": 0.10,
+      "farmRateBonus": -0.08,
+      "weight": 5
+    },
+    "herb_rich": {
+      "id": "herb_rich",
+      "name": "灵药丰富",
+      "description": "灵药丛生，炼丹材料充足",
+      "category": "herb",
+      "minerals": ["iron_ore"],
+      "herbs": ["herb", "spirit_liquid", "dark_moss"],
+      "special": "ghost_fire",
+      "mineRateBonus": -0.05,
+      "farmRateBonus": 0.12,
+      "weight": 8
+    },
+    "energy_rich": {
+      "id": "energy_rich",
+      "name": "能量丰富",
+      "description": "能量充盈，星尘与精华随处可见",
+      "category": "energy",
+      "minerals": ["star_dust", "iron_ore"],
+      "herbs": ["lava_essence", "ice_soul"],
+      "special": "earth_fire",
+      "mineRateBonus": 0.05,
+      "farmRateBonus": 0.05,
+      "weight": 8
+    },
+    "material_rich": {
+      "id": "material_rich",
+      "name": "材料丰富",
+      "description": "各类加工材料储量丰富",
+      "category": "material",
+      "minerals": ["refined_iron", "iron_ore", "copper_ore"],
+      "herbs": ["wood_crystal", "spirit_liquid"],
+      "special": "spore",
+      "mineRateBonus": 0.08,
+      "farmRateBonus": 0.05,
+      "weight": 10
+    },
+    "treasure_rich": {
+      "id": "treasure_rich",
+      "name": "宝藏丰富",
+      "description": "隐藏大量宝物和稀有掉落",
+      "category": "treasure",
+      "minerals": ["iron_ore", "copper_ore"],
+      "herbs": ["spirit_liquid"],
+      "special": "void_essence",
+      "mineRateBonus": 0.00,
+      "farmRateBonus": 0.00,
+      "treasureChanceBonus": 0.20,
+      "weight": 5
+    },
+    "ruins_rich": {
+      "id": "ruins_rich",
+      "name": "遗迹丰富",
+      "description": "古老遗迹遍布，暗藏玄机",
+      "category": "ruins",
+      "minerals": ["soul_stone", "iron_ore"],
+      "herbs": ["dark_moss"],
+      "special": "dao_fragment",
+      "mineRateBonus": 0.05,
+      "farmRateBonus": -0.05,
+      "nestRateBonus": 0.10,
+      "weight": 6
+    },
+    "monster_rich": {
+      "id": "monster_rich",
+      "name": "怪物丰富",
+      "description": "怪物密集，战斗频繁但掉落丰厚",
+      "category": "monster",
+      "minerals": ["iron_ore"],
+      "herbs": ["herb"],
+      "special": "ghost_fire",
+      "mineRateBonus": -0.05,
+      "farmRateBonus": -0.05,
+      "nestRateBonus": 0.15,
+      "monsterDropBonus": 0.30,
+      "weight": 6
+    },
+    "balanced": {
+      "id": "balanced",
+      "name": "混合",
+      "description": "资源分布均衡，适合全面发展",
+      "category": "balanced",
+      "minerals": ["iron_ore", "copper_ore", "refined_iron"],
+      "herbs": ["herb", "spirit_liquid"],
+      "special": "star_dust",
+      "mineRateBonus": 0.00,
+      "farmRateBonus": 0.00,
+      "weight": 15
+    }
+  },
+  "_fieldDoc": {
+    "minerals": "矿脉中可出现的矿物资源ID列表（按权重递减排列）",
+    "herbs": "灵田中可出现的灵草/有机物资源ID列表（按权重递减排列）",
+    "special": "该模板对应的稀有/特殊资源ID（低概率出现在矿脉中）",
+    "mineRateBonus": "矿脉格子占比修正值（叠加到地形模板基础值上）",
+    "farmRateBonus": "灵田格子占比修正值（叠加到地形模板基础值上）",
+    "nestRateBonus": "巢穴格子占比修正值（叠加到地形模板基础值上）",
+    "treasureChanceBonus": "宝藏额外掉落概率加成",
+    "monsterDropBonus": "怪物掉落率加成",
+    "weight": "模板被选中的权重（值越大越容易被选中）"
+  }
+}

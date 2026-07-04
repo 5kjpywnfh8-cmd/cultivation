@@ -43,11 +43,11 @@ const TALENT_CONFIGS: TalentNodeConfig[] = [
   { id: 'def_4', name: '闪避强化', description: '闪避率+{value}%', branch: 'defense', maxLevel: 30, costPerLevel: 8, effectPerLevel: 1, effectType: 'dodge', prerequisites: ['def_1'] },
 
   // 辅助树
-  { id: 'sup_1', name: '采集强化', description: '采集速度+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'gatherSpeed', prerequisites: [] },
-  { id: 'sup_2', name: '生产强化', description: '生产速度+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'prodSpeed', prerequisites: ['sup_1'] },
-  { id: 'sup_3', name: '星元强化', description: '星元获取+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'starYuanGain', prerequisites: ['sup_1'] },
-  { id: 'sup_4', name: '掉落强化', description: '掉落率+{value}%', branch: 'support', maxLevel: 25, costPerLevel: 8, effectPerLevel: 2, effectType: 'dropRate', prerequisites: ['sup_2'] },
-  { id: 'sup_5', name: '星币强化', description: '星币获取+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'starCoinGain', prerequisites: ['sup_1'] },
+  { id: 'sup_1', name: '采集速度', description: '采集速度+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'gatherSpeed', prerequisites: [] },
+  { id: 'sup_2', name: '生产速度', description: '生产速度+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'prodSpeed', prerequisites: ['sup_1'] },
+  { id: 'sup_3', name: '星元获取', description: '星元获取+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'starYuanGain', prerequisites: ['sup_1'] },
+  { id: 'sup_4', name: '掉率提升', description: '掉率+{value}%', branch: 'support', maxLevel: 25, costPerLevel: 8, effectPerLevel: 2, effectType: 'dropRate', prerequisites: ['sup_2'] },
+  { id: 'sup_5', name: '星币获取', description: '星币获取+{value}%', branch: 'support', maxLevel: 30, costPerLevel: 5, effectPerLevel: 3, effectType: 'starCoinGain', prerequisites: ['sup_1'] },
 ];
 
 export class EndlessTalentSystem implements GameSystem {

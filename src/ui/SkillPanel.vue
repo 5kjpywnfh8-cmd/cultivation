@@ -135,7 +135,7 @@ function formatCd(seconds: number): string {
         >
           🧘 修炼（消耗{{ trainingInfo?.required }}残页）
         </button>
-        <span v-else-if="selectedConfig.learned && selectedConfig.evolutionLevel >= 10" class="hint-text">
+        <span v-else-if="selectedConfig.learned && trainingInfo && trainingInfo.level >= trainingInfo.maxLevel" class="hint-text">
           ✅ 已修炼圆满
         </span>
         <button

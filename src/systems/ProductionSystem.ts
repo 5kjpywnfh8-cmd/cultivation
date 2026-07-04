@@ -1,22 +1,28 @@
 /**
- * 星渊仙途 - 生产链系统
+ * 星渊仙途 - 生产链系统（地图建筑驱动模式）
  *
  * 职责：
- * - 生产线管理，支持 startProduction/collectProduct
- * - 生产设备独立生产线
- * - 生产速度公式：baseTime / (1 + deviceLevel × accelCoeff) / (1 + 空间折叠器等级×0.1) / 批量蓝图倍率 / 传送门倍率
- * - 设备升级系统（速度/产量/成功率/品质）
+ * - 桥接 MapSystem 的建筑自动生产逻辑
+ * - 提供配方查询、生产速度计算
+ * - 星球生产总览数据聚合
+ * - 旧 DeviceType API 兼容层（委托到 MapSystem 建筑）
  *
  * 设计参考：03-生产链系统.md
+ *
+ * 架构说明：
+ * - 所有生产通过地图建筑完成（MapSystem.processAutoProduction）
+ * - 本系统不再维护独立的生产队列，仅提供查询和辅助计算
+ * - ProductionPanel 改为"星球生产总览"，显示当前星球所有生产建筑
  */
 
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, DeviceType } from '../core/GameState';
 import type { TechTreeSystem } from './TechTreeSystem';
+import type { MapSystem, BuildingType, Building } from './MapSystem';
 
 /** 配方配置 */
-interface RecipeConfig {
+export interface RecipeConfig {
   id: string;
   name: string;
   device: DeviceType;
@@ -27,7 +33,7 @@ interface RecipeConfig {
 }
 
 /** 设备配置 */
-interface DeviceConfig {
+export interface DeviceConfig {
   id: string;
   name: string;
   unlockCondition: { level: number } | null;
@@ -38,8 +44,35 @@ interface DeviceConfig {
   qualityBonusPerLevel?: number;
 }
 
-/** 生产中的队列项（使用 GameState 中的 ProductionItem） */
-import type { ProductionItem as ProductionJob } from '../core/GameState';
+/** 生产建筑汇总信息（UI用） */
+export interface ProductionBuildingSummary {
+  /** 建筑key（planetId:x:y） */
+  key: string;
+  type: BuildingType;
+  name: string;
+  x: number;
+  y: number;
+  level: number;
+  hp: number;
+  maxHp: number;
+  paused: boolean;
+  storedResources: Record<string, number>;
+  productionPerMin: Record<string, number>;
+  consumePerMin: Record<string, number>;
+  adjacencyMultiplier: number;
+  hpEfficiency: number;
+  effectiveRate: Record<string, number>;
+}
+
+/** 设备类型 → 建筑类型映射 */
+const DEVICE_TO_BUILDING: Partial<Record<DeviceType, BuildingType>> = {
+  smelter: 'smelter',
+  distiller: 'distiller',
+  extractor: 'extractor',
+  alchemyFurnace: 'alchemy_furnace',
+  refiner: 'refining_station',
+  forge: 'forging_station',
+};
 
 export class ProductionSystem implements GameSystem {
   readonly name = 'Production';
@@ -49,6 +82,7 @@ export class ProductionSystem implements GameSystem {
   private recipes: Record<string, RecipeConfig>;
   private deviceConfigs: Record<string, DeviceConfig>;
   private techTreeSystem: TechTreeSystem | null = null;
+  private mapSystem: MapSystem | null = null;
 
   constructor(
     state: PlayerState,
@@ -67,49 +101,134 @@ export class ProductionSystem implements GameSystem {
     this.techTreeSystem = techTreeSystem;
   }
 
-  /**
-   * 每帧更新：检查生产完成
-   */
-  update(_dt: number): void {
-    const now = Date.now();
-    for (const deviceType of Object.keys(this.state.devices) as DeviceType[]) {
-      const device = this.state.devices[deviceType];
-      if (!device.unlocked) continue;
-
-      const completedJobs: number[] = [];
-      for (let i = 0; i < device.queue.length; i++) {
-        const job = device.queue[i];
-        if (job && now >= job.finishAt) {
-          completedJobs.push(i);
-        }
-      }
-
-      // 从后往前移除已完成的
-      for (let i = completedJobs.length - 1; i >= 0; i--) {
-        const idx = completedJobs[i];
-        if (idx !== undefined) {
-          const job = device.queue[idx];
-          if (job) {
-            this.completeJob(deviceType, job);
-            device.queue.splice(idx, 1);
-          }
-        }
-      }
-    }
+  /** 设置地图系统引用（核心依赖，任务4.4.7迁移后必需） */
+  setMapSystem(mapSystem: MapSystem): void {
+    this.mapSystem = mapSystem;
   }
 
   /**
-   * 开始生产
+   * 每帧更新：不再维护独立队列，委托给 MapSystem 的 processAutoProduction
+   */
+  update(_dt: number): void {
+    // MapSystem 已在 GameLoop 中独立注册并处理自动生产
+    // 本系统作为查询/聚合层，不需要 update 逻辑
+  }
+
+  /**
+   * 获取当前星球所有生产建筑的汇总信息
+   *
+   * 生产建筑类型：矿机、灵田设施、熔炼炉、蒸馏器、萃取机、炼丹炉、精炼台、锻造台
+   * 非生产建筑（防御塔、传送阵、仓库、瞭望塔）不显示在生产总览中
+   */
+  getProductionBuildings(planetId: string): ProductionBuildingSummary[] {
+    if (!this.mapSystem) return [];
+
+    const buildings = this.mapSystem.getBuildingsOnPlanet(planetId as any);
+    const productionTypes: BuildingType[] = [
+      'miner', 'farm_building', 'smelter', 'distiller',
+      'extractor', 'alchemy_furnace', 'refining_station', 'forging_station',
+    ];
+
+    return buildings
+      .filter(b => productionTypes.includes(b.type))
+      .map(b => this.buildSummary(b));
+  }
+
+  /** 构建单个建筑的汇总信息 */
+  private buildSummary(building: Building): ProductionBuildingSummary {
+    const config = this.mapSystem!.getBuildingConfig(building.type);
+    const adjacencyMultiplier = this.mapSystem!.getAdjacencyMultiplier(building);
+    const hpRatio = building.hp / building.maxHp;
+    const hpEfficiency = hpRatio >= 0.5 ? 1.0 : hpRatio * 2;
+
+    const effectiveRate: Record<string, number> = {};
+    if (config) {
+      for (const [itemId, perMin] of Object.entries(config.productionPerMin)) {
+        effectiveRate[itemId] = Math.round(perMin * hpEfficiency * adjacencyMultiplier * 100) / 100;
+      }
+    }
+
+    return {
+      key: building.id,
+      type: building.type,
+      name: config?.name ?? building.type,
+      x: building.x,
+      y: building.y,
+      level: building.level,
+      hp: building.hp,
+      maxHp: building.maxHp,
+      paused: building.paused,
+      storedResources: { ...building.storedResources },
+      productionPerMin: config?.productionPerMin ?? {},
+      consumePerMin: config?.consumePerMin ?? {},
+      adjacencyMultiplier,
+      hpEfficiency,
+      effectiveRate,
+    };
+  }
+
+  /**
+   * 获取设备→建筑类型映射（UI 兼容用）
+   */
+  getDeviceToBuildingMap(): Partial<Record<DeviceType, BuildingType>> {
+    return DEVICE_TO_BUILDING;
+  }
+
+  /**
+   * 计算生产时间（秒）—— 基于新架构公式
+   *
+   * 公式：baseTime / (1 + 相邻加成) / (1 + 建筑等级加成) / (1 + 科技加成)
+   */
+  calculateProductionTime(recipe: RecipeConfig): number {
+    const deviceConfig = this.deviceConfigs[recipe.device];
+    if (!deviceConfig) return recipe.baseTime;
+
+    // 建筑等级加成（Lv1=0, Lv2=+25%, Lv3=+50%, ...，使用设备配置中的 speedBonusPerLevel）
+    const buildingSpeed = 1 + (deviceConfig.speedBonusPerLevel > 0 ? 0.5 * deviceConfig.speedBonusPerLevel * 5 : 0);
+
+    // 科技树生产速度加成
+    const techSpeedBonus = this.techTreeSystem?.getTechBonus('produceSpeed') ?? 0;
+    const techMultiplier = 1 + techSpeedBonus;
+
+    // 相邻加成默认 +20%（如果有 MapSystem，用实际值）
+    let adjacencyBonus = 1.2;
+    if (this.mapSystem) {
+      // 检查当前星球是否有对应建筑类型的建筑
+      const buildings = this.mapSystem.getBuildingsOnPlanet(this.state.combat.currentPlanet);
+      const matchingBuilding = buildings.find(b => {
+        const mappedType = DEVICE_TO_BUILDING[recipe.device];
+        return b.type === mappedType;
+      });
+      if (matchingBuilding) {
+        adjacencyBonus = this.mapSystem.getAdjacencyMultiplier(matchingBuilding);
+      }
+    }
+
+    return recipe.baseTime / adjacencyBonus / buildingSpeed / techMultiplier;
+  }
+
+  /**
+   * 计算产出数量（含设备产量加成）
+   */
+  calculateOutputQuantity(recipe: RecipeConfig): number {
+    const baseQuantity = Object.values(recipe.output)[0] ?? 1;
+    const device = this.state.devices[recipe.device];
+    const deviceConfig = this.deviceConfigs[recipe.device];
+    if (!device || !deviceConfig || !deviceConfig.outputBonusPerLevel) return baseQuantity;
+
+    const outputMultiplier = 1 + device.level * deviceConfig.outputBonusPerLevel;
+    return Math.floor(baseQuantity * outputMultiplier);
+  }
+
+  /**
+   * 开始生产（兼容层，委托到 MapSystem 建筑）
+   *
+   * 在新架构中，建筑自动生产。此方法保留用于 UI 触发的"手动额外生产"
+   * 实际上是直接消耗材料并产出到背包。
    */
   startProduction(recipeId: string): boolean {
     const recipe = this.recipes[recipeId];
     if (!recipe) return false;
-
-    const device = this.state.devices[recipe.device];
-    if (!device || !device.unlocked) return false;
-
-    // 检查队列容量
-    if (device.queue.length >= device.queueCapacity) return false;
 
     // 检查解锁条件
     if (recipe.unlockCondition && this.state.realm.level < recipe.unlockCondition.level) return false;
@@ -131,121 +250,82 @@ export class ProductionSystem implements GameSystem {
       }
     }
 
-    // 计算生产时间和产出数量
-    const productionTime = this.calculateProductionTime(recipe);
+    // 生产产物
     const outputAmount = this.calculateOutputQuantity(recipe);
-
-    // 创建生产任务
-    const now = Date.now();
-
-    const job: ProductionJob = {
-      recipeId,
-      outputName: recipe.name,
-      quantity: outputAmount,
-      startedAt: now,
-      finishAt: now + productionTime * 1000,
-    };
-
-    device.queue.push(job);
-    this.events.emit('production:started', { deviceType: recipe.device, recipeId });
-    return true;
-  }
-
-  /**
-   * 完成生产
-   */
-  private completeJob(deviceType: DeviceType, job: ProductionJob): void {
-    // 从配方获取产物ID
-    const recipe = this.recipes[job.recipeId];
-    const outputId = recipe ? Object.keys(recipe.output)[0] : job.recipeId;
-
-    if (!outputId) return;
-
-    // 添加产物到背包
-    const existing = this.state.inventory.items[outputId];
-    if (existing) {
-      existing.quantity += job.quantity;
-    } else {
-      this.state.inventory.items[outputId] = {
-        id: outputId,
-        name: job.outputName,
-        type: 'material',
-        quantity: job.quantity,
-        maxStack: 0,
-      };
+    const outputId = Object.keys(recipe.output)[0];
+    if (outputId) {
+      const existing = this.state.inventory.items[outputId];
+      if (existing) {
+        existing.quantity += outputAmount;
+      } else {
+        this.state.inventory.items[outputId] = {
+          id: outputId,
+          name: recipe.name,
+          type: 'material',
+          quantity: outputAmount,
+          maxStack: 0,
+        };
+      }
     }
 
     this.state.stats_log.totalProduceCount += 1;
     this.events.emit('production:completed', {
-      deviceType,
+      deviceType: recipe.device,
       outputId,
-      quantity: job.quantity,
+      quantity: outputAmount,
     });
+
+    return true;
   }
 
   /**
-   * 计算生产时间（秒）
+   * 收取产物（兼容层，委托到 MapSystem 建筑）
    *
-   * 公式：baseTime / (1 + deviceLevel × speedBonusPerLevel) / (1 + 空间折叠器等级×0.1) / 批量蓝图倍率 / 传送门倍率
+   * 在新架构中，通过 MapSystem.collectAllResources 或 collectBuildingResources 收取。
+   * 此处查找所有对应类型建筑的暂存资源并收集。
    */
-  calculateProductionTime(recipe: RecipeConfig): number {
-    const device = this.state.devices[recipe.device];
-    const deviceConfig = this.deviceConfigs[recipe.device];
-    if (!device || !deviceConfig) return recipe.baseTime;
+  collectProduct(deviceType: DeviceType): { collected: Record<string, number> } {
+    const collected: Record<string, number> = {};
+    if (!this.mapSystem) return { collected };
 
-    // 设备速度加成
-    const deviceSpeed = 1 + device.level * deviceConfig.speedBonusPerLevel;
+    const buildingType = DEVICE_TO_BUILDING[deviceType];
+    if (!buildingType) return { collected };
 
-    // 空间折叠器加成（影响所有设备）
-    const spaceFolder = this.state.devices['spaceFolder'];
-    const folderBonus = 1 + (spaceFolder?.level ?? 0) * 0.1;
+    const currentPlanet = this.state.combat.currentPlanet;
+    const buildings = this.mapSystem.getBuildingsOnPlanet(currentPlanet);
 
-    // 科技树生产速度加成
-    const techSpeedBonus = this.techTreeSystem?.getTechBonus('produceSpeed') ?? 0;
-    const techMultiplier = 1 + techSpeedBonus;
+    for (const building of buildings) {
+      if (building.type !== buildingType) continue;
 
-    // 批量生产蓝图倍率
-    const hasBatchBlueprint = (this.state.inventory.items['blueprint_batch']?.quantity ?? 0) > 0;
-    const batchMultiplier = hasBatchBlueprint ? 2.0 : 1.0;
-
-    // 星际传送门倍率
-    const portalMultiplier = this.state.starShip.portalUnlocked ? 2.0 : 1.0;
-
-    return recipe.baseTime / deviceSpeed / folderBonus / techMultiplier / batchMultiplier / portalMultiplier;
-  }
-
-  /**
-   * 计算产出数量（含设备产量加成）
-   *
-   * 产量加成来源：设备 outputBonusPerLevel
-   */
-  calculateOutputQuantity(recipe: RecipeConfig): number {
-    const baseQuantity = Object.values(recipe.output)[0] ?? 1;
-    const device = this.state.devices[recipe.device];
-    const deviceConfig = this.deviceConfigs[recipe.device];
-    if (!device || !deviceConfig || !deviceConfig.outputBonusPerLevel) return baseQuantity;
-
-    const outputMultiplier = 1 + device.level * deviceConfig.outputBonusPerLevel;
-    return Math.floor(baseQuantity * outputMultiplier);
-  }
-
-  /**
-   * 收取产物（一键收取指定设备的全部完成产物）
-   */
-  collectProduct(deviceType: DeviceType): void {
-    const device = this.state.devices[deviceType];
-    if (!device) return;
-
-    const now = Date.now();
-    const completed = device.queue.filter(job => now >= job.finishAt);
-    for (const job of completed) {
-      this.completeJob(deviceType, job);
+      const result = this.mapSystem.collectBuildingResources(
+        currentPlanet,
+        building.x,
+        building.y,
+      );
+      if (result.success && result.collected) {
+        for (const [itemId, amount] of Object.entries(result.collected)) {
+          collected[itemId] = (collected[itemId] ?? 0) + amount;
+        }
+      }
     }
-    device.queue = device.queue.filter(job => now < job.finishAt);
+
+    return { collected };
   }
 
   /**
-   * 升级设备
+   * 一键收取当前星球所有生产建筑的产物
+   */
+  collectAllFromBuildings(): { collected: Record<string, number> } {
+    if (!this.mapSystem) return { collected: {} };
+
+    const result = this.mapSystem.collectAllResources(this.state.combat.currentPlanet);
+    return { collected: result.collected };
+  }
+
+  /**
+   * 升级设备（兼容层，标记在设备状态中）
+   *
+   * 在新架构中，建筑升级通过 MapSystem 处理。此处维护 device.level 作为兼容。
    */
   upgradeDevice(deviceType: DeviceType): boolean {
     const device = this.state.devices[deviceType];
@@ -253,7 +333,6 @@ export class ProductionSystem implements GameSystem {
     if (!device || !config || !device.unlocked) return false;
     if (device.level >= config.maxLevel) return false;
 
-    // 升级消耗（简化：星币）
     const cost = 1000 * Math.pow(2, device.level);
     if (this.state.currency.starCoins < cost) return false;
 
@@ -311,5 +390,4 @@ export class ProductionSystem implements GameSystem {
     if (!device || !config || !config.qualityBonusPerLevel) return 0;
     return device.level * config.qualityBonusPerLevel;
   }
-
 }

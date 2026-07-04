@@ -16,6 +16,7 @@ import type { EventBus } from '../core/EventBus';
 import type { PlayerState, PlanetId } from '../core/GameState';
 import type { PlanetSystem } from './PlanetSystem';
 import type { RealmSystem } from './RealmSystem';
+import type { EventSystem } from './EventSystem';
 import { addToInventory } from '../utils/inventory';
 
 /** 资源配置 */
@@ -36,6 +37,9 @@ interface PlanetResourceConfig {
   resources: Record<string, ResourceConfig>;
 }
 
+/** 离线资源采集系数：50%（设计文档 01-游戏核心设计.md §6） */
+const GATHER_OFFLINE_COEFF = 0.5;
+
 export class ResourceSystem implements GameSystem {
   readonly name = 'Resource';
 
@@ -44,6 +48,7 @@ export class ResourceSystem implements GameSystem {
   private planetSystem: PlanetSystem;
   private realmSystem: RealmSystem;
   private planetConfigs: Record<string, PlanetResourceConfig>;
+  private eventSystem: EventSystem | null = null;
 
   /** 自动采集计时器（秒） */
   private autoCollectTimer = 0;
@@ -62,6 +67,13 @@ export class ResourceSystem implements GameSystem {
     this.planetSystem = planetSystem;
     this.realmSystem = realmSystem; // 保留，后续用于境界加成
     this.planetConfigs = planetConfigs;
+  }
+
+  /**
+   * 设置事件系统引用（用于查询事件效果倍的）
+   */
+  setEventSystem(eventSystem: EventSystem): void {
+    this.eventSystem = eventSystem;
   }
 
   /**
@@ -107,8 +119,9 @@ export class ResourceSystem implements GameSystem {
     const weatherBonus = this.planetSystem.getWeatherGatherMultiplier();
     const gatherSpeedBonus = this.getGatherSpeedBonus();
     const planetMultiplier = this.getPlanetGatherMultiplier(planetId);
+    const eventMultiplier = this.eventSystem?.getResourceMultiplier() ?? 1.0;
 
-    let amount = Math.floor(baseRate * realmBonus * weatherBonus * gatherSpeedBonus * planetMultiplier);
+    let amount = Math.floor(baseRate * realmBonus * weatherBonus * gatherSpeedBonus * planetMultiplier * eventMultiplier);
 
     // 枯竭惩罚（储量<1%时触发）
     const reservePercent = reserve.current / reserve.max;
@@ -166,8 +179,9 @@ export class ResourceSystem implements GameSystem {
         const weatherBonus = this.planetSystem.getWeatherGatherMultiplier();
         const gatherSpeedBonus = this.getGatherSpeedBonus();
         const planetMultiplier = this.getPlanetGatherMultiplier(planetId as PlanetId);
+        const eventMultiplier = this.eventSystem?.getResourceMultiplier() ?? 1.0;
 
-        let amount = Math.floor(rate * realmBonus * weatherBonus * gatherSpeedBonus * planetMultiplier);
+        let amount = Math.floor(rate * realmBonus * weatherBonus * gatherSpeedBonus * planetMultiplier * eventMultiplier);
 
         // 枯竭惩罚
         const reservePercent = reserve.current / reserve.max;
@@ -206,21 +220,17 @@ export class ResourceSystem implements GameSystem {
   }
 
   /**
-   * 计算离线收益
+   * 计算离线采集收益
    *
-   * @param offlineSeconds 离线时长（秒）
+   * @param offlineSeconds 离线时长（秒），调用方已按境界上限裁剪
    * @returns 离线收益
    */
   calculateOfflineEarnings(offlineSeconds: number): Record<string, number> {
-    const cappedSeconds = Math.min(
-      offlineSeconds,
-      this.state.offlineConfig.maxOfflineSeconds,
-    );
+    // 调用方（SaveSystem）已按 maxOfflineSeconds 裁剪，此处不再重复裁剪
+    if (offlineSeconds < 60) return {};
 
-    if (cappedSeconds < 60) return {};
-
-    const minutes = cappedSeconds / 60;
-    const multiplier = this.state.offlineConfig.offlineMultiplier;
+    const minutes = offlineSeconds / 60;
+    const blueprintMultiplier = this.state.offlineConfig.offlineMultiplier;
     const earnings: Record<string, number> = {};
 
     for (const planetId of this.state.offlineConfig.autoCollectPlanets) {
@@ -234,7 +244,10 @@ export class ResourceSystem implements GameSystem {
         const rate = resConfig.autoRate;
         const gatherSpeedBonus = this.getGatherSpeedBonus();
         const planetMultiplier = this.getPlanetGatherMultiplier(planetId as PlanetId);
-        const amount = Math.floor(rate * minutes * multiplier * gatherSpeedBonus * planetMultiplier);
+        // 公式：自动速率 × 分钟数 × 蓝图倍率 × 采集速度 × 星球倍率 × 离线系数50%
+        const amount = Math.floor(
+          rate * minutes * blueprintMultiplier * gatherSpeedBonus * planetMultiplier * GATHER_OFFLINE_COEFF,
+        );
         if (amount > 0) {
           earnings[resourceId] = (earnings[resourceId] ?? 0) + amount;
         }

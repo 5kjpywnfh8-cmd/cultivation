@@ -47,13 +47,13 @@
       "height": 10,
       "biome": "森林",
       "terrainDistribution": {
-        "mine": 0.15,
+        "mine": 0.05,
         "farm": 0.25,
-        "nest": 0.10,
-        "obstacle": 0.12,
-        "boss_territory": 0.03,
+        "nest": 0.08,
+        "obstacle": 0.10,
+        "boss_territory": 0.01,
         "teleport": 0.02,
-        "empty": 0.33
+        "empty": 0.49
       },
       "fixedLayout": true,
       "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 9, "y": 9 }],
@@ -119,78 +119,116 @@
     "bingfeng": {
       "id": "bingfeng",
       "name": "冰封星",
-      "width": 14,
-      "height": 14,
+      "width": 12,
+      "height": 12,
       "biome": "冰霜",
       "terrainDistribution": {
         "mine": 0.18,
-        "farm": 0.12,
-        "nest": 0.10,
-        "obstacle": 0.16,
+        "farm": 0.05,
+        "nest": 0.15,
+        "obstacle": 0.22,
         "boss_territory": 0.04,
         "teleport": 0.02,
-        "empty": 0.38
+        "empty": 0.34
+      },
+      "fixedLayout": true,
+      "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 11, "y": 11 }],
+      "bossPosition": { "x": 6, "y": 6 }
+    },
+    "hundun": {
+      "id": "hundun",
+      "name": "混沌星",
+      "width": 12,
+      "height": 12,
+      "biome": "混沌",
+      "terrainDistribution": {
+        "mine": 0.18,
+        "farm": 0.08,
+        "nest": 0.15,
+        "obstacle": 0.12,
+        "boss_territory": 0.04,
+        "teleport": 0.02,
+        "empty": 0.41
+      },
+      "fixedLayout": false,
+      "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 11, "y": 11 }],
+      "bossPosition": { "x": 6, "y": 6 }
+    },
+    "fukong": {
+      "id": "fukong",
+      "name": "浮空星",
+      "width": 12,
+      "height": 12,
+      "biome": "星空",
+      "terrainDistribution": {
+        "mine": 0.15,
+        "farm": 0.10,
+        "nest": 0.12,
+        "obstacle": 0.15,
+        "boss_territory": 0.04,
+        "teleport": 0.02,
+        "empty": 0.42
+      },
+      "fixedLayout": true,
+      "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 11, "y": 0 }, { "x": 6, "y": 11 }],
+      "bossPosition": { "x": 6, "y": 6 }
+    },
+    "shenyuan": {
+      "id": "shenyuan",
+      "name": "深渊星",
+      "width": 14,
+      "height": 14,
+      "biome": "虚空",
+      "terrainDistribution": {
+        "mine": 0.20,
+        "farm": 0.05,
+        "nest": 0.20,
+        "obstacle": 0.18,
+        "boss_territory": 0.06,
+        "teleport": 0.02,
+        "empty": 0.29
       },
       "fixedLayout": true,
       "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 13, "y": 13 }],
       "bossPosition": { "x": 7, "y": 7 }
     },
-    "hundun": {
-      "id": "hundun",
-      "name": "混沌星",
-      "width": 15,
-      "height": 15,
-      "biome": "混沌",
+    "shenyu": {
+      "id": "shenyu",
+      "name": "神域星",
+      "width": 14,
+      "height": 14,
+      "biome": "神域",
       "terrainDistribution": {
         "mine": 0.18,
         "farm": 0.08,
-        "nest": 0.12,
-        "obstacle": 0.15,
-        "boss_territory": 0.05,
-        "teleport": 0.02,
-        "empty": 0.40
-      },
-      "fixedLayout": false,
-      "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 14, "y": 14 }],
-      "bossPosition": { "x": 7, "y": 7 }
-    },
-    "fukong": {
-      "id": "fukong",
-      "name": "浮空星",
-      "width": 16,
-      "height": 16,
-      "biome": "星空",
-      "terrainDistribution": {
-        "mine": 0.15,
-        "farm": 0.10,
-        "nest": 0.10,
+        "nest": 0.15,
         "obstacle": 0.12,
         "boss_territory": 0.05,
         "teleport": 0.02,
-        "empty": 0.46
-      },
-      "fixedLayout": true,
-      "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 15, "y": 0 }, { "x": 8, "y": 15 }],
-      "bossPosition": { "x": 8, "y": 8 }
-    },
-    "shenyuan": {
-      "id": "shenyuan",
-      "name": "深渊星",
-      "width": 16,
-      "height": 16,
-      "biome": "虚空",
-      "terrainDistribution": {
-        "mine": 0.12,
-        "farm": 0.05,
-        "nest": 0.15,
-        "obstacle": 0.20,
-        "boss_territory": 0.06,
-        "teleport": 0.02,
         "empty": 0.40
       },
       "fixedLayout": true,
-      "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 15, "y": 15 }],
-      "bossPosition": { "x": 8, "y": 8 }
+      "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 13, "y": 13 }],
+      "bossPosition": { "x": 7, "y": 7 }
+    },
+    "xuming": {
+      "id": "xuming",
+      "name": "虚明星",
+      "width": 14,
+      "height": 14,
+      "biome": "虚明",
+      "terrainDistribution": {
+        "mine": 0.15,
+        "farm": 0.10,
+        "nest": 0.18,
+        "obstacle": 0.15,
+        "boss_territory": 0.05,
+        "teleport": 0.02,
+        "empty": 0.35
+      },
+      "fixedLayout": true,
+      "teleportPoints": [{ "x": 0, "y": 0 }, { "x": 13, "y": 13 }],
+      "bossPosition": { "x": 7, "y": 7 }
     }
   }
 }

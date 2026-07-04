@@ -174,7 +174,6 @@ const shopSystem = new ShopSystem(
   state.value, events,
   shopConfig.categories as Record<string, { name: string; items: Record<string, { id: string; name: string; type: 'resource' | 'skill'; giveItems?: Record<string, number>; skillId?: string; price: { starCoins?: number; spiritStones?: number; daoYun?: number }; unlockCondition?: { level: number } }> }>,
 );
-const saveSystem = new SaveSystem(state.value, events, resourceSystem);
 const transportSystem = new TransportSystem(state.value, events);
 const weatherSystem = new WeatherSystem(state.value, events);
 const tutorialSystem = reactive(new TutorialSystem(state.value, events)) as InstanceType<typeof TutorialSystem>;
@@ -189,6 +188,7 @@ const productionSystem = new ProductionSystem(
 
 // 灵田系统
 const farmSystem = new FarmSystem(state.value, events);
+	const saveSystem = new SaveSystem(state.value, events, resourceSystem, farmSystem);
 // 任务系统
 const questSystem = new QuestSystem(
   state.value, events,
@@ -235,8 +235,13 @@ const mapSystem = reactive(new MapSystem(
   state.value, events,
   (planetMapsConfig as { planetMaps: Record<string, any> }).planetMaps,
 )) as InstanceType<typeof MapSystem>;
+// 注入地图系统到生产系统（任务4.4.7：生产链架构迁移，底层改为建筑驱动）
+productionSystem.setMapSystem(mapSystem);
 // 随机星球系统
 const randomPlanetSystem = new RandomPlanetSystem(state.value, events, mapSystem);
+saveSystem.setRandomPlanetSystem(randomPlanetSystem);
+// 交易系统
+const tradeSystem = new TradeSystem(state.value, events, equipmentSystem);
 // 交易系统
 const tradeSystem = new TradeSystem(state.value, events);
 // 事件系统
@@ -1259,6 +1264,12 @@ onUnmounted(() => {
         v-if="currentRoute === 'production'"
         :state="state"
         :productionSystem="productionSystem"
+        :mapSystem="mapSystem"
+        :mapSystem="mapSystem"
+        :currentPlanet="planetSystem.getCurrentPlanet()"
+        :currentPlanet="planetSystem.getCurrentPlanet()"
+        :planetNames="Object.fromEntries(Object.entries(state.planets).map(([id, p]) => [id, p.name]))"
+        :planetNames="Object.fromEntries(Object.entries(state.planets).map(([id, p]) => [id, p.name]))"
         @produce="handleProduce"
         @collect="handleCollect"
         @upgrade="handleUpgradeDevice"

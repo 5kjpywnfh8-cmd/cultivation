@@ -81,7 +81,7 @@ const details = computed(() => {
   // 基础速率
   const level = props.realmLevel ?? 1;
   const baseCoinsPerMin = 50 + level * 30;
-  const baseYuanPerMin = 1 + level * 0.5;
+  const baseYuanPerMin = 10 + level * 5;
 
   items.push({ icon: '💰', label: '基础星币速率', value: `${baseCoinsPerMin}/分钟` });
   items.push({ icon: '✨', label: '基础星元速率', value: `${baseYuanPerMin.toFixed(1)}/分钟` });

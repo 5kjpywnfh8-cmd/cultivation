@@ -14,10 +14,29 @@ import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState } from '../core/GameState';
 import type { MapSystem } from './MapSystem';
-import { SeededRandom, hashCode } from './MapSystem';
+import { SeededRandom, hashCode } from '../utils/SeededRandom';
 
 /** 已发现星球上限 */
 const MAX_DISCOVERED_PLANETS = 20;
+
+/** 探索进度里程碑 */
+const EXPLORE_MILESTONES = [
+  { progress: 100, titleId: 'explorer_100', titleName: '探索者', icon: '🔍' },
+  { progress: 500, titleId: 'explorer_500', titleName: '资深探索者', icon: '🌟' },
+  { progress: 1000, titleId: 'explorer_1000', titleName: '传奇探索者', icon: '👑' },
+];
+
+/** 探索进度来源倍率 */
+const EXPLORE_PROGRESS = {
+  /** 发现星球 */
+  PLANET_DISCOVERY: 10,
+  /** 采集资源 */
+  GATHER_RESOURCE: 1,
+  /** 击败怪物 */
+  MONSTER_KILL: 5,
+  /** 击败Boss */
+  BOSS_KILL: 50,
+} as const;
 
 /** 地形模板 */
 interface TerrainTemplate {
@@ -60,6 +79,10 @@ export interface RandomPlanet {
   height: number;
   /** 生成种子，确保同一种子产出相同星球 */
   seed: number;
+  /** 星球品质（普通/稀有/史诗/传说） */
+  quality: PlanetQuality;
+  /** 是否有Boss */
+  hasBoss: boolean;
 }
 
 /** 可序列化的星球快照（用于持久化） */
@@ -74,6 +97,8 @@ interface PlanetSnapshot {
   width: number;
   height: number;
   seed: number;
+  quality: string;
+  hasBoss: boolean;
 }
 
 /** 地形模板池 */
@@ -118,6 +143,29 @@ const MONSTER_TEMPLATES: MonsterTemplate[] = [
   { id: 'elemental', name: '混沌元素', levelRange: [20, 60], hpMul: 1.2, atkMul: 1.0 },
 ];
 
+/** 星球品质等级 */
+export type PlanetQuality = 'common' | 'rare' | 'epic' | 'legendary';
+
+/** 星球品质配置：倍率影响采集速度、怪物掉落、资源储量 */
+const PLANET_QUALITY_CONFIG: Record<PlanetQuality, {
+  name: string;
+  weight: number;
+  resourceMultiplier: number;
+  dropMultiplier: number;
+  monsterLevelBonus: number;
+  bossChance: number;
+}> = {
+  common:    { name: '普通', weight: 0.60, resourceMultiplier: 1.0, dropMultiplier: 1.0, monsterLevelBonus: 0,   bossChance: 0.10 },
+  rare:      { name: '稀有', weight: 0.25, resourceMultiplier: 1.5, dropMultiplier: 1.5, monsterLevelBonus: 5,   bossChance: 0.25 },
+  epic:      { name: '史诗', weight: 0.12, resourceMultiplier: 2.0, dropMultiplier: 2.0, monsterLevelBonus: 10,  bossChance: 0.50 },
+  legendary: { name: '传说', weight: 0.03, resourceMultiplier: 3.0, dropMultiplier: 3.0, monsterLevelBonus: 20,  bossChance: 1.00 },
+};
+
+/** 藏宝图发现星球品质分布（比普通探索更优质） */
+const TREASURE_MAP_QUALITY_WEIGHTS: Record<PlanetQuality, number> = {
+  common: 0.20, rare: 0.35, epic: 0.30, legendary: 0.15,
+};
+
 /** 模板查找表（用于反序列化） */
 const TERRAIN_BY_ID = new Map(TERRAIN_TEMPLATES.map(t => [t.id, t]));
 const RESOURCE_BY_ID = new Map(RESOURCE_TEMPLATES.map(r => [r.id, r]));
@@ -141,6 +189,13 @@ export class RandomPlanetSystem implements GameSystem {
   private maxExplorePoints: number = 50;
   private lastExplorePointRegen: number = Date.now();
 
+  /** 探索进度（100/500/1000里程碑） */
+  private exploreProgress: number = 0;
+  /** 已领取的里程碑进度值 */
+  private milestoneRewardsClaimed: number[] = [];
+  /** 藏宝图数量 */
+  private treasureMapCount: number = 0;
+
   constructor(state: PlayerState, events: EventBus, mapSystem: MapSystem) {
     this.state = state;
     this.events = events;
@@ -151,6 +206,8 @@ export class RandomPlanetSystem implements GameSystem {
     this.registerExplorePointListeners();
     // 注册事件监听：事件触发发现
     this.registerDiscoveryListeners();
+    // 注册事件监听：探索进度追踪
+    this.registerExploreProgressListeners();
   }
 
   // ==================== 事件监听注册 ====================
@@ -163,17 +220,22 @@ export class RandomPlanetSystem implements GameSystem {
    * - 每日登录 +5（通过 dailyQuest:completed 模拟）
    */
   private registerExplorePointListeners(): void {
-    // 击败怪物/小怪 +1
+    // 击败怪物/小怪 +1探索点, +5探索进度
     this.events.on('combat:victory', (data: unknown) => {
       const d = data as { isBoss?: boolean };
       if (!d.isBoss) {
         this.addExplorePoints(1, '击败怪物');
+        this.addExploreProgress(EXPLORE_PROGRESS.MONSTER_KILL, '击败怪物');
+      } else {
+        // Boss击杀 +50探索进度（探索点不加，通过 quest:completed 加）
+        this.addExploreProgress(EXPLORE_PROGRESS.BOSS_KILL, '击败Boss');
       }
     });
 
-    // 完成任务 +3
+    // 完成任务 +2~5探索点（设计文档范围）
     this.events.on('quest:completed', () => {
-      this.addExplorePoints(3, '完成任务');
+      const points = 2 + Math.floor(Math.random() * 4); // 2~5
+      this.addExplorePoints(points, '完成任务');
     });
 
     // 商店购买 +10
@@ -208,11 +270,61 @@ export class RandomPlanetSystem implements GameSystem {
   }
 
   /**
-   * 使用种子随机数判定是否触发发现
+   * 注册探索进度追踪事件
+   * - 发现星球 +10
+   * - 采集资源 +1
+   * - 击败怪物 +5（在 registerExplorePointListeners 中处理）
+   * - 击败Boss +50（在 registerExplorePointListeners 中处理）
    */
-  private rollDiscovery(chance: number): boolean {
-    const rng = new SeededRandom(hashCode(`discovery_${Date.now()}_${Math.random()}`));
-    return rng.next() < chance;
+  private registerExploreProgressListeners(): void {
+    // 发现星球 +10（随机星球发现）
+    this.events.on('planet:discovered', () => {
+      this.addExploreProgress(EXPLORE_PROGRESS.PLANET_DISCOVERY, '发现星球');
+    });
+
+    // 采集资源 +1（每次手动/自动采集）
+    this.events.on('resource:gathered', () => {
+      this.addExploreProgress(EXPLORE_PROGRESS.GATHER_RESOURCE, '采集资源');
+    });
+  }
+
+  /**
+   * 增加探索进度并检查里程碑
+   */
+  private addExploreProgress(amount: number, reason: string): void {
+    const before = this.exploreProgress;
+    this.exploreProgress = Math.min(Number.MAX_SAFE_INTEGER, this.exploreProgress + amount);
+
+    // 检查里程碑
+    for (const milestone of EXPLORE_MILESTONES) {
+      if (
+        before < milestone.progress &&
+        this.exploreProgress >= milestone.progress &&
+        !this.milestoneRewardsClaimed.includes(milestone.progress)
+      ) {
+        // 自动发放称号奖励
+        this.milestoneRewardsClaimed.push(milestone.progress);
+        this.events.emit('randomPlanet:milestoneReached', {
+          progress: milestone.progress,
+          titleId: milestone.titleId,
+          titleName: milestone.titleName,
+          icon: milestone.icon,
+        });
+
+        // 发放称号（通过 achievement/title 事件）
+        this.events.emit('title:unlocked', {
+          id: milestone.titleId,
+          name: milestone.titleName,
+          source: 'exploration',
+        });
+      }
+    }
+
+    this.events.emit('randomPlanet:exploreProgressChanged', {
+      current: this.exploreProgress,
+      delta: amount,
+      reason,
+    });
   }
 
   /**
@@ -225,6 +337,13 @@ export class RandomPlanetSystem implements GameSystem {
     if (gained > 0) {
       this.events.emit('randomPlanet:explorePointsGained', { amount: gained, reason, total: this.explorePoints });
     }
+  }
+
+  /**
+   * 概率判定：返回 true 表示触发发现
+   */
+  private rollDiscovery(probability: number): boolean {
+    return Math.random() < probability;
   }
 
   // ==================== 更新循环 ====================
@@ -288,29 +407,96 @@ export class RandomPlanetSystem implements GameSystem {
     return { success: true, planet, message: `发现了新星球：${planet.name}` };
   }
 
-  // ==================== 星球生成 ====================
+  /**
+   * 使用藏宝图探索（品质更高，不消耗探索点）
+   *
+   * 藏宝图发现星球品质分布：
+   * - 普通 20%（远低于普通探索的60%）
+   * - 稀有 35%
+   * - 史诗 30%
+   * - 传说 15%（远高于普通探索的3%）
+   */
+  exploreWithTreasureMap(): { success: boolean; planet?: RandomPlanet; message: string } {
+    if (this.treasureMapCount <= 0) {
+      return { success: false, message: '藏宝图不足，可通过打怪掉落（5%概率）获取' };
+    }
+
+    if (this.discoveredPlanets.length >= MAX_DISCOVERED_PLANETS) {
+      return { success: false, message: `已发现${MAX_DISCOVERED_PLANETS}个星球，请先废弃旧星球` };
+    }
+
+    this.treasureMapCount--;
+
+    // 使用藏宝图品质分布生成星球
+    const planet = this.generateTreasurePlanet();
+    this.discoveredPlanets.push(planet);
+    this.registerPlanetResources(planet);
+    this.events.emit('planet:discovered', { planetId: planet.id, name: planet.name, treasureMap: true });
+
+    return { success: true, planet, message: `使用藏宝图发现了新星球：${planet.name}` };
+  }
 
   /**
-   * 生成随机星球（使用种子随机数确保确定性）
+   * 废弃星球（从已发现列表中移除并清理地图数据）
    */
-  private generateRandomPlanet(): RandomPlanet {
-    // 用时间戳+随机数生成种子，确保可序列化
+  abandonPlanet(planetId: string): { success: boolean; message: string } {
+    const idx = this.discoveredPlanets.findIndex(p => p.id === planetId);
+    if (idx < 0) {
+      return { success: false, message: '星球不存在' };
+    }
+
+    const planet = this.discoveredPlanets[idx]!;
+    this.discoveredPlanets.splice(idx, 1);
+
+    // 通知 MapSystem 清理该星球的地图数据
+    this.events.emit('randomPlanet:abandoned', { planetId, name: planet.name });
+    this.mapSystem.resetMap(planetId);
+
+    return { success: true, message: `已废弃星球：${planet.name}` };
+  }
+
+  /**
+   * 生成藏宝图星球（使用更高品质分布）
+   */
+  private generateTreasurePlanet(): RandomPlanet {
     const seed = Date.now() ^ (Math.random() * 0x7fffffff | 0);
     const rng = new SeededRandom(seed);
 
     const terrain = TERRAIN_TEMPLATES[rng.nextInt(0, TERRAIN_TEMPLATES.length)]!;
     const resources = RESOURCE_TEMPLATES[rng.nextInt(0, RESOURCE_TEMPLATES.length)]!;
 
-    // 选择2-4个怪物类型
-    const monsterCount = 2 + rng.nextInt(0, 3);
-    const shuffled = [...MONSTER_TEMPLATES].sort(() => rng.next() - 0.5);
-    const monsters = shuffled.slice(0, monsterCount);
+    // 使用藏宝图品质分布（偏向高品质）
+    const qualityRoll = rng.next();
+    let quality: PlanetQuality = 'common';
+    let qualityCumulative = 0;
+    for (const [q, weight] of Object.entries(TREASURE_MAP_QUALITY_WEIGHTS)) {
+      qualityCumulative += weight;
+      if (qualityRoll < qualityCumulative) {
+        quality = q as PlanetQuality;
+        break;
+      }
+    }
+    const qualityCfg = PLANET_QUALITY_CONFIG[quality];
 
-    const width = 8 + rng.nextInt(0, 8); // 8-15
-    const height = 8 + rng.nextInt(0, 8);
+    // 藏宝图星球怪物更多更强
+    const monsterCount = 3 + rng.nextInt(0, 2);
+    const sortedMonsters = [...MONSTER_TEMPLATES].sort((a, b) => {
+      const aScore = a.levelRange[1] + qualityCfg.monsterLevelBonus * 2;
+      const bScore = b.levelRange[1] + qualityCfg.monsterLevelBonus * 2;
+      return bScore - aScore;
+    });
+    const monsters = sortedMonsters.slice(0, Math.min(monsterCount, sortedMonsters.length));
 
-    const id = `random_${seed}_${rng.nextInt(1000, 9999)}`;
-    const name = `${terrain.name}星-${resources.name}`;
+    // 藏宝图星球尺寸更大
+    const baseWidth = 10;
+    const width = baseWidth + rng.nextInt(0, 6);
+    const height = baseWidth + rng.nextInt(0, 6);
+
+    // 藏宝图星球必有Boss
+    const hasBoss = true;
+
+    const id = `treasure_${seed}_${rng.nextInt(1000, 9999)}`;
+    const name = `💎【${qualityCfg.name}】${terrain.name}星-${resources.name}`;
 
     return {
       id,
@@ -323,6 +509,106 @@ export class RandomPlanetSystem implements GameSystem {
       width,
       height,
       seed,
+      quality,
+      hasBoss,
+    };
+  }
+
+  /**
+   * 添加藏宝图
+   */
+  addTreasureMap(amount: number = 1): void {
+    const newCount = this.treasureMapCount + amount;
+    this.treasureMapCount = Math.max(0, newCount);
+    const delta = newCount - this.treasureMapCount;
+    this.events.emit('randomPlanet:treasureMapChanged', { count: this.treasureMapCount, delta });
+  }
+
+  /**
+   * 获取藏宝图数量
+   */
+  getTreasureMapCount(): number {
+    return this.treasureMapCount;
+  }
+
+  /**
+   * 获取星球品质对应的资源倍率
+   */
+  getPlanetQualityMultiplier(planetId: string): number {
+    const planet = this.discoveredPlanets.find(p => p.id === planetId);
+    if (!planet) return 1.0;
+    return PLANET_QUALITY_CONFIG[planet.quality].resourceMultiplier;
+  }
+
+  // ==================== 星球生成 ====================
+
+  /**
+   * 生成随机星球（使用种子随机数确保确定性）
+   *
+   * 模板组合算法：
+   * 1. 随机选取地形模板（10种）→ 决定格子分布
+   * 2. 随机选取资源模板（10种）→ 决定矿物/灵草/特殊资源
+   * 3. 随机选取2-4种怪物模板 → 副本怪物池
+   * 4. 按权重分配品质等级（普通60%/稀有25%/史诗12%/传说3%）
+   * 5. 根据品质和玩家境界缩放怪物等级
+   * 6. 根据品质概率生成Boss
+   */
+  private generateRandomPlanet(): RandomPlanet {
+    // 用时间戳+随机数生成种子，确保可序列化
+    const seed = Date.now() ^ (Math.random() * 0x7fffffff | 0);
+    const rng = new SeededRandom(seed);
+
+    const terrain = TERRAIN_TEMPLATES[rng.nextInt(0, TERRAIN_TEMPLATES.length)]!;
+    const resources = RESOURCE_TEMPLATES[rng.nextInt(0, RESOURCE_TEMPLATES.length)]!;
+
+    // 按权重分配品质
+    const qualityRoll = rng.next();
+    let quality: PlanetQuality = 'common';
+    let qualityCumulative = 0;
+    for (const [q, cfg] of Object.entries(PLANET_QUALITY_CONFIG)) {
+      qualityCumulative += cfg.weight;
+      if (qualityRoll < qualityCumulative) {
+        quality = q as PlanetQuality;
+        break;
+      }
+    }
+    const qualityCfg = PLANET_QUALITY_CONFIG[quality];
+
+    // 选择2-4个怪物类型，品质越高越强
+    const monsterCount = 2 + rng.nextInt(0, 3);
+    // 为每个怪物预计算权重后排序，避免 RNG 在 sort 比较器中的非确定性
+    const monsterWeights = MONSTER_TEMPLATES.map(m => ({
+      monster: m,
+      weight: m.levelRange[1] + qualityCfg.monsterLevelBonus * rng.next(),
+    }));
+    const sortedMonsters = monsterWeights.sort((a, b) => b.weight - a.weight).map(w => w.monster);
+    const monsters = sortedMonsters.slice(0, Math.min(monsterCount, sortedMonsters.length));
+
+    // 地图尺寸：品质越高范围越大
+    const baseWidth = quality === 'legendary' ? 12 : quality === 'epic' ? 10 : 8;
+    const width = baseWidth + rng.nextInt(0, quality === 'legendary' ? 6 : 4);
+    const height = baseWidth + rng.nextInt(0, quality === 'legendary' ? 6 : 4);
+
+    // Boss判定
+    const hasBoss = rng.next() < qualityCfg.bossChance;
+
+    const id = `random_${seed}_${rng.nextInt(1000, 9999)}`;
+    const qualityLabel = quality === 'common' ? '' : `【${qualityCfg.name}】`;
+    const name = `${qualityLabel}${terrain.name}星-${resources.name}`;
+
+    return {
+      id,
+      name,
+      terrain,
+      resources,
+      monsters,
+      discoveredAt: Date.now(),
+      explored: false,
+      width,
+      height,
+      seed,
+      quality,
+      hasBoss,
     };
   }
 
@@ -330,23 +616,30 @@ export class RandomPlanetSystem implements GameSystem {
    * 向 MapSystem 注册随机星球的资源分布，并生成地图格子
    */
   private registerPlanetResources(planet: RandomPlanet): void {
-    // 注册矿脉资源
+    const qualityMultiplier = PLANET_QUALITY_CONFIG[planet.quality].resourceMultiplier;
+
+    // 注册矿脉资源（品质倍率影响资源量）
     const mineResources = planet.resources.minerals.map((id, i) => ({
       id,
       weight: 50 - i * 15,
-      min: 10,
-      max: 25,
+      min: Math.floor(10 * qualityMultiplier),
+      max: Math.floor(25 * qualityMultiplier),
     }));
-    // 特殊矿物低概率出现
-    mineResources.push({ id: planet.resources.special, weight: 5, min: 3, max: 8 });
+    // 特殊矿物（品质越高概率越高）
+    mineResources.push({
+      id: planet.resources.special,
+      weight: Math.floor(5 * qualityMultiplier),
+      min: Math.floor(3 * qualityMultiplier),
+      max: Math.floor(8 * qualityMultiplier),
+    });
     this.mapSystem.registerPlanetMineResources(planet.id, mineResources);
 
     // 注册灵田资源
     const farmResources = planet.resources.herbs.map((id, i) => ({
       id,
       weight: 50 - i * 10,
-      min: 8,
-      max: 18,
+      min: Math.floor(8 * qualityMultiplier),
+      max: Math.floor(18 * qualityMultiplier),
     }));
     this.mapSystem.registerPlanetFarmResources(planet.id, farmResources);
 
@@ -357,9 +650,14 @@ export class RandomPlanetSystem implements GameSystem {
       farm: planet.terrain.farmRate,
       nest: planet.terrain.nestRate,
       obstacle: planet.terrain.obstacleRate,
-      boss_territory: 0,
+      boss_territory: planet.hasBoss ? 0.02 : 0,
       teleport: 0,
     };
+
+    // Boss位置（如果有Boss则放在地图对角位置）
+    const bossPos = planet.hasBoss
+      ? { x: planet.width - 1, y: planet.height - 1 }
+      : { x: 0, y: 0 };
 
     this.mapSystem.generateMapWithSeed(planet.id, planet.seed, {
       id: planet.id,
@@ -371,7 +669,7 @@ export class RandomPlanetSystem implements GameSystem {
       fixedLayout: false,
       seed: planet.seed,
       teleportPoints: [{ x: 0, y: 0 }],
-      bossPosition: { x: planet.width - 1, y: planet.height - 1 },
+      bossPosition: bossPos,
     });
   }
 
@@ -412,6 +710,83 @@ export class RandomPlanetSystem implements GameSystem {
     return Math.max(0, this.nextAutoDiscoverAt - Date.now());
   }
 
+  /**
+   * 获取探索进度信息
+   */
+  getExploreProgress(): {
+    current: number;
+    milestones: Array<{
+      progress: number;
+      titleId: string;
+      titleName: string;
+      reached: boolean;
+      claimed: boolean;
+    }>;
+  } {
+    return {
+      current: this.exploreProgress,
+      milestones: EXPLORE_MILESTONES.map(m => ({
+        progress: m.progress,
+        titleId: m.titleId,
+        titleName: m.titleName,
+        reached: this.exploreProgress >= m.progress,
+        claimed: this.milestoneRewardsClaimed.includes(m.progress),
+      })),
+    };
+  }
+
+  /**
+   * 计算离线期间的自动探索发现数（纯计算，无副作用）
+   *
+   * 使用 25%/小时 概率模型模拟离线发现：
+   * - 每完整小时 25% 概率发现一个星球
+   * - 4小时必定发现至少一个（保底机制）
+   *
+   * @param offlineSeconds 离线秒数
+   * @returns 预计发现的星球数（上限受已发现星球数约束）
+   */
+  calculateOfflineDiscoveryCount(offlineSeconds: number): number {
+    if (this.discoveredPlanets.length >= MAX_DISCOVERED_PLANETS) return 0;
+
+    const offlineHours = offlineSeconds / 3600;
+    let discoveries = 0;
+
+    // 保底机制：每4小时至少发现一个
+    const guaranteedMin = Math.floor(offlineHours / 4);
+
+    // 概率机制：每完整小时 25% 概率（使用确定性种子避免相同值）
+    const fullHours = Math.floor(offlineHours);
+    for (let h = 0; h < fullHours; h++) {
+      // 使用时间种子确保同一离线时段计算一致
+      const seed = hashCode(`offline_explore_${Math.floor((Date.now() - offlineSeconds * 1000) / 3600000) + h}`);
+      const rng = new SeededRandom(seed);
+      if (rng.next() < 0.25) {
+        discoveries++;
+      }
+    }
+
+    // 取概率值和保底值中的较大者
+    discoveries = Math.max(discoveries, guaranteedMin);
+
+    // 受星球上限约束
+    discoveries = Math.min(discoveries, MAX_DISCOVERED_PLANETS - this.discoveredPlanets.length);
+
+    return discoveries;
+  }
+
+  /**
+   * 应用离线发现结果（批量生成星球，触发事件）
+   *
+   * 与 calculateOfflineDiscoveryCount 分离，确保调用方
+   * （SaveSystem）可以在计算和生效之间插入其他逻辑。
+   */
+  applyOfflineDiscoveries(count: number): void {
+    const actualCount = Math.min(count, MAX_DISCOVERED_PLANETS - this.discoveredPlanets.length);
+    for (let i = 0; i < actualCount; i++) {
+      this.autoDiscover();
+    }
+  }
+
   // ==================== 持久化 ====================
 
   /**
@@ -430,10 +805,15 @@ export class RandomPlanetSystem implements GameSystem {
         width: p.width,
         height: p.height,
         seed: p.seed,
+        quality: p.quality,
+        hasBoss: p.hasBoss,
       })),
       explorePoints: this.explorePoints,
       nextAutoDiscoverAt: this.nextAutoDiscoverAt,
       lastExplorePointRegen: this.lastExplorePointRegen,
+      exploreProgress: this.exploreProgress,
+      milestoneRewardsClaimed: [...this.milestoneRewardsClaimed],
+      treasureMapCount: this.treasureMapCount,
     };
   }
 
@@ -446,6 +826,9 @@ export class RandomPlanetSystem implements GameSystem {
       this.explorePoints = saved.explorePoints;
       this.nextAutoDiscoverAt = saved.nextAutoDiscoverAt;
       this.lastExplorePointRegen = saved.lastExplorePointRegen;
+      this.exploreProgress = saved.exploreProgress ?? 0;
+      this.milestoneRewardsClaimed = saved.milestoneRewardsClaimed ?? [];
+      this.treasureMapCount = saved.treasureMapCount ?? 0;
 
       // 反序列化星球数据（从 id 恢复模板引用）
       this.discoveredPlanets = saved.discoveredPlanets
@@ -484,6 +867,8 @@ export class RandomPlanetSystem implements GameSystem {
       width: snapshot.width,
       height: snapshot.height,
       seed: snapshot.seed,
+      quality: (snapshot.quality as PlanetQuality) ?? 'common',
+      hasBoss: snapshot.hasBoss ?? false,
     };
   }
 
@@ -492,6 +877,9 @@ export class RandomPlanetSystem implements GameSystem {
     this.explorePoints = 3;
     this.nextAutoDiscoverAt = Date.now() + 2 * 60 * 60 * 1000;
     this.lastExplorePointRegen = Date.now();
+    this.exploreProgress = 0;
+    this.milestoneRewardsClaimed = [];
+    this.treasureMapCount = 0;
     this.state._randomPlanets = undefined;
   }
 }

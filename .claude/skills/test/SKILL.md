@@ -1,6 +1,8 @@
 ---
 name: test
 description: 执行测试验证，支持功能验证和浏览器测试
+model: opus
+effort: xhigh
 ---
 
 执行测试验证。

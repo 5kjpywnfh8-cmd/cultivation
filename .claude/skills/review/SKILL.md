@@ -1,7 +1,10 @@
 ---
 name: review
 description: 对代码进行审查，支持单文件、模块、整体审查
+model: fable
+effort: xhigh
 ---
+
 
 对指定范围的代码进行审查。
 

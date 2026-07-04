@@ -26,15 +26,16 @@ interface CycleConfig {
   bossDefMul: number;
   dropMul: number;
   starYuanMul: number;
+  resourceMul: number;
 }
 
 /** 周目难度表 */
 const CYCLE_CONFIGS: Record<number, CycleConfig> = {
-  1: { monsterHpMul: 1.0, monsterAtkMul: 1.0, monsterDefMul: 1.0, bossHpMul: 1.0, bossAtkMul: 1.0, bossDefMul: 1.0, dropMul: 1.0, starYuanMul: 1.0 },
-  2: { monsterHpMul: 2.0, monsterAtkMul: 2.0, monsterDefMul: 2.0, bossHpMul: 3.0, bossAtkMul: 2.5, bossDefMul: 2.5, dropMul: 1.5, starYuanMul: 2.0 },
-  3: { monsterHpMul: 4.0, monsterAtkMul: 4.0, monsterDefMul: 4.0, bossHpMul: 6.0, bossAtkMul: 5.0, bossDefMul: 5.0, dropMul: 2.0, starYuanMul: 4.0 },
-  4: { monsterHpMul: 8.0, monsterAtkMul: 8.0, monsterDefMul: 8.0, bossHpMul: 12.0, bossAtkMul: 10.0, bossDefMul: 10.0, dropMul: 3.0, starYuanMul: 8.0 },
-  5: { monsterHpMul: 12.0, monsterAtkMul: 12.0, monsterDefMul: 12.0, bossHpMul: 18.0, bossAtkMul: 15.0, bossDefMul: 15.0, dropMul: 5.0, starYuanMul: 16.0 },
+  1: { monsterHpMul: 1.0, monsterAtkMul: 1.0, monsterDefMul: 1.0, bossHpMul: 1.0, bossAtkMul: 1.0, bossDefMul: 1.0, dropMul: 1.0, starYuanMul: 1.0, resourceMul: 1.0 },
+  2: { monsterHpMul: 2.0, monsterAtkMul: 2.0, monsterDefMul: 2.0, bossHpMul: 3.0, bossAtkMul: 2.5, bossDefMul: 2.5, dropMul: 1.5, starYuanMul: 2.0, resourceMul: 1.5 },
+  3: { monsterHpMul: 4.0, monsterAtkMul: 4.0, monsterDefMul: 4.0, bossHpMul: 6.0, bossAtkMul: 5.0, bossDefMul: 5.0, dropMul: 2.0, starYuanMul: 4.0, resourceMul: 2.0 },
+  4: { monsterHpMul: 8.0, monsterAtkMul: 8.0, monsterDefMul: 8.0, bossHpMul: 12.0, bossAtkMul: 10.0, bossDefMul: 10.0, dropMul: 3.0, starYuanMul: 8.0, resourceMul: 3.0 },
+  5: { monsterHpMul: 12.0, monsterAtkMul: 12.0, monsterDefMul: 12.0, bossHpMul: 18.0, bossAtkMul: 15.0, bossDefMul: 15.0, dropMul: 5.0, starYuanMul: 16.0, resourceMul: 4.0 },
 };
 
 export class CycleSystem implements GameSystem {
@@ -131,6 +132,7 @@ export class CycleSystem implements GameSystem {
         bossHpMultiplier: 1,
         dropMultiplier: 1,
         starYuanMultiplier: 1,
+        resourceMultiplier: 1,
         endlessUnlocked: false,
         inheritance: null,
       };
@@ -146,6 +148,9 @@ export class CycleSystem implements GameSystem {
     this.state.cycle.bossDefenseMultiplier = config.bossDefMul;
     this.state.cycle.dropMultiplier = config.dropMul;
     this.state.cycle.starYuanMultiplier = config.starYuanMul;
+
+    // 资源储量周目缩放：按新旧倍率比例缩放各星球资源储量
+    this.scaleResourceReserves(config.resourceMul);
 
     this.events.emit('cycle:started', { cycle: this.state.cycle.currentCycle });
     return true;
@@ -224,6 +229,26 @@ export class CycleSystem implements GameSystem {
         device.level = level;
       }
     }
+  }
+
+  /**
+   * 按周目倍率缩放各星球资源储量（max 和 regenRate）
+   * 通过 newMul / oldMul 比例缩放，避免跨周目叠加
+   */
+  private scaleResourceReserves(newMul: number): void {
+    const oldMul = this.state.cycle?.resourceMultiplier ?? 1;
+    if (oldMul <= 0 || newMul <= 0) return;
+    const scaleFactor = newMul / oldMul;
+    if (scaleFactor === 1) return;
+
+    for (const planet of Object.values(this.state.planets)) {
+      for (const res of Object.values(planet.resourceReserves)) {
+        res.max = Math.round(res.max * scaleFactor);
+        res.regenRate = Math.round(res.regenRate * scaleFactor);
+        res.current = res.max;
+      }
+    }
+    this.state.cycle.resourceMultiplier = newMul;
   }
 
   /**

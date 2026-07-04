@@ -4,7 +4,7 @@
 
     <!-- 追踪的成就 -->
     <div v-if="trackedAchievements.length > 0" class="tracked-section">
-      <h4>📌 追踪中</h4>
+      <h4>📌 追踪中（{{ trackedAchievements.length }}/{{ MAX_TRACKED }}）</h4>
       <div
         v-for="achievement in trackedAchievements"
         :key="achievement.config.id"
@@ -14,11 +14,11 @@
         <span class="tracked-name">{{ achievement.config.name }}</span>
         <div class="tracked-progress">
           <div class="progress-bar mini">
-            <div class="progress-fill" :style="{ width: getProgress(achievement) + '%' }"></div>
+            <div class="progress-fill" :style="{ width: getStagePct(achievement) + '%' }"></div>
           </div>
-          <span class="progress-text">{{ achievement.progress }}/{{ achievement.config.thresholds[2] ?? 0 }}</span>
+          <span class="progress-text">{{ getStageProgressText(achievement) }}</span>
         </div>
-        <button class="btn-untrack" @click="untrack(achievement.config.id)">✕</button>
+        <button class="btn-untrack" @click="$emit('untrack', achievement.config.id)">✕</button>
       </div>
     </div>
 
@@ -49,9 +49,9 @@
           <div class="achievement-desc">{{ achievement.config.description }}</div>
           <div class="achievement-progress">
             <div class="progress-bar">
-              <div class="progress-fill" :style="{ width: getProgress(achievement) + '%' }"></div>
+              <div class="progress-fill" :style="{ width: getStagePct(achievement) + '%' }"></div>
             </div>
-            <span class="progress-text">{{ achievement.progress }}/{{ achievement.config.thresholds[2] ?? 0 }}</span>
+            <span class="progress-text">{{ getStageProgressText(achievement) }}</span>
           </div>
         </div>
         <div class="achievement-reward">
@@ -60,9 +60,9 @@
           <button
             v-if="!achievement.completed"
             class="btn-track"
-            :class="{ tracked: trackedIds.has(achievement.config.id) }"
-            @click="toggleTrack(achievement.config.id)"
-            :title="trackedIds.has(achievement.config.id) ? '取消追踪' : '追踪'"
+            :class="{ tracked: trackedIdSet.has(achievement.config.id) }"
+            @click="$emit('toggleTrack', achievement.config.id)"
+            :title="trackedIdSet.has(achievement.config.id) ? '取消追踪' : '追踪'"
           >
             📌
           </button>
@@ -111,25 +111,6 @@ interface Achievement {
   completed: boolean;
 }
 
-const trackedIds = ref<Set<string>>(new Set());
-const MAX_TRACKED = 3;
-
-const trackedAchievements = computed(() => {
-  return props.achievements.filter(a => trackedIds.value.has(a.config.id) && !a.completed);
-});
-
-function toggleTrack(id: string) {
-  if (trackedIds.value.has(id)) {
-    trackedIds.value.delete(id);
-  } else if (trackedIds.value.size < MAX_TRACKED) {
-    trackedIds.value.add(id);
-  }
-}
-
-function untrack(id: string) {
-  trackedIds.value.delete(id);
-}
-
 interface Title {
   config: {
     id: string;
@@ -143,11 +124,25 @@ interface Title {
 const props = defineProps<{
   achievements: Achievement[];
   titles: Title[];
+  trackedIds: string[];
 }>();
 
 defineEmits<{
   equipTitle: [titleId: string];
+  toggleTrack: [achievementId: string];
+  untrack: [achievementId: string];
 }>();
+
+const MAX_TRACKED = 3;
+
+/** 追踪ID集合，用于快速查找 */
+const trackedIdSet = computed(() => new Set(props.trackedIds));
+
+/** 追踪中的未完成成就 */
+const trackedAchievements = computed(() => {
+  const idSet = trackedIdSet.value;
+  return props.achievements.filter(a => idSet.has(a.config.id) && !a.completed);
+});
 
 const currentCategory = ref('all');
 
@@ -167,10 +162,33 @@ const filteredAchievements = computed(() => {
   return props.achievements.filter(a => a.config.category === currentCategory.value);
 });
 
-function getProgress(achievement: Achievement): number {
-  const maxTarget = achievement.config.thresholds[2];
-  if (maxTarget <= 0) return 0;
-  return Math.min(100, (achievement.progress / maxTarget) * 100);
+/** 阶段名称 */
+const STAGE_NAMES = ['铜', '银', '金'] as const;
+
+/**
+ * 获取当前阶段进度百分比（基于下一阶段阈值）
+ */
+function getStagePct(achievement: Achievement): number {
+  const { thresholds } = achievement.config;
+  const { stage, progress } = achievement;
+  if (stage >= 3) return 100;
+  const safeIdx = Math.min(stage, 2) as 0 | 1 | 2;
+  const target = thresholds[safeIdx];
+  if (target <= 0) return 0;
+  return Math.min(100, (progress / target) * 100);
+}
+
+/**
+ * 获取阶段进度文本
+ */
+function getStageProgressText(achievement: Achievement): string {
+  const { thresholds } = achievement.config;
+  const { stage, progress } = achievement;
+  if (stage >= 3) return `${progress}/${thresholds[2]}`;
+  const safeIdx = Math.min(stage, 2) as 0 | 1 | 2;
+  const target = thresholds[safeIdx];
+  const stageName = STAGE_NAMES[safeIdx];
+  return `${progress}/${target}（${stageName}）`;
 }
 </script>
 

@@ -1,7 +1,10 @@
 ---
 name: debug
 description: 专项调试，支持编译错误、存档、数值、战斗、UI调试
+model: fable
+effort: xhigh
 ---
+
 
 专项调试。
 

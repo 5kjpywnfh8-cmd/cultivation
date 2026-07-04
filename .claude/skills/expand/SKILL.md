@@ -1,9 +1,14 @@
 ---
 name: expand
 description: 扩充游戏配置表（装备、怪物、材料等）
+model: sonnet
+effort: xhigh
 ---
 
 扩充游戏配置表。
+
+【模型选择】
+本任务为机械性数据填充，使用 sonnet 模型执行。
 
 【参数】
 - 配置类型：装备/怪物/材料/技能/套装/称号/商店/任务

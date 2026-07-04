@@ -1,12 +1,37 @@
 export const meta = {
   name: 'auto-dev-cycle',
-  description: '全自动开发循环，按子任务逐个实现→审查→修复→验证→提交',
+  description: '全自动开发循环，fable协调 + opus执行，按子任务逐个实现→审查→修复→验证→提交',
   phases: [
-    { title: '任务解析', detail: '解析制作计划，生成任务队列' },
-    { title: '开发执行', detail: '逐个子任务实现→审查→修复→验证→提交' },
-    { title: '模块验证', detail: '模块整体审查和验证' },
-    { title: '阶段报告', detail: '输出最终统计报告' }
+    { title: '任务解析', detail: 'fable解析制作计划，生成任务队列' },
+    { title: '开发执行', detail: 'opus逐个子任务实现→审查→修复→验证→提交' },
+    { title: '模块验证', detail: 'fable模块整体审查和验证' },
+    { title: '阶段报告', detail: 'fable输出最终统计报告' }
   ]
+}
+
+// ============================================================
+// 模型配置（实际映射）
+//   sonnet = Flash（轻量快）
+//   opus   = Kimi 2.7 Code（最强代码模型）
+//   fable  = GLM 5.2（最强通用）
+// ============================================================
+const MODELS = {
+  coordinator: 'fable',    // 协调者：任务解析、整体审查、报告
+  executor: 'opus',        // 执行者：代码实现、修复、验证、提交
+  reviewer: 'fable',       // 审查者：深度审查
+  helper: 'sonnet'         // 辅助者：简单数据处理
+}
+
+// ============================================================
+// Effort 配置
+//   opus / fable → xhigh（尽全力）
+//   sonnet       → xhigh
+// ============================================================
+const EFFORT = {
+  coordinator: 'xhigh',
+  executor: 'xhigh',
+  reviewer: 'xhigh',
+  helper: 'xhigh'
 }
 
 // ============================================================
@@ -38,35 +63,45 @@ const TASK_QUEUE_SCHEMA = {
 // ============================================================
 const target = args?.[0] || 'Phase4'
 log(`开始执行全自动开发循环: ${target}`)
+log(`模型配置: 协调者=${MODELS.coordinator}(effort=${EFFORT.coordinator}), 执行者=${MODELS.executor}(effort=${EFFORT.executor})`)
 
 // ============================================================
-// 阶段1：任务解析
+// 阶段1：任务解析（fable 协调）
 // ============================================================
 phase('任务解析')
 
-// 读取制作计划
-const planContent = await agent(`读取制作计划文档，解析任务清单。目标: ${target}
+// 读取制作计划 - fable 负责理解复杂文档结构
+const planContent = await agent(`读取制作计划文档，解析任务清单。
 
-1. 读取 游戏制作/制作计划/ 目录下对应的计划文件
-2. 识别所有子任务及其状态（✅已完成 / ⏳待完成）
-3. 只返回 ⏳待完成 的子任务`, {
-  label: '解析制作计划',
-  phase: '任务解析'
-})
-
-// 解析任务队列（使用 schema 强制结构化输出）
-const taskQueue = await agent(`从制作计划中提取所有待完成的子任务，生成执行队列。
-
-【规则】
-1. 只返回状态为 ⏳ 的待完成任务
-2. 按照开发优先级排序（立即执行 > 短期 > 中期）
-3. 每个任务必须有 id、name、status 字段
-4. files 字段列出涉及的源码文件
-5. dependencies 字段列出前置任务ID
+【严格规则】
+1. 只读取 游戏制作/制作计划/ 目录下 "${target}" 对应的计划文件
+2. 只提取该文件中的子任务，不要读取其他 Phase 的文件
+3. 识别所有子任务及其状态（✅已完成 / ⏳待完成）
+4. 只返回 ⏳待完成 的子任务
 
 目标阶段: ${target}`, {
+  label: '解析制作计划',
+  phase: '任务解析',
+  model: MODELS.coordinator,
+  effort: EFFORT.coordinator
+})
+
+// 解析任务队列 - fable 负责生成高质量任务列表
+const taskQueue = await agent(`从 "${target}" 的制作计划中提取待完成子任务，生成执行队列。
+
+【严格规则】
+1. 只提取 "${target}" 阶段的任务，绝对不要包含其他 Phase 的任务
+2. 只返回状态为 ⏳ 的待完成任务
+3. 按照开发优先级排序（立即执行 > 短期 > 中期）
+4. 每个任务必须有 id、name、status 字段
+5. files 字段列出涉及的源码文件
+6. dependencies 字段列出前置任务ID
+
+目标阶段: ${target}（只包含此阶段）`, {
   label: '生成任务队列',
   phase: '任务解析',
+  model: MODELS.coordinator,
+  effort: EFFORT.coordinator,
   schema: TASK_QUEUE_SCHEMA
 })
 
@@ -77,13 +112,13 @@ if (tasks.length === 0) {
   log('无待完成任务，跳过开发执行阶段')
 } else {
   // ============================================================
-  // 阶段2：开发执行
+  // 阶段2：开发执行（opus 执行）
   // ============================================================
   phase('开发执行')
 
   const results = await pipeline(
     tasks,
-    // 阶段1：实现子任务
+    // 阶段1：实现子任务 - opus 编写代码
     async (task, index) => {
       log(`[${index + 1}/${tasks.length}] 执行子任务 ${task.id}: ${task.name}`)
 
@@ -104,12 +139,14 @@ if (tasks.length === 0) {
 
 开始实现。`, {
         label: `实现 ${task.id}`,
-        phase: '开发执行'
+        phase: '开发执行',
+        model: MODELS.executor,
+        effort: EFFORT.executor
       })
 
       return { task, implementResult, status: 'implemented' }
     },
-    // 阶段2：审查子任务
+    // 阶段2：审查子任务 - fable 深度审查
     async (result) => {
       if (!result) return null
 
@@ -132,12 +169,14 @@ if (tasks.length === 0) {
 
 如果无问题，输出"审查通过"。`, {
         label: `审查 ${task.id}`,
-        phase: '开发执行'
+        phase: '开发执行',
+        model: MODELS.reviewer,
+        effort: EFFORT.reviewer
       })
 
       return { ...result, reviewResult, status: 'reviewed' }
     },
-    // 阶段3：修复问题
+    // 阶段3：修复问题 - opus 修复代码
     async (result) => {
       if (!result) return null
 
@@ -165,12 +204,14 @@ ${reviewResult}
 
 开始修复。`, {
         label: `修复 ${task.id}`,
-        phase: '开发执行'
+        phase: '开发执行',
+        model: MODELS.executor,
+        effort: EFFORT.executor
       })
 
       return { ...result, fixResult, status: 'fixed' }
     },
-    // 阶段4：验证和提交
+    // 阶段4：验证和提交 - opus 验证构建
     async (result) => {
       if (!result) return null
 
@@ -186,7 +227,9 @@ ${reviewResult}
 
 如果构建失败，分析并修复问题。`, {
         label: `验证 ${task.id}`,
-        phase: '开发执行'
+        phase: '开发执行',
+        model: MODELS.executor,
+        effort: EFFORT.executor
       })
 
       // 自动提交
@@ -199,7 +242,9 @@ ${reviewResult}
 
 输出提交结果。`, {
         label: `提交 ${task.id}`,
-        phase: '开发执行'
+        phase: '开发执行',
+        model: MODELS.executor,
+        effort: EFFORT.executor
       })
 
       log(`子任务 ${task.id} 完成`)
@@ -217,10 +262,11 @@ ${reviewResult}
 }
 
 // ============================================================
-// 阶段3：模块验证
+// 阶段3：模块验证（fable 协调）
 // ============================================================
 phase('模块验证')
 
+// fable 负责整体审查，需要全局理解能力
 const moduleResults = await agent(`执行模块整体审查
 
 【审查内容】
@@ -236,14 +282,17 @@ const moduleResults = await agent(`执行模块整体审查
 
 如果发现问题，直接修复。`, {
   label: '模块整体审查',
-  phase: '模块验证'
+  phase: '模块验证',
+  model: MODELS.coordinator,
+  effort: EFFORT.coordinator
 })
 
 // ============================================================
-// 阶段4：阶段报告
+// 阶段4：阶段报告（fable 协调）
 // ============================================================
 phase('阶段报告')
 
+// fable 负责生成高质量报告
 const finalReport = await agent(`生成阶段完成报告
 
 【报告内容】
@@ -255,7 +304,9 @@ const finalReport = await agent(`生成阶段完成报告
 【输出格式】
 使用清晰的markdown格式，包含emoji图标。`, {
   label: '生成报告',
-  phase: '阶段报告'
+  phase: '阶段报告',
+  model: MODELS.coordinator,
+  effort: EFFORT.coordinator
 })
 
 return {
@@ -264,5 +315,11 @@ return {
   tasksFound: tasks.length,
   moduleResults,
   finalReport,
-  message: `全自动开发循环完成: ${target}`
+  message: `全自动开发循环完成: ${target}`,
+  modelUsage: {
+    coordinator: MODELS.coordinator,
+    executor: MODELS.executor,
+    helper: MODELS.helper,
+    effort: EFFORT.coordinator
+  }
 }

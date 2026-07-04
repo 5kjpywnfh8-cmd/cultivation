@@ -1,0 +1,106 @@
+{
+  "_comment": "新手引导任务配置表 - 数据源：10-前期引导设计.md 4.2节",
+  "version": 1,
+  "quests": {
+    "g1": {
+      "id": "g1",
+      "name": "建造矿机",
+      "description": "在矿脉格子上建造1台矿机，开启自动采集",
+      "objectives": [{ "type": "build", "target": "miner", "count": 1 }],
+      "rewards": { "items": { "iron_ore": 50 } },
+      "unlockCondition": {},
+      "hint": "前往星球面板，选择矿脉格子，点击建造",
+      "order": 1
+    },
+    "g2": {
+      "id": "g2",
+      "name": "收取资源",
+      "description": "矿机产出后，收取1次资源",
+      "objectives": [{ "type": "collect", "target": "any", "count": 1 }],
+      "rewards": { "items": { "copper_ore": 30 } },
+      "unlockCondition": { "questId": "g1" },
+      "hint": "等待矿机产出后，点击矿机收取资源",
+      "order": 2
+    },
+    "g3": {
+      "id": "g3",
+      "name": "升级矿机",
+      "description": "将矿机升级到Lv2，提升采集效率",
+      "objectives": [{ "type": "upgrade", "target": "miner", "count": 1, "level": 2 }],
+      "rewards": { "items": { "iron_ore": 40 } },
+      "unlockCondition": { "questId": "g2" },
+      "hint": "点击矿机，选择升级，消耗材料提升等级",
+      "order": 3
+    },
+    "g4": {
+      "id": "g4",
+      "name": "建造熔炼炉",
+      "description": "建造1座熔炼炉，用于加工矿石",
+      "objectives": [{ "type": "build", "target": "smelter", "count": 1 }],
+      "rewards": { "items": { "copper_ore": 20 } },
+      "unlockCondition": { "questId": "g3" },
+      "hint": "前往空地格子，建造熔炼炉",
+      "order": 4
+    },
+    "g5": {
+      "id": "g5",
+      "name": "击败怪物",
+      "description": "击败1只怪物，学会战斗操作",
+      "objectives": [{ "type": "kill", "target": "any", "count": 1 }],
+      "rewards": { "items": { "white_equipment": 1 } },
+      "unlockCondition": { "questId": "g4" },
+      "hint": "前往战斗面板，开启自动战斗",
+      "order": 5
+    },
+    "g6": {
+      "id": "g6",
+      "name": "探索星球",
+      "description": "前往玄铁星探索，发现新资源",
+      "objectives": [{ "type": "explore", "target": "xuantie_star", "count": 1 }],
+      "rewards": { "items": { "star_dust": 20 } },
+      "unlockCondition": { "questId": "g5" },
+      "hint": "前往星球面板，选择玄铁星",
+      "order": 6
+    },
+    "g7": {
+      "id": "g7",
+      "name": "建造传送阵",
+      "description": "建造1座传送阵，实现快速传送",
+      "objectives": [{ "type": "build", "target": "teleport_pad", "count": 1 }],
+      "rewards": { "items": { "chaos_stone": 5 } },
+      "unlockCondition": { "questId": "g6" },
+      "hint": "收集混沌石和星尘，在空地建造传送阵",
+      "order": 7
+    },
+    "g8": {
+      "id": "g8",
+      "name": "升级建筑",
+      "description": "将任意建筑升级到Lv2",
+      "objectives": [{ "type": "upgrade", "target": "any", "count": 1, "level": 2 }],
+      "rewards": { "starCoins": 500 },
+      "unlockCondition": { "questId": "g7" },
+      "hint": "选择已建造的建筑，消耗材料升级",
+      "order": 8
+    },
+    "g9": {
+      "id": "g9",
+      "name": "采集资源",
+      "description": "累计采集10次资源",
+      "objectives": [{ "type": "collect", "target": "any", "count": 10 }],
+      "rewards": { "items": { "spirit_liquid": 20 } },
+      "unlockCondition": { "questId": "g8" },
+      "hint": "多去几个星球采集资源",
+      "order": 9
+    },
+    "g10": {
+      "id": "g10",
+      "name": "完成引导",
+      "description": "完成所有新手引导任务，正式踏上修仙之路",
+      "objectives": [{ "type": "quest_complete", "target": "all_guide", "count": 1 }],
+      "rewards": { "starCoins": 1000 },
+      "unlockCondition": { "questId": "g9" },
+      "hint": "恭喜完成所有新手任务！",
+      "order": 10
+    }
+  }
+}

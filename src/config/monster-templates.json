@@ -21,12 +21,19 @@
     "huoshan_golem": { "id": "huoshan_golem", "name": "火山傀儡", "planet": "huoshan", "type": "normal", "level": 25, "stats": { "attack": 450, "defense": 300, "hp": 7000 }, "skills": [], "drops": { "starCoins": { "min": 500, "max": 1200 }, "lava_essence": { "chance": 0.3, "min": 1, "max": 3 } } },
     "bingfeng_wolf": { "id": "bingfeng_wolf", "name": "冰原狼", "planet": "bingfeng", "type": "normal", "level": 31, "stats": { "attack": 600, "defense": 500, "hp": 10000 }, "skills": [], "drops": { "starCoins": { "min": 700, "max": 1800 }, "ice_soul": { "chance": 0.3, "min": 1, "max": 3 } } },
     "bingfeng_golem": { "id": "bingfeng_golem", "name": "冰封傀儡", "planet": "bingfeng", "type": "normal", "level": 35, "stats": { "attack": 800, "defense": 600, "hp": 15000 }, "skills": [], "drops": { "starCoins": { "min": 900, "max": 2200 }, "frost_essence": { "chance": 0.3, "min": 1, "max": 3 } } },
+    "bingfeng_spider": { "id": "bingfeng_spider", "name": "冰晶蜘蛛", "planet": "bingfeng", "type": "elite", "level": 33, "stats": { "attack": 900, "defense": 400, "hp": 12000 }, "skills": [{ "id": "frost_bite", "name": "冰霜撕咬", "damageMultiplier": 1.5, "effectType": "slow", "effectDuration": 3, "cooldown": 8 }], "drops": { "starCoins": { "min": 800, "max": 2000 }, "ice_stone": { "chance": 0.5, "min": 2, "max": 4 }, "ice_soul": { "chance": 0.2, "min": 1, "max": 2 } } },
     "hundun_beast": { "id": "hundun_beast", "name": "混沌兽", "planet": "hundun", "type": "normal", "level": 41, "stats": { "attack": 1500, "defense": 1200, "hp": 30000 }, "skills": [], "drops": { "starCoins": { "min": 1500, "max": 3500 }, "chaos_stone": { "chance": 0.3, "min": 1, "max": 2 } } },
     "hundun_rift": { "id": "hundun_rift", "name": "混沌裂隙", "planet": "hundun", "type": "normal", "level": 45, "stats": { "attack": 2000, "defense": 1500, "hp": 40000 }, "skills": [], "drops": { "starCoins": { "min": 2000, "max": 5000 }, "dao_fragment": { "chance": 0.2, "min": 1, "max": 2 } } },
+    "hundun_walker": { "id": "hundun_walker", "name": "虚空行者", "planet": "hundun", "type": "elite", "level": 43, "stats": { "attack": 2500, "defense": 1000, "hp": 25000 }, "skills": [{ "id": "void_step", "name": "虚空闪步", "damageMultiplier": 2.0, "cooldown": 6 }, { "id": "chaos_slash", "name": "混沌斩击", "damageMultiplier": 2.5, "effectType": "bleed", "effectDuration": 4, "cooldown": 12 }], "drops": { "starCoins": { "min": 2500, "max": 6000 }, "void_vine": { "chance": 0.4, "min": 2, "max": 4 }, "chaos_stone": { "chance": 0.3, "min": 1, "max": 2 } } },
     "fukong_bird": { "id": "fukong_bird", "name": "浮空鸟", "planet": "fukong", "type": "normal", "level": 41, "stats": { "attack": 1800, "defense": 1500, "hp": 35000 }, "skills": [], "drops": { "starCoins": { "min": 1800, "max": 4000 }, "wind_stone": { "chance": 0.3, "min": 1, "max": 2 } } },
     "fukong_elemental": { "id": "fukong_elemental", "name": "浮空元素", "planet": "fukong", "type": "normal", "level": 45, "stats": { "attack": 2200, "defense": 1800, "hp": 45000 }, "skills": [], "drops": { "starCoins": { "min": 2200, "max": 5000 }, "cloud_crystal": { "chance": 0.3, "min": 1, "max": 2 } } },
+    "fukong_giant": { "id": "fukong_giant", "name": "云中巨人", "planet": "fukong", "type": "elite", "level": 43, "stats": { "attack": 2000, "defense": 2500, "hp": 60000 }, "skills": [{ "id": "gravity_strike", "name": "重力打击", "damageMultiplier": 2.0, "effectType": "stun", "effectDuration": 1, "cooldown": 10 }, { "id": "cloud_shield", "name": "云盾", "defenseMultiplier": 1.5, "duration": 5, "cooldown": 18 }], "drops": { "starCoins": { "min": 3000, "max": 7000 }, "wind_stone": { "chance": 0.4, "min": 2, "max": 3 }, "cloud_crystal": { "chance": 0.3, "min": 1, "max": 2 } } },
     "shenyuan_horror": { "id": "shenyuan_horror", "name": "深渊恐惧", "planet": "shenyuan", "type": "normal", "level": 41, "stats": { "attack": 2500, "defense": 2000, "hp": 50000 }, "skills": [], "drops": { "starCoins": { "min": 2500, "max": 6000 }, "abyss_stone": { "chance": 0.2, "min": 1, "max": 2 } } },
-    "shenyuan_guardian": { "id": "shenyuan_guardian", "name": "深渊守卫", "planet": "shenyuan", "type": "normal", "level": 45, "stats": { "attack": 3000, "defense": 2500, "hp": 60000 }, "skills": [], "drops": { "starCoins": { "min": 3000, "max": 7000 }, "void_essence": { "chance": 0.2, "min": 1, "max": 2 } } }
+    "shenyuan_guardian": { "id": "shenyuan_guardian", "name": "深渊守卫", "planet": "shenyuan", "type": "normal", "level": 45, "stats": { "attack": 3000, "defense": 2500, "hp": 60000 }, "skills": [], "drops": { "starCoins": { "min": 3000, "max": 7000 }, "void_essence": { "chance": 0.2, "min": 1, "max": 2 } } },
+    "shenyu_angel": { "id": "shenyu_angel", "name": "神域天使", "planet": "shenyu", "type": "normal", "level": 41, "stats": { "attack": 2800, "defense": 2200, "hp": 55000 }, "skills": [], "drops": { "starCoins": { "min": 3000, "max": 7000 }, "divine_crystal": { "chance": 0.2, "min": 1, "max": 2 } } },
+    "shenyu_sentinel": { "id": "shenyu_sentinel", "name": "神域哨兵", "planet": "shenyu", "type": "normal", "level": 45, "stats": { "attack": 3500, "defense": 2800, "hp": 65000 }, "skills": [], "drops": { "starCoins": { "min": 3500, "max": 8000 }, "sacred_essence": { "chance": 0.2, "min": 1, "max": 2 } } },
+    "xuming_shadow": { "id": "xuming_shadow", "name": "虚明暗影", "planet": "xuming", "type": "normal", "level": 41, "stats": { "attack": 3000, "defense": 2500, "hp": 60000 }, "skills": [], "drops": { "starCoins": { "min": 3500, "max": 8000 }, "xuming_stone": { "chance": 0.2, "min": 1, "max": 2 } } },
+    "xuming_guardian": { "id": "xuming_guardian", "name": "本源守卫", "planet": "xuming", "type": "normal", "level": 45, "stats": { "attack": 3800, "defense": 3000, "hp": 70000 }, "skills": [], "drops": { "starCoins": { "min": 4000, "max": 9000 }, "origin_power": { "chance": 0.2, "min": 1, "max": 2 } } }
   },
   "bosses": {
     "xuantie_behemoth": {
@@ -81,23 +88,26 @@
       "name": "万藤妖树",
       "planet": "lingzhi",
       "type": "boss",
-      "level": 10,
-      "stats": { "attack": 250, "defense": 200, "hp": 30000 },
+      "level": 20,
+      "stats": { "attack": 250, "defense": 200, "hp": 30000, "critRate": 0.15, "critDamage": 0.4, "hpRegen": 20 },
       "skills": [
-        { "id": "vine_whip", "name": "藤鞭", "damageMultiplier": 1.8, "cooldown": 4, "priority": 1 },
-        { "id": "root_bind", "name": "根须缠绕", "effectType": "slow", "effectDuration": 3, "cooldown": 10, "priority": 2 },
-        { "id": "life_drain", "name": "生命吸取", "damageMultiplier": 1.0, "lifesteal": 0.2, "cooldown": 12, "priority": 3 },
-        { "id": "spirit_rain", "name": "灵雨", "healPercent": 0.05, "cooldown": 20, "priority": 4 },
-        { "id": "pollen_burst", "name": "花粉爆发", "damageMultiplier": 3.0, "effectType": "poison", "effectDuration": 5, "cooldown": 25, "priority": 5 }
+        { "id": "vine_whip", "name": "藤蔓鞭击", "damageMultiplier": 1.8, "cooldown": 4, "priority": 1 },
+        { "id": "root_bind", "name": "缠绕之根", "effectType": "bind", "effectDuration": 3, "cooldown": 15, "priority": 2 },
+        { "id": "life_drain", "name": "生命汲取", "damageMultiplier": 1.0, "lifesteal": 1.0, "cooldown": 10, "priority": 3 },
+        { "id": "spirit_rain", "name": "灵雨", "healPercent": 0.05, "duration": 10, "triggerHpPercent": 0.5, "cooldown": 30, "priority": 4 },
+        { "id": "pollen_burst", "name": "花粉爆发", "damageMultiplier": 3.0, "triggerHpPercent": 0.2, "cooldown": 999, "priority": 5 }
       ],
       "drops": [
-        { "id": "starCoins", "chance": 1.0, "min": 800, "max": 1500 },
+        { "id": "starCoins", "chance": 1.0, "min": 5000, "max": 10000 },
         { "id": "wood_essence", "chance": 1.0, "min": 1, "max": 3 },
-        { "id": "enhancementStone", "chance": 0.5, "min": 2, "max": 5 },
-        { "id": "spiritStones", "chance": 0.4, "min": 1, "max": 3 }
+        { "id": "life_dew", "chance": 1.0, "min": 3, "max": 5 },
+        { "id": "enhancementStone", "chance": 0.4, "min": 1, "max": 3 },
+        { "id": "spiritStones", "chance": 0.7, "min": 3, "max": 5 },
+        { "id": "alchemy_furnace_upgrade", "chance": 0.15, "min": 1, "max": 1 },
+        { "id": "vine_heart", "chance": 0.05, "min": 1, "max": 1 }
       ],
       "refreshInterval": 300,
-      "unlockCondition": { "level": 10 }
+      "unlockCondition": { "level": 20 }
     },
     "youming_guardian": {
       "id": "youming_guardian",
@@ -208,13 +218,18 @@
       "skills": [
         { "id": "frost_breath", "name": "寒霜吐息", "damageMultiplier": 2.5, "effectType": "slow", "effectDuration": 3, "cooldown": 6, "priority": 1 },
         { "id": "ice_prison", "name": "冰封牢笼", "effectType": "freeze", "effectDuration": 2, "cooldown": 15, "priority": 2 },
-        { "id": "blizzard", "name": "暴风雪", "damageMultiplier": 3.5, "cooldown": 20, "priority": 3 }
+        { "id": "blizzard", "name": "暴风雪", "damageMultiplier": 3.5, "cooldown": 20, "priority": 3 },
+        { "id": "ice_armor", "name": "冰甲", "defenseMultiplier": 2.0, "duration": 8, "cooldown": 25, "priority": 4 },
+        { "id": "absolute_zero", "name": "绝对零度", "damageMultiplier": 4.5, "effectType": "freeze", "effectDuration": 3, "cooldown": 35, "priority": 5 },
+        { "id": "dragon_fury", "name": "冰龙之怒", "attackMultiplier": 1.8, "duration": 12, "triggerHpPercent": 0.3, "cooldown": 60, "priority": 6 }
       ],
       "drops": [
         { "id": "starCoins", "chance": 1.0, "min": 8000, "max": 15000 },
         { "id": "ice_soul", "chance": 1.0, "min": 2, "max": 5 },
+        { "id": "frost_essence", "chance": 0.8, "min": 1, "max": 3 },
         { "id": "enhancementStone", "chance": 0.5, "min": 4, "max": 8 },
-        { "id": "spiritStones", "chance": 0.5, "min": 3, "max": 7 }
+        { "id": "spiritStones", "chance": 0.5, "min": 3, "max": 7 },
+        { "id": "bp_bingfeng_frost_blade", "chance": 0.1, "min": 1, "max": 1 }
       ],
       "refreshInterval": 900,
       "unlockCondition": { "level": 31 }
@@ -229,13 +244,20 @@
       "skills": [
         { "id": "gravity_crush", "name": "重力碾压", "damageMultiplier": 3.0, "cooldown": 6, "priority": 1 },
         { "id": "void_beam", "name": "虚空射线", "damageMultiplier": 2.0, "effectType": "defenseBreak", "effectDuration": 4, "cooldown": 12, "priority": 2 },
-        { "id": "dimension_rift", "name": "次元裂缝", "damageMultiplier": 5.0, "cooldown": 30, "priority": 3 }
+        { "id": "dimension_rift", "name": "次元裂缝", "damageMultiplier": 5.0, "cooldown": 30, "priority": 3 },
+        { "id": "sky_wrath", "name": "天空之怒", "damageMultiplier": 4.0, "effectType": "stun", "effectDuration": 2, "cooldown": 20, "priority": 4 },
+        { "id": "gravity_field", "name": "重力场", "effectType": "bind", "effectDuration": 3, "cooldown": 25, "priority": 5 },
+        { "id": "storm_call", "name": "风暴召唤", "damageMultiplier": 6.0, "effectType": "slow", "effectDuration": 4, "cooldown": 40, "priority": 6 },
+        { "id": "titan_shield", "name": "泰坦护盾", "defenseMultiplier": 3.0, "duration": 10, "cooldown": 35, "priority": 7 },
+        { "id": "sky_dominion", "name": "天空统治", "attackMultiplier": 2.0, "duration": 15, "triggerHpPercent": 0.25, "cooldown": 60, "priority": 8 }
       ],
       "drops": [
         { "id": "starCoins", "chance": 1.0, "min": 15000, "max": 30000 },
-        { "id": "void_stone", "chance": 1.0, "min": 1, "max": 3 },
+        { "id": "sky_water", "chance": 1.0, "min": 1, "max": 3 },
+        { "id": "wind_stone", "chance": 0.8, "min": 2, "max": 4 },
         { "id": "enhancementStone", "chance": 0.5, "min": 5, "max": 10 },
-        { "id": "spiritStones", "chance": 0.5, "min": 5, "max": 10 }
+        { "id": "spiritStones", "chance": 0.5, "min": 5, "max": 10 },
+        { "id": "bp_fukong_sky_blade", "chance": 0.08, "min": 1, "max": 1 }
       ],
       "refreshInterval": 1200,
       "unlockCondition": { "level": 41 }
@@ -258,6 +280,52 @@
         { "id": "abyss_stone", "chance": 1.0, "min": 1, "max": 3 },
         { "id": "enhancementStone", "chance": 0.5, "min": 6, "max": 12 },
         { "id": "spiritStones", "chance": 0.5, "min": 6, "max": 12 }
+      ],
+      "refreshInterval": 1200,
+      "unlockCondition": { "level": 41 }
+    },
+    "shenyu_supreme": {
+      "id": "shenyu_supreme",
+      "name": "至尊天神",
+      "planet": "shenyu",
+      "type": "boss",
+      "level": 45,
+      "stats": { "attack": 30000, "defense": 35000, "hp": 12000000 },
+      "skills": [
+        { "id": "divine_strike", "name": "神圣打击", "damageMultiplier": 4.0, "cooldown": 5, "priority": 1 },
+        { "id": "divine_punishment", "name": "天罚", "damageMultiplier": 3.0, "effectType": "paralyze", "effectDuration": 2, "cooldown": 12, "priority": 2 },
+        { "id": "divine_judgment", "name": "神圣审判", "damageMultiplier": 7.0, "effectType": "burn", "effectDuration": 4, "cooldown": 25, "priority": 3 },
+        { "id": "divine_domain", "name": "神圣领域", "defenseMultiplier": 3.5, "duration": 10, "cooldown": 35, "priority": 4 },
+        { "id": "god_wrath", "name": "神之怒", "damageMultiplier": 5.0, "effectType": "silence", "effectDuration": 4, "cooldown": 30, "priority": 5 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 25000, "max": 50000 },
+        { "id": "divine_crystal", "chance": 1.0, "min": 1, "max": 3 },
+        { "id": "enhancementStone", "chance": 0.5, "min": 8, "max": 15 },
+        { "id": "spiritStones", "chance": 0.5, "min": 8, "max": 15 }
+      ],
+      "refreshInterval": 1200,
+      "unlockCondition": { "level": 41 }
+    },
+    "xuming_voidlord": {
+      "id": "xuming_voidlord",
+      "name": "虚空之主",
+      "planet": "xuming",
+      "type": "boss",
+      "level": 45,
+      "stats": { "attack": 35000, "defense": 40000, "hp": 15000000 },
+      "skills": [
+        { "id": "void_shift", "name": "虚实切换", "damageMultiplier": 4.5, "cooldown": 5, "priority": 1 },
+        { "id": "void_devour", "name": "虚空吞噬", "damageMultiplier": 3.5, "lifesteal": 0.15, "cooldown": 12, "priority": 2 },
+        { "id": "origin_collapse", "name": "本源崩塌", "damageMultiplier": 8.0, "effectType": "stun", "effectDuration": 3, "cooldown": 30, "priority": 3 },
+        { "id": "xuming_domain", "name": "虚明领域", "defenseMultiplier": 4.0, "duration": 12, "cooldown": 40, "priority": 4 },
+        { "id": "all_return_void", "name": "万物归虚", "damageMultiplier": 6.0, "effectType": "bind", "effectDuration": 3, "cooldown": 25, "priority": 5 }
+      ],
+      "drops": [
+        { "id": "starCoins", "chance": 1.0, "min": 30000, "max": 60000 },
+        { "id": "xuming_stone", "chance": 1.0, "min": 1, "max": 3 },
+        { "id": "enhancementStone", "chance": 0.5, "min": 10, "max": 18 },
+        { "id": "spiritStones", "chance": 0.5, "min": 10, "max": 18 }
       ],
       "refreshInterval": 1200,
       "unlockCondition": { "level": 41 }

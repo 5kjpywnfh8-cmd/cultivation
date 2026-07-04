@@ -132,6 +132,19 @@ assert(
   `+50: 期望70065, 实际${getEnhanceCoefficient(50).toFixed(0)}`
 );
 
+// +50边界：衰减公式在此级数切换
+assert(
+  '强化系数 +50 边界（纯指数端）',
+  Math.abs(getEnhanceCoefficient(50) - Math.pow(1.25, 50)) < 1,
+  `+50: 期望1.25^50=${Math.pow(1.25, 50).toFixed(2)}, 实际${getEnhanceCoefficient(50).toFixed(2)}`
+);
+
+assert(
+  '强化系数 +51 衰减起始',
+  Math.abs(getEnhanceCoefficient(51) - Math.pow(1.25, 50) * 1.05) < 1,
+  `+51: 期望1.25^50×1.05=${(Math.pow(1.25, 50) * 1.05).toFixed(2)}, 实际${getEnhanceCoefficient(51).toFixed(2)}`
+);
+
 // +50以上使用衰减公式
 assert(
   '强化系数 +60 衰减',
@@ -228,16 +241,29 @@ assert('失败惩罚 +300 降2', getFailurePenalty(300) === 2, `+300: 期望2, �
 
 // ========== 5. 强化上限验证 ==========
 
+/**
+ * 模拟 EnhanceSystem.getMaxEnhanceLevel() 的逻辑
+ * endless=-1 表示无上限，返回 MAX_SAFE_INTEGER
+ */
 function getMaxLevel(cycle: number): number {
   if (cycle === 1) return enhanceConfig.maxEnhanceLevel.cycle1 ?? 15;
   if (cycle <= 5) return enhanceConfig.maxEnhanceLevel.cycle2to5 ?? 30;
-  return 999;
+  const endless = enhanceConfig.maxEnhanceLevel.endless ?? -1;
+  return endless < 0 ? Number.MAX_SAFE_INTEGER : endless;
 }
 
 assert('上限 一周目', getMaxLevel(1) === 15, `一周目: 期望15, 实际${getMaxLevel(1)}`);
 assert('上限 二周目', getMaxLevel(2) === 30, `二周目: 期望30, 实际${getMaxLevel(2)}`);
 assert('上限 五周目', getMaxLevel(5) === 30, `五周目: 期望30, 实际${getMaxLevel(5)}`);
-assert('上限 无尽', getMaxLevel(6) === 999, `无尽: 期望999, 实际${getMaxLevel(6)}`);
+assert('上限 无尽模式(-1)', getMaxLevel(6) === Number.MAX_SAFE_INTEGER, `无尽: 期望MAX_SAFE_INTEGER, 实际${getMaxLevel(6)}`);
+
+// 边界：一周目上限后不可强化
+assert('一周目 +15 达上限', getMaxLevel(1) === 15 && 15 >= getMaxLevel(1), '+15应达上限');
+assert('一周目 +16 超上限', 16 > getMaxLevel(1), '+16应超上限');
+
+// 边界：二周目上限
+assert('二周目 +30 达上限', getMaxLevel(2) === 30 && 30 >= getMaxLevel(2), '+30应达上限');
+assert('二周目 +31 超上限', 31 > getMaxLevel(2), '+31应超上限');
 
 // ========== 输出结果 ==========
 

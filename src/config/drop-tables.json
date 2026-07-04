@@ -1,0 +1,147 @@
+{
+  "_comment": "打怪掉落表配置 - 数据源：06-战斗与Boss系统.md + Phase5 5.4",
+  "version": 2,
+  "formula": {
+    "description": "掉落公式 = 基础掉落 × 怪物倍率 × 难度倍率 × 加成",
+    "monsterMultipliers": { "normal": 1.0, "elite": 1.5, "boss": 2.0 },
+    "difficultyMultiplierSource": "state.cycle.dropMultiplier",
+    "bonusSource": "装备词条dropRate + 无尽天赋掉落强化"
+  },
+  "dropTables": {
+    "normal": {
+      "id": "normal",
+      "name": "普通怪物掉落表",
+      "monsterType": "normal",
+      "items": [
+        { "id": "starCoins", "name": "星币", "chance": 1.0, "min": 100, "max": 500, "category": "currency" },
+        { "id": "material", "name": "材料", "chance": 0.8, "min": 1, "max": 3, "category": "resource", "note": "具体材料由怪物模板planet字段决定" },
+        { "id": "equip", "name": "白色装备", "chance": 0.3, "count": 1, "category": "equipment", "qualityBias": { "common": 70, "fine": 25, "rare": 5 } }
+      ]
+    },
+    "elite": {
+      "id": "elite",
+      "name": "精英怪物掉落表",
+      "monsterType": "elite",
+      "items": [
+        { "id": "starCoins", "name": "星币", "chance": 1.0, "min": 500, "max": 2000, "category": "currency" },
+        { "id": "material", "name": "材料", "chance": 1.0, "min": 3, "max": 5, "category": "resource", "note": "具体材料由怪物模板planet字段决定" },
+        { "id": "equip", "name": "绿色装备", "chance": 0.5, "count": 1, "category": "equipment", "qualityBias": { "common": 20, "fine": 35, "rare": 30, "epic": 10, "legendary": 5 } },
+        { "id": "skill_fragment", "name": "功法残页", "chance": 0.2, "min": 1, "max": 1, "category": "special" }
+      ]
+    },
+    "boss": {
+      "id": "boss",
+      "name": "Boss掉落表",
+      "monsterType": "boss",
+      "description": "星币100%+材料100%+蓝色装备80%+功法残页50%+特殊道具10%",
+      "items": [
+        { "id": "starCoins", "name": "星币", "chance": 1.0, "category": "currency", "note": "数量按境界缩放" },
+        { "id": "material", "name": "材料", "chance": 1.0, "category": "resource", "note": "具体材料由Boss星球决定" },
+        { "id": "equip", "name": "蓝色装备", "chance": 0.8, "count": 1, "category": "equipment", "note": "品质偏向稀有(rare)" },
+        { "id": "skill_fragment", "name": "功法残页", "chance": 0.5, "category": "special", "note": "数量按境界缩放" },
+        { "id": "special_item", "name": "特殊道具", "chance": 0.1, "category": "special", "note": "Boss专属掉落（核心/图纸等）" }
+      ],
+      "starCoinsByRealm": {
+        "练气": { "min": 500, "max": 2000 },
+        "筑基": { "min": 3000, "max": 10000 },
+        "金丹": { "min": 20000, "max": 50000 },
+        "元婴": { "min": 100000, "max": 300000 },
+        "化神": { "min": 500000, "max": 2000000 },
+        "渡劫": { "min": 5000000, "max": 100000000 }
+      },
+      "materialQuantityByRealm": {
+        "练气": { "min": 1, "max": 2 },
+        "筑基": { "min": 2, "max": 4 },
+        "金丹": { "min": 3, "max": 6 },
+        "元婴": { "min": 4, "max": 8 },
+        "化神": { "min": 5, "max": 10 },
+        "渡劫": { "min": 8, "max": 15 }
+      },
+      "materialPools": {
+        "xuantie": ["xuantie_essence", "iron_ore", "copper_ore", "refined_iron"],
+        "lingzhi": ["wood_essence", "herb", "spirit_liquid", "wood_crystal"],
+        "youming": ["ghost_fire", "soul_stone", "dark_moss", "youming_alloy"],
+        "tianjing": ["thunder_marrow", "sky_crystal", "arc_stone", "tianjing_crystal"],
+        "hundun": ["chaos_stone", "dao_fragment", "void_vine", "chaos_origin"],
+        "huoshan": ["fire_crystal", "lava_essence", "earth_fire"],
+        "bingfeng": ["ice_soul", "frost_essence"],
+        "fukong": ["wind_stone", "cloud_crystal"],
+        "shenyuan": ["abyss_stone", "void_essence"],
+        "shenyu": ["divine_crystal", "sacred_essence"],
+        "xuming": ["xuming_stone", "origin_power"],
+        "tribulation": ["tribulation_fragment", "dao_fragment"]
+      },
+      "equipmentQualityBias": {
+        "common": 5,
+        "fine": 15,
+        "rare": 45,
+        "epic": 25,
+        "legendary": 8,
+        "mythic": 2
+      },
+      "skillFragmentQuantityByRealm": {
+        "练气": { "min": 1, "max": 1 },
+        "筑基": { "min": 1, "max": 2 },
+        "金丹": { "min": 1, "max": 2 },
+        "元婴": { "min": 1, "max": 3 },
+        "化神": { "min": 2, "max": 3 },
+        "渡劫": { "min": 2, "max": 5 }
+      },
+      "skillFragmentPools": {
+        "练气": ["basic_sword_art", "gathering_art", "iron_wall_art", "starfire", "swift_step"],
+        "筑基": ["sword_dance", "diamond_body", "iron_shield", "ice_palm"],
+        "金丹": ["ice_arts", "thunder_guide", "spirit_focus"],
+        "元婴": ["thunder_strike", "mixed_yuan", "harmony_art"],
+        "化神": ["void_slash", "immortal_body", "dao_heart"],
+        "渡劫": ["endless_slash", "endless_shield", "endless_regen"]
+      },
+      "specialItemPools": {
+        "练气": [
+          { "id": "enhancementStone", "weight": 40, "min": 3, "max": 5 },
+          { "id": "spiritStones", "weight": 30, "min": 2, "max": 5 },
+          { "id": "gather_speed_talisman", "weight": 20, "min": 1, "max": 1 },
+          { "id": "produce_speed_talisman", "weight": 10, "min": 1, "max": 1 }
+        ],
+        "筑基": [
+          { "id": "enhancementStone", "weight": 30, "min": 5, "max": 10 },
+          { "id": "spiritStones", "weight": 30, "min": 5, "max": 10 },
+          { "id": "life_pill_m", "weight": 20, "min": 1, "max": 2 },
+          { "id": "produce_speed_talisman", "weight": 15, "min": 1, "max": 2 },
+          { "id": "blueprint_alloy_set", "weight": 5, "min": 1, "max": 1 }
+        ],
+        "金丹": [
+          { "id": "enhancementStone", "weight": 25, "min": 8, "max": 15 },
+          { "id": "spiritStones", "weight": 25, "min": 8, "max": 15 },
+          { "id": "life_pill_l", "weight": 20, "min": 1, "max": 2 },
+          { "id": "blueprint_phantom_set", "weight": 15, "min": 1, "max": 1 },
+          { "id": "dao_fragment", "weight": 15, "min": 1, "max": 2 }
+        ],
+        "元婴": [
+          { "id": "enhancementStone", "weight": 20, "min": 12, "max": 20 },
+          { "id": "spiritStones", "weight": 20, "min": 12, "max": 20 },
+          { "id": "blueprint_tianjing_set", "weight": 20, "min": 1, "max": 1 },
+          { "id": "dao_fragment", "weight": 20, "min": 2, "max": 3 },
+          { "id": "mythic_blueprint_4", "weight": 5, "min": 1, "max": 1 }
+        ],
+        "化神": [
+          { "id": "enhancementStone", "weight": 15, "min": 15, "max": 25 },
+          { "id": "spiritStones", "weight": 15, "min": 15, "max": 25 },
+          { "id": "blueprint_chaos_set", "weight": 15, "min": 1, "max": 1 },
+          { "id": "dao_fragment", "weight": 20, "min": 3, "max": 5 },
+          { "id": "mythic_blueprint_5", "weight": 10, "min": 1, "max": 1 },
+          { "id": "chaos_origin", "weight": 10, "min": 1, "max": 2 },
+          { "id": "life_essence", "weight": 5, "min": 1, "max": 1 }
+        ],
+        "渡劫": [
+          { "id": "enhancementStone", "weight": 10, "min": 20, "max": 40 },
+          { "id": "spiritStones", "weight": 15, "min": 20, "max": 40 },
+          { "id": "dao_fragment", "weight": 20, "min": 5, "max": 8 },
+          { "id": "tribulation_blueprint", "weight": 15, "min": 1, "max": 1 },
+          { "id": "mythic_equip_fragment", "weight": 15, "min": 1, "max": 2 },
+          { "id": "tiandao_key_fragment", "weight": 10, "min": 1, "max": 1 },
+          { "id": "ascension_material", "weight": 5, "min": 1, "max": 1 }
+        ]
+      }
+    }
+  }
+}

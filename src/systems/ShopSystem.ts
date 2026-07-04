@@ -19,12 +19,28 @@ import { addToInventory } from '../utils/inventory';
 interface ShopItemConfig {
   id: string;
   name: string;
-  type: 'resource' | 'skill';
+  type: 'resource' | 'skill' | 'consumable';
   giveItems?: Record<string, number>;
   skillId?: string;
   price: { starCoins?: number; spiritStones?: number; daoYun?: number };
   unlockCondition?: { level: number };
 }
+
+/** 境界每小时收入映射表（§8.1） */
+interface RealmIncomeEstimate {
+  starCoinsPerHour: { min: number; max: number };
+  spiritStonesPerHour: { min: number; max: number };
+}
+
+const REALM_INCOME_TABLE: Record<string, RealmIncomeEstimate> = {
+  '练气': { starCoinsPerHour: { min: 2000, max: 5000 }, spiritStonesPerHour: { min: 0, max: 2 } },
+  '筑基': { starCoinsPerHour: { min: 8000, max: 20000 }, spiritStonesPerHour: { min: 2, max: 5 } },
+  '金丹': { starCoinsPerHour: { min: 50000, max: 150000 }, spiritStonesPerHour: { min: 10, max: 30 } },
+  '元婴': { starCoinsPerHour: { min: 200000, max: 600000 }, spiritStonesPerHour: { min: 30, max: 60 } },
+  '化神': { starCoinsPerHour: { min: 2000000, max: 5000000 }, spiritStonesPerHour: { min: 50, max: 100 } },
+  '渡劫': { starCoinsPerHour: { min: 10000000, max: 30000000 }, spiritStonesPerHour: { min: 80, max: 150 } },
+  '无限': { starCoinsPerHour: { min: 30000000, max: 60000000 }, spiritStonesPerHour: { min: 150, max: 300 } },
+};
 
 /** 商店分类配置 */
 interface ShopCategoryConfig {
@@ -51,8 +67,91 @@ export class ShopSystem implements GameSystem {
 
   update(_dt: number): void {}
 
+  /** afterLoad 回调（GameSystem 接口） */
+  afterLoad(): void {}
+
   /**
-   * 获取已解锁的商品列表
+   * 获取境界每小时收入估算（§8.1）
+   * 根据当前境界名和 tier 在 min-max 区间内线性插值
+   */
+  getRealmHourlyIncome(): { starCoins: number; spiritStones: number } {
+    const realmName = this.state.realm.realm;
+    const tier = this.state.realm.tier;
+    const maxTier = realmName === '无限' ? 10 : 10;
+    const estimate = REALM_INCOME_TABLE[realmName] ?? REALM_INCOME_TABLE['练气'];
+    if (!estimate) return { starCoins: 0, spiritStones: 0 };
+
+    // tier 在 1-maxTier 之间线性插值（tier 越高越接近 max）
+    const progress = Math.min(1, (tier - 1) / Math.max(1, maxTier - 1));
+    const starCoins = Math.floor(estimate.starCoinsPerHour.min + (estimate.starCoinsPerHour.max - estimate.starCoinsPerHour.min) * progress);
+    const spiritStones = Math.floor(estimate.spiritStonesPerHour.min + (estimate.spiritStonesPerHour.max - estimate.spiritStonesPerHour.min) * progress);
+
+    return { starCoins, spiritStones };
+  }
+
+  /**
+   * 获取消耗品动态价格（§7.2）
+   * 公式：实际价格 = 基础价 × (1 + 境界等级 × 0.1)
+   */
+  getDynamicConsumablePrice(basePrice: number): number {
+    const level = Math.max(1, this.state.realm.level);
+    return Math.floor(basePrice * (1 + level * 0.1));
+  }
+
+  /**
+   * 获取商品实际价格（包含动态定价）
+   */
+  getActualPrice(item: ShopItemConfig): { starCoins: number; spiritStones: number; daoYun: number } {
+    const base = item.price;
+
+    // 消耗品动态定价（§7.2）
+    if (item.type === 'consumable') {
+      return {
+        starCoins: base.starCoins ? this.getDynamicConsumablePrice(base.starCoins) : 0,
+        spiritStones: base.spiritStones ? this.getDynamicConsumablePrice(base.spiritStones) : 0,
+        daoYun: base.daoYun ?? 0,
+      };
+    }
+
+    // 基础商品按原价
+    return {
+      starCoins: base.starCoins ?? 0,
+      spiritStones: base.spiritStones ?? 0,
+      daoYun: base.daoYun ?? 0,
+    };
+  }
+
+  /**
+   * 获取限定商品动态价格（§7.3）
+   * - 灵石礼包：价格 = 境界每小时星币收入 × 0.5
+   * - 修炼加速丹：价格 = 境界每小时灵石收入 × 0.3
+   */
+  getDynamicLimitedItemPrice(itemId: string): { starCoins?: number; spiritStones?: number } {
+    const income = this.getRealmHourlyIncome();
+
+    switch (itemId) {
+      case 'daily_spirit_pack':
+        // 灵石礼包：境界每小时星币收入 × 0.5
+        return { starCoins: Math.floor(income.starCoins * 0.5) };
+      case 'daily_cultivation_pill':
+        // 修炼加速丹：境界每小时灵石收入 × 0.3
+        return { spiritStones: Math.max(1, Math.floor(income.spiritStones * 0.3)) };
+      case 'weekly_spirit_box':
+        // 稀有材料箱：略微溢价
+        return { spiritStones: Math.max(2, Math.floor(income.spiritStones * 0.15)) };
+      case 'weekly_device_ticket':
+        // 设备升级券：略低
+        return { spiritStones: Math.max(1, Math.floor(income.spiritStones * 0.08)) };
+      case 'weekly_fragment':
+        // 功法残页：星币购买
+        return { starCoins: Math.floor(income.starCoins * 0.005) };
+      default:
+        return {};
+    }
+  }
+
+  /**
+   * 获取已解锁的商品列表（含动态定价显示价格）
    */
   getAvailableItems(): { category: string; categoryName: string; items: ShopItemConfig[] }[] {
     const result: { category: string; categoryName: string; items: ShopItemConfig[] }[] = [];
@@ -67,7 +166,14 @@ export class ShopSystem implements GameSystem {
         result.push({
           category: catId,
           categoryName: cat.name,
-          items: availableItems,
+          // 返回克隆对象，消耗品替换为动态定价
+          items: availableItems.map(item => {
+            const actualPrice = this.getActualPrice(item);
+            return {
+              ...item,
+              price: actualPrice,
+            };
+          }),
         });
       }
     }
@@ -108,11 +214,12 @@ export class ShopSystem implements GameSystem {
       }
     }
 
-    // 计算总价
+    // 计算总价（使用动态定价）
+    const actualPrice = this.getActualPrice(item);
     const totalCost = {
-      starCoins: (item.price.starCoins ?? 0) * count,
-      spiritStones: (item.price.spiritStones ?? 0) * count,
-      daoYun: (item.price.daoYun ?? 0) * count,
+      starCoins: actualPrice.starCoins * count,
+      spiritStones: actualPrice.spiritStones * count,
+      daoYun: actualPrice.daoYun * count,
     };
 
     // 检查余额
@@ -126,7 +233,7 @@ export class ShopSystem implements GameSystem {
     this.state.currency.daoYun -= totalCost.daoYun;
 
     // 发放物品
-    if (item.type === 'resource' && item.giveItems) {
+    if ((item.type === 'resource' || item.type === 'consumable') && item.giveItems) {
       for (const [giveId, giveAmount] of Object.entries(item.giveItems)) {
         this.addToInventory(giveId, giveId, giveAmount * count);
       }
@@ -267,7 +374,7 @@ export class ShopSystem implements GameSystem {
   }
 
   /**
-   * 获取每周限定商品
+   * 获取每周限定商品（含动态定价 §7.3）
    */
   getWeeklyItems(): Array<{ id: string; name: string; price: number; currency: string; limit: number; bought: number }> {
     const now = new Date();
@@ -283,14 +390,38 @@ export class ShopSystem implements GameSystem {
       this.state.shop.weeklyRefreshedAt = weekStart.getTime();
     }
 
+    // 动态价格（§7.3）
+    const limitedPrices = {
+      weekly_spirit_box: this.getDynamicLimitedItemPrice('weekly_spirit_box'),
+      weekly_device_ticket: this.getDynamicLimitedItemPrice('weekly_device_ticket'),
+      weekly_fragment: this.getDynamicLimitedItemPrice('weekly_fragment'),
+    };
+
     return [
-      { id: 'weekly_spirit_box', name: '稀有材料箱', price: 5, currency: 'spiritStones', limit: 3, bought: weeklyPurchases['weekly_spirit_box'] ?? 0 },
-      { id: 'weekly_device_ticket', name: '设备升级券', price: 3, currency: 'spiritStones', limit: 2, bought: weeklyPurchases['weekly_device_ticket'] ?? 0 },
-      { id: 'weekly_fragment', name: '功法残页', price: 10000, currency: 'starCoins', limit: 5, bought: weeklyPurchases['weekly_fragment'] ?? 0 },
+      {
+        id: 'weekly_spirit_box',
+        name: '稀有材料箱',
+        price: limitedPrices.weekly_spirit_box.spiritStones ?? 5,
+        currency: 'spiritStones',
+        limit: 3,
+        bought: weeklyPurchases['weekly_spirit_box'] ?? 0,
+      },
+      {
+        id: 'weekly_device_ticket',
+        name: '设备升级券',
+        price: limitedPrices.weekly_device_ticket.spiritStones ?? 3,
+        currency: 'spiritStones',
+        limit: 2,
+        bought: weeklyPurchases['weekly_device_ticket'] ?? 0,
+      },
+      {
+        id: 'weekly_fragment',
+        name: '功法残页',
+        price: limitedPrices.weekly_fragment.starCoins ?? 10000,
+        currency: 'starCoins',
+        limit: 5,
+        bought: weeklyPurchases['weekly_fragment'] ?? 0,
+      },
     ];
   }
-
-  beforeSave(): void {}
-  afterLoad(): void {}
-  reset(): void {}
 }

@@ -1,6 +1,8 @@
 ---
 name: dev
 description: 执行开发任务，支持单模块和完整阶段执行
+model: opus
+effort: xhigh
 ---
 
 执行开发任务。

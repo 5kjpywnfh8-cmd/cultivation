@@ -141,6 +141,83 @@
       "description": "通关无尽模式10000层",
       "requiredAchievements": ["endless_10000"],
       "bonus": { "allStatsPct": 0.50 }
+    },
+    {
+      "id": "title_codex_eqp_10",
+      "name": "装备收藏家",
+      "description": "图鉴收集10种装备",
+      "requiredAchievements": [],
+      "bonus": { "defensePct": 0.03 }
+    },
+    {
+      "id": "title_codex_eqp_30",
+      "name": "装备鉴赏师",
+      "description": "图鉴收集30种装备",
+      "requiredAchievements": [],
+      "bonus": { "defensePct": 0.06 }
+    },
+    {
+      "id": "title_codex_eqp_50",
+      "name": "装备百科全书",
+      "description": "图鉴收集50种装备",
+      "requiredAchievements": [],
+      "bonus": { "defensePct": 0.10, "attackPct": 0.05 }
+    },
+    {
+      "id": "title_codex_mon_10",
+      "name": "怪物猎人",
+      "description": "图鉴击败10种怪物",
+      "requiredAchievements": [],
+      "bonus": { "attackPct": 0.03 }
+    },
+    {
+      "id": "title_codex_mon_30",
+      "name": "怪物学者",
+      "description": "图鉴击败30种怪物",
+      "requiredAchievements": [],
+      "bonus": { "attackPct": 0.06 }
+    },
+    {
+      "id": "title_codex_mon_50",
+      "name": "万兽之敌",
+      "description": "图鉴击败50种怪物",
+      "requiredAchievements": [],
+      "bonus": { "attackPct": 0.10, "critRate": 0.03 }
+    },
+    {
+      "id": "title_codex_skl_10",
+      "name": "功法初学者",
+      "description": "图鉴学习10种功法",
+      "requiredAchievements": [],
+      "bonus": { "allStatsPct": 0.03 }
+    },
+    {
+      "id": "title_codex_skl_15",
+      "name": "功法大师",
+      "description": "图鉴学习15种功法",
+      "requiredAchievements": [],
+      "bonus": { "allStatsPct": 0.06 }
+    },
+    {
+      "id": "title_codex_skl_all",
+      "name": "功法宗师",
+      "description": "图鉴学习全部功法",
+      "requiredAchievements": [],
+      "bonus": { "allStatsPct": 0.10 }
+    },
+    {
+      "id": "title_codex_pln_5",
+      "name": "星际探险家",
+      "description": "图鉴探索5颗星球",
+      "requiredAchievements": [],
+      "bonus": { "gatherSpeed": 0.05 }
+    },
+    {
+      "id": "title_codex_pln_all",
+      "name": "星域开拓者",
+      "description": "图鉴探索全部星球",
+      "requiredAchievements": [],
+      "bonus": { "gatherSpeed": 0.15, "starYuanGain": 0.10 }
     }
   ]
 }

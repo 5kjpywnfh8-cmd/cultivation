@@ -10,23 +10,58 @@
  * - status  状态效果（紫色，脉冲上浮）
  * - buff    增益效果（蓝色，上浮）
  * - info    信息提示（灰色，小字上浮）
+ * - combo   连击提示（橙色，弹跳缩放）
  *
- * 动画：每种类型独立关键帧，1.5~2秒后自动移除。
- * 随机水平偏移避免重叠。
+ * 动画：每种类型独立关键帧，1.0~1.8秒后自动移除。
+ * 玩家受伤飘字显示在上方区域，怪物受伤显示在中间区域。
+ * 连击计数器追踪连续命中。
  *
- * 设计参考：05-战斗与Boss系统.md 1.3节状态效果
+ * 设计参考：06-战斗与Boss系统.md
  */
 import { ref, onMounted, onUnmounted } from 'vue';
 import type { EventBus } from '../core/EventBus';
 import { displayValue } from '../utils/ScientificNumber';
 
+// ==================== 类型定义 ====================
+
+type FloatType = 'damage' | 'crit' | 'heal' | 'dodge' | 'status' | 'buff' | 'info' | 'combo';
+
 interface FloatingNumber {
   id: number;
   value: string;
-  type: 'damage' | 'crit' | 'heal' | 'dodge' | 'status' | 'buff' | 'info';
+  type: FloatType;
   x: number;
+  /** 垂直区域：'mid' 中间（怪物伤害），'top' 上方（玩家受伤/治疗） */
+  zone: 'mid' | 'top';
   createdAt: number;
 }
+
+interface CombatDamageData {
+  damage: number;
+  isCrit: boolean;
+  source: string;
+  target: string;
+}
+
+interface HealData {
+  amount: number;
+  target?: string;
+}
+
+interface StatusData {
+  effect: string;
+  target?: string;
+  duration?: number;
+}
+
+interface SkillUsedData {
+  skillId: string;
+  damage: number;
+  isCrit: boolean;
+  effects?: string[];
+}
+
+// ==================== Props ====================
 
 const props = defineProps<{
   events: EventBus;
@@ -38,9 +73,26 @@ const numbers = ref<FloatingNumber[]>([]);
 let nextId = 0;
 const activeTimers = new Set<ReturnType<typeof setTimeout>>();
 
+// ==================== 连击计数 ====================
+
+let comboCount = 0;
+let comboTimer: ReturnType<typeof setTimeout> | null = null;
+const COMBO_TIMEOUT = 2000; // 2秒内无攻击重置连击
+
+function tickCombo() {
+  comboCount++;
+  // 清除旧的重置定时器
+  if (comboTimer) clearTimeout(comboTimer);
+  comboTimer = setTimeout(() => { comboCount = 0; }, COMBO_TIMEOUT);
+  // 每5连击显示一次连击提示
+  if (comboCount > 0 && comboCount % 5 === 0) {
+    spawn(`${comboCount} 连击！`, 'combo', 1200, 'mid');
+  }
+}
+
 // ==================== 类型样式 ====================
 
-const TYPE_STYLES: Record<string, {
+const TYPE_STYLES: Record<FloatType, {
   color: string;
   fontSize: string;
   fontWeight: string;
@@ -104,41 +156,15 @@ const TYPE_STYLES: Record<string, {
     animation: 'float-up',
     duration: '1.2s',
   },
+  combo: {
+    color: '#ff9f43',
+    fontSize: '22px',
+    fontWeight: '800',
+    shadow: '0 0 8px rgba(255,159,67,0.7)',
+    animation: 'combo-pop',
+    duration: '1.2s',
+  },
 };
-
-// ==================== 格式化 ====================
-
-function formatDamage(val: number): string {
-  return displayValue(val);
-}
-
-// ==================== 飘字生成 ====================
-
-function spawn(value: string, type: FloatingNumber['type'], durationMs = 1500) {
-  if (props.visible === false) return;
-
-  const id = ++nextId;
-  // 水平位置：中心区域随机偏移，避免重叠
-  const x = 25 + Math.random() * 50;
-
-  numbers.value.push({ id, value, type, x, createdAt: Date.now() });
-
-  // 限制同屏最多15个飘字，移除最旧的
-  if (numbers.value.length > 15) {
-    const oldest = numbers.value.shift();
-    if (oldest) cleanupTimer(oldest.id);
-  }
-
-  const t = setTimeout(() => {
-    numbers.value = numbers.value.filter(n => n.id !== id);
-    activeTimers.delete(t);
-  }, durationMs);
-  activeTimers.add(t);
-}
-
-function cleanupTimer(_id: number) {
-  // 定时器会在 callback 中自行清理
-}
 
 // ==================== 状态效果名称映射 ====================
 
@@ -163,50 +189,81 @@ const STATUS_NAMES: Record<string, string> = {
   healBoost: '回复增强',
 };
 
+// ==================== 飘字生成 ====================
+
+function spawn(
+  value: string,
+  type: FloatType,
+  durationMs = 1500,
+  zone: 'mid' | 'top' = 'mid',
+) {
+  if (props.visible === false) return;
+
+  const id = ++nextId;
+  // 水平位置：中心区域随机偏移，避免重叠
+  const x = 25 + Math.random() * 50;
+
+  numbers.value.push({ id, value, type, x, zone, createdAt: Date.now() });
+
+  // 限制同屏最多15个飘字，移除最旧的
+  if (numbers.value.length > 15) {
+    numbers.value.shift();
+  }
+
+  const t = setTimeout(() => {
+    numbers.value = numbers.value.filter(n => n.id !== id);
+    activeTimers.delete(t);
+  }, durationMs);
+  activeTimers.add(t);
+}
+
 // ==================== 事件监听 ====================
 
 function onDamage(data: unknown) {
-  const d = data as { damage: number; isCrit: boolean; source: string; target: string };
-  // 只显示对怪物的伤害（target !== 'player'）
-  // 玩家受到的伤害在血条变化中已体现，不重复飘字
-  if (d.target === 'player') return;
+  const d = data as CombatDamageData;
 
-  const prefix = d.isCrit ? '' : '';
-  const value = `${prefix}${formatDamage(d.damage)}`;
-  spawn(value, d.isCrit ? 'crit' : 'damage', d.isCrit ? 1800 : 1200);
+  if (d.target === 'player') {
+    // 玩家受伤：显示在上方区域，半透明显著区分
+    const value = displayValue(d.damage);
+    spawn(value, d.isCrit ? 'crit' : 'damage', d.isCrit ? 1800 : 1200, 'top');
+    return;
+  }
+
+  // 对怪物的伤害：显示在中间区域
+  const value = displayValue(d.damage);
+  spawn(value, d.isCrit ? 'crit' : 'damage', d.isCrit ? 1800 : 1200, 'mid');
+  tickCombo();
 }
 
 function onDodge(_data: unknown) {
-  spawn('闪避', 'dodge', 1000);
+  // 玩家闪避怪物攻击
+  spawn('闪避', 'dodge', 1000, 'mid');
 }
 
 function onHeal(data: unknown) {
-  const d = data as { amount: number; target?: string };
-  spawn(`+${formatAmount(d.amount)}`, 'heal', 1500);
+  const d = data as HealData;
+  const value = `+${displayValue(d.amount)}`;
+  spawn(value, 'heal', 1500, 'top');
 }
 
 function onStatusEffect(data: unknown) {
-  const d = data as { effect: string; target?: string; duration?: number };
+  const d = data as StatusData;
   const name = STATUS_NAMES[d.effect] ?? d.effect;
-  spawn(name, 'status', 1800);
+  spawn(name, 'status', 1800, 'mid');
 }
 
 function onSkillUsed(data: unknown) {
-  const d = data as { skillId: string; damage: number; isCrit: boolean; effects?: string[] };
-  // 技能伤害已经在 combat:damage 中处理
+  const d = data as SkillUsedData;
+  // 技能伤害已在 onDamage 中处理
   // 这里只处理技能附带的效果提示
   if (d.effects && d.effects.length > 0) {
     for (const eff of d.effects) {
       const parts = eff.split(':');
       const effectName = parts[0]?.trim() ?? eff;
       const label = STATUS_NAMES[effectName] ?? effectName;
-      spawn(label, 'buff', 1500);
+      spawn(label, 'buff', 1500, 'mid');
     }
   }
-}
-
-function formatAmount(val: number): string {
-  return displayValue(val);
 }
 
 // ==================== 生命周期 ====================
@@ -229,6 +286,7 @@ onUnmounted(() => {
   // 清理所有定时器
   for (const t of activeTimers) clearTimeout(t);
   activeTimers.clear();
+  if (comboTimer) clearTimeout(comboTimer);
 });
 </script>
 
@@ -239,7 +297,7 @@ onUnmounted(() => {
         v-for="num in numbers"
         :key="num.id"
         class="damage-number"
-        :class="`type-${num.type}`"
+        :class="[`type-${num.type}`, `zone-${num.zone}`]"
         :style="{
           left: num.x + '%',
           color: TYPE_STYLES[num.type]?.color ?? '#fff',
@@ -267,12 +325,21 @@ onUnmounted(() => {
 
 .damage-number {
   position: absolute;
-  bottom: 40%;
   white-space: nowrap;
   pointer-events: none;
   will-change: transform, opacity;
   animation-fill-mode: forwards;
   animation-timing-function: ease-out;
+}
+
+/* 区域定位 */
+.damage-number.zone-mid {
+  bottom: 40%;
+}
+
+.damage-number.zone-top {
+  bottom: 72%;
+  opacity: 0.85;
 }
 
 /* 普通伤害：上浮淡出 */
@@ -376,9 +443,38 @@ onUnmounted(() => {
   }
 }
 
+/* 连击：弹跳缩放 */
+@keyframes combo-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.25);
+  }
+  35% {
+    transform: translateY(-20px) scale(1.05);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-35px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-60px) scale(0.9);
+  }
+}
+
 /* 暴击额外样式 */
 .type-crit {
   letter-spacing: 1px;
+}
+
+/* 连击额外样式 */
+.type-combo {
+  letter-spacing: 2px;
+  text-transform: uppercase;
 }
 
 /* TransitionGroup 淡出（与动画结束同步） */

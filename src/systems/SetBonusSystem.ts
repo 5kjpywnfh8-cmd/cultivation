@@ -48,7 +48,7 @@ const SET_BONUSES: Record<string, SetBonusConfig> = {
     pieces: {
       2: { atkPct: 0.15, defPct: 0.15 },
       4: { hpPct: 0.30, critDmg: 0.15, penetration: 0.05 },
-      6: { allStatsPct: 0.20, starYuanGain: 0.20 },
+      6: { allStatsPct: 0.20, starYuanGain: 0.20, undeadDmg: 0.20 },
     },
   },
   tianjing: {
@@ -57,7 +57,7 @@ const SET_BONUSES: Record<string, SetBonusConfig> = {
     pieces: {
       2: { atkPct: 0.18, defPct: 0.18 },
       4: { hpPct: 0.35, critRate: 0.05, critDmg: 0.20 },
-      6: { allStatsPct: 0.25, starYuanGain: 0.25, cdr: 0.10 },
+      6: { allStatsPct: 0.25, starYuanGain: 0.25, cdr: 0.10, thunderDmg: 0.30 },
     },
   },
   hundun: {

@@ -1,9 +1,14 @@
 ---
 name: implement
 description: 根据设计文档实现游戏系统
+model: opus
+effort: xhigh
 ---
 
 根据设计文档实现游戏系统。
+
+【模型选择】
+本任务需要理解设计文档并编写代码，使用 opus 模型执行。
 
 【参数】
 - 设计文档路径：如"04-装备系统.md"

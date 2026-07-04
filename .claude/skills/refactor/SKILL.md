@@ -1,7 +1,10 @@
 ---
 name: refactor
 description: 重构代码，优化结构和性能
+model: fable
+effort: xhigh
 ---
+
 
 重构代码，优化结构和性能。
 

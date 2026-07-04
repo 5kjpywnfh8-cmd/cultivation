@@ -1,6 +1,8 @@
 ---
 name: status
 description: 查询项目完成度和开发状态
+model: sonnet
+effort: xhigh
 ---
 
 查询项目完成度和开发状态。

@@ -30,6 +30,7 @@ const steps = computed(() => props.tutorialSystem.steps);
 
 const highlightStyle = ref<Record<string, string>>({});
 const bubbleStyle = ref<Record<string, string>>({});
+const hintStyle = ref<Record<string, string>>({});
 const bubbleArrowClass = ref('');
 const isPositioned = ref(false);
 
@@ -63,6 +64,7 @@ function tryAutoNavigate(target: string) {
 function updatePositions() {
   if (!currentStep.value || isCompleted.value) {
     highlightStyle.value = { display: 'none' };
+    hintStyle.value = { display: 'none' };
     isPositioned.value = false;
     return;
   }
@@ -70,6 +72,7 @@ function updatePositions() {
   const target = currentStep.value.target;
   if (!target) {
     highlightStyle.value = { display: 'none' };
+    hintStyle.value = { display: 'none' };
     isPositioned.value = false;
     return;
   }
@@ -78,6 +81,7 @@ function updatePositions() {
     const el = document.querySelector(target);
     if (!el) {
       highlightStyle.value = { display: 'none' };
+      hintStyle.value = { display: 'none' };
       isPositioned.value = false;
       tryAutoNavigate(target);
       return;
@@ -91,7 +95,7 @@ function updatePositions() {
     const bubbleHeight = 220;
     const padding = 12;
 
-    // 高亮框 + 遮罩层
+    // 高亮框 + 遮罩层（脉冲发光动画）
     highlightStyle.value = {
       position: 'fixed',
       left: `${rect.left - gap}px`,
@@ -103,7 +107,8 @@ function updatePositions() {
       boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 12px rgba(100, 255, 218, 0.4)',
       pointerEvents: 'none',
       zIndex: '999',
-      transition: 'all 0.3s ease',
+      transition: 'left 0.3s ease, top 0.3s ease, width 0.3s ease, height 0.3s ease',
+      animation: 'highlight-pulse 1.8s ease-in-out infinite',
     };
 
     // 智能定位气泡
@@ -138,6 +143,21 @@ function updatePositions() {
       width: `${bubbleWidth}px`,
       zIndex: '1001',
     };
+
+    // 半透明提示框定位（紧贴高亮区域下方）
+    if (currentStep.value?.hint) {
+      const hintTop = rect.bottom + gap + 8;
+      const hintLeft = rect.left + rect.width / 2 - 140;
+      const clampedLeft = Math.max(padding, Math.min(hintLeft, window.innerWidth - 280 - padding));
+      hintStyle.value = {
+        position: 'fixed',
+        left: `${clampedLeft}px`,
+        top: `${hintTop}px`,
+        zIndex: '1000',
+      };
+    } else {
+      hintStyle.value = { display: 'none' };
+    }
   });
 }
 
@@ -146,6 +166,7 @@ watch(currentStep, updatePositions, { immediate: true });
 watch(isCompleted, (val) => {
   if (val) {
     highlightStyle.value = { display: 'none' };
+    hintStyle.value = { display: 'none' };
     isPositioned.value = false;
   }
 });
@@ -173,8 +194,20 @@ function isStepDone(index: number): boolean {
 </script>
 
 <template>
-  <!-- 高亮遮罩框 -->
-  <div v-if="!isCompleted && currentStep" :style="highlightStyle"></div>
+  <!-- 高亮遮罩框（脉冲发光） -->
+  <div v-if="!isCompleted && currentStep" class="tutorial-highlight" :style="highlightStyle"></div>
+
+  <!-- 半透明提示框（紧贴目标元素） -->
+  <Transition name="hint">
+    <div
+      v-if="!isCompleted && currentStep?.hint && isPositioned"
+      class="tutorial-hint-box"
+      :style="hintStyle"
+    >
+      <span class="hint-icon">💡</span>
+      <span class="hint-text">{{ currentStep.hint }}</span>
+    </div>
+  </Transition>
 
   <!-- 引导气泡（单实例，根据是否有定位切换样式） -->
   <Transition name="tutorial">
@@ -230,6 +263,26 @@ function isStepDone(index: number): boolean {
 </template>
 
 <style scoped>
+/* ===== 高亮脉冲动画 ===== */
+@keyframes highlight-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 9999px rgba(0, 0, 0, 0.45),
+      0 0 12px rgba(100, 255, 218, 0.4),
+      inset 0 0 8px rgba(100, 255, 218, 0.15);
+    border-color: #64ffda;
+  }
+  50% {
+    box-shadow:
+      0 0 0 9999px rgba(0, 0, 0, 0.45),
+      0 0 24px rgba(100, 255, 218, 0.7),
+      0 0 48px rgba(100, 255, 218, 0.3),
+      inset 0 0 12px rgba(100, 255, 218, 0.25);
+    border-color: #8fffdb;
+  }
+}
+
+/* ===== 引导气泡 ===== */
 .tutorial-bubble {
   background: var(--bg-card);
   border: 2px solid var(--accent-primary, #64ffda);
@@ -248,29 +301,53 @@ function isStepDone(index: number): boolean {
   max-width: 480px;
 }
 
-/* 气泡箭头 */
+/* ===== 气泡箭头（双层：外框+内填充） ===== */
 .tutorial-bubble.arrow-top::before {
   content: '';
   position: absolute;
-  top: -8px;
+  top: -10px;
   left: 24px;
   width: 0;
   height: 0;
-  border-left: 8px solid transparent;
-  border-right: 8px solid transparent;
-  border-bottom: 8px solid var(--accent-primary, #64ffda);
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-bottom: 10px solid var(--accent-primary, #64ffda);
+}
+
+.tutorial-bubble.arrow-top::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 27px;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid var(--bg-card);
 }
 
 .tutorial-bubble.arrow-bottom::before {
   content: '';
   position: absolute;
-  bottom: -8px;
+  bottom: -10px;
   left: 24px;
   width: 0;
   height: 0;
-  border-left: 8px solid transparent;
-  border-right: 8px solid transparent;
-  border-top: 8px solid var(--accent-primary, #64ffda);
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 10px solid var(--accent-primary, #64ffda);
+}
+
+.tutorial-bubble.arrow-bottom::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: 27px;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 7px solid var(--bg-card);
 }
 
 .tutorial-header {
@@ -447,5 +524,50 @@ function isStepDone(index: number): boolean {
 
 .tutorial-center.tutorial-leave-to {
   transform: translateX(-50%) translateY(6px);
+}
+
+/* ===== 半透明提示框 ===== */
+.tutorial-hint-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 8px 14px;
+  background: rgba(20, 20, 40, 0.8);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(100, 255, 218, 0.25);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.hint-icon {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.hint-text {
+  font-size: 12px;
+  color: rgba(100, 255, 218, 0.85);
+  line-height: 1.5;
+}
+
+/* 提示框过渡 */
+.hint-enter-active {
+  transition: all 0.3s ease;
+}
+
+.hint-leave-active {
+  transition: all 0.2s ease;
+}
+
+.hint-enter-from {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.hint-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
 }
 </style>

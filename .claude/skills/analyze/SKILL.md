@@ -1,6 +1,8 @@
 ---
 name: analyze
 description: 分析代码结构、设计文档或对比同级别游戏
+model: fable
+effort: xhigh
 ---
 
 分析代码结构、设计文档或对比同级别游戏。

@@ -15,6 +15,7 @@ function getPlanetUnlockLevel(planetId: PlanetId): number {
     origin: 0, xuantie: 3, lingzhi: 1, youming: 21,
     tianjing: 31, huoshan: 21, bingfeng: 31,
     hundun: 41, fukong: 41, shenyuan: 41,
+    shenyu: 41, xuming: 41,
   };
   return map[planetId] ?? 999;
 }
@@ -32,11 +33,15 @@ export class AdminSystem {
   private state: PlayerState;
   private shopConfig: any;
   private monsterData: any;
+  private equipTemplates: any;
+  private setBonuses: any;
 
-  constructor(state: PlayerState, shopConfig?: any, monsterData?: any) {
+  constructor(state: PlayerState, shopConfig?: any, monsterData?: any, equipTemplates?: any, setBonuses?: any) {
     this.state = state;
     this.shopConfig = shopConfig;
     this.monsterData = monsterData;
+    this.equipTemplates = equipTemplates;
+    this.setBonuses = setBonuses;
   }
 
   /**
@@ -386,7 +391,13 @@ export class AdminSystem {
           if (!this.shopConfig || !this.monsterData) {
             return '错误：未加载商店或怪物配置数据';
           }
-          const checker = new BalanceCheckSystem(this.shopConfig, this.monsterData);
+          // 合并额外配置数据
+          const enrichedShopConfig = {
+            ...this.shopConfig,
+            _equipTemplates: this.equipTemplates?.templates ?? {},
+            _setBonuses: this.setBonuses?.setBonuses ?? {},
+          };
+          const checker = new BalanceCheckSystem(enrichedShopConfig, this.monsterData);
           const report = checker.generateReport();
           console.log(report);
           const results = checker.runAllChecks();
@@ -404,7 +415,12 @@ export class AdminSystem {
           if (!this.shopConfig || !this.monsterData) {
             return '错误：未加载商店或怪物配置数据';
           }
-          const checker = new BalanceCheckSystem(this.shopConfig, this.monsterData);
+          const enrichedShopConfig = {
+            ...this.shopConfig,
+            _equipTemplates: this.equipTemplates?.templates ?? {},
+            _setBonuses: this.setBonuses?.setBonuses ?? {},
+          };
+          const checker = new BalanceCheckSystem(enrichedShopConfig, this.monsterData);
           const results = checker.runAllChecks();
           console.log('[Admin] 经济平衡校验JSON:', JSON.stringify(results, null, 2));
           return `已输出${results.length}条校验结果到控制台`;

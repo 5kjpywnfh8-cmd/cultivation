@@ -1,0 +1,97 @@
+{
+  "_comment": "星系配置表 - 数据源：02-星球与资源系统.md 0.2节",
+  "version": 1,
+  "starSystems": {
+    "origin_system": {
+      "id": "origin_system",
+      "name": "凡人星系",
+      "alias": "起源星系",
+      "description": "母星所在星系，环境温和，资源丰富但品质较低。修士在此学习基础采集、制造与战斗，为踏入深空做准备。",
+      "planets": ["origin", "xuantie", "lingzhi"],
+      "unlockCondition": null,
+      "theme": "新手区域",
+      "lore": "凡人星系是修真文明的摇篮，三颗星球各具特色：起源星温和宜居，玄铁星矿脉纵横，灵植星灵气浓郁。传说星系深处还隐藏着远古遗迹……"
+    },
+    "dark_system": {
+      "id": "dark_system",
+      "name": "幽暗星系",
+      "description": "阴气弥漫的星系，亡灵与幽魂游荡其间。金丹期以上的修士方可踏足。",
+      "planets": ["youming", "tianjing"],
+      "unlockCondition": { "realm": "金丹" },
+      "theme": "冥界/雷电",
+      "lore": "幽暗星系笼罩在永恒的暮色中，幽冥星的亡灵与天晶星的雷霆形成诡异的共存。"
+    },
+    "chaos_system": {
+      "id": "chaos_system",
+      "name": "混沌星系",
+      "description": "空间扭曲的神秘星系，资源随机刷新，化神期修士的试炼之地。",
+      "planets": ["hundun"],
+      "unlockCondition": { "realm": "化神" },
+      "theme": "混沌/虚空",
+      "lore": "混沌星系的空间法则不稳定，每次探索都可能遇到不同的地形与资源分布。"
+    },
+    "inferno_system": {
+      "id": "inferno_system",
+      "name": "炎狱星系",
+      "description": "熔岩地狱般的星系，高温环境锻造出最坚韧的矿石。",
+      "planets": ["huoshan"],
+      "unlockCondition": { "realm": "金丹" },
+      "theme": "火焰/熔岩",
+      "lore": "炎狱星系的火山星地表遍布熔岩河流，唯有金丹期修士的灵力护体方能抵御高温。"
+    },
+    "frost_system": {
+      "id": "frost_system",
+      "name": "极寒星系",
+      "description": "永恒冰封的星系，极寒中孕育着最纯净的冰属性材料。",
+      "planets": ["bingfeng"],
+      "unlockCondition": { "realm": "元婴" },
+      "theme": "冰霜/寒冰",
+      "lore": "极寒星系的温度低至灵力冻结的临界点，元婴期修士方可在此长期驻留。"
+    },
+    "celestial_system": {
+      "id": "celestial_system",
+      "name": "天域星系",
+      "description": "浮空群岛组成的星系，云海之上蕴藏着风属性珍稀资源。",
+      "planets": ["fukong"],
+      "unlockCondition": { "realm": "化神" },
+      "theme": "天空/风",
+      "lore": "天域星系的浮空星由无数悬浮岛屿组成，云海中偶尔涌现天空之水。"
+    },
+    "abyss_system": {
+      "id": "abyss_system",
+      "name": "深渊星系",
+      "description": "虚空深渊，空间崩塌之地。化神期修士的终极试炼场。",
+      "planets": ["shenyuan"],
+      "unlockCondition": { "realm": "化神" },
+      "theme": "虚空/深渊",
+      "lore": "深渊星系是宇宙的伤疤，虚空裂缝中涌出的混沌之力足以吞噬一切。"
+    },
+    "immortal_system": {
+      "id": "immortal_system",
+      "name": "仙界星系",
+      "description": "飞升后的最高难度星系，神圣、混沌、虚空三种法则交织，产出终局装备的关键材料。",
+      "planets": ["shenyuan", "shenyu", "xuming"],
+      "unlockCondition": { "realm": "渡劫", "level": 1 },
+      "theme": "神圣/混沌/虚空",
+      "lore": "仙界星系是修真文明的终点，深渊星的混沌本源、神域星的神圣秩序、虚明星的万物本源，三者合一方可触及大道。"
+    }
+  },
+  "_planetDetails": {
+    "_comment": "凡人星系三颗星球的独特定位说明",
+    "origin": {
+      "role": "新手教程星球",
+      "uniqueFeature": "环境温和，5种基础资源均衡分布，无Boss，无入侵",
+      "designIntent": "让玩家熟悉采集、制造、建造等核心玩法"
+    },
+    "xuantie": {
+      "role": "矿产专精星球",
+      "uniqueFeature": "精铁为独有特殊矿，矿脉占比高(25%)，无灵田",
+      "designIntent": "引导玩家体验矿机建造、熔炼加工、防御Boss入侵的循环"
+    },
+    "lingzhi": {
+      "role": "灵植专精星球",
+      "uniqueFeature": "孢子和生命露水为独有资源，灵田占比高(25%)，降雨天气触发稀有资源",
+      "designIntent": "引导玩家体验灵田种植、蒸馏提纯、天气系统的交互"
+    }
+  }
+}

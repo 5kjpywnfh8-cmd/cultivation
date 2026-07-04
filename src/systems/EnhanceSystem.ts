@@ -15,6 +15,7 @@ import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState } from '../core/GameState';
 import type { AffixSystem } from './AffixSystem';
+import type { EventSystem } from './EventSystem';
 
 /** 强化配置 */
 interface EnhanceConfig {
@@ -54,12 +55,20 @@ export class EnhanceSystem implements GameSystem {
   private events: EventBus;
   private config: EnhanceConfig;
   private affixSystem: AffixSystem | null = null;
+  private eventSystem: EventSystem | null = null;
 
   constructor(state: PlayerState, events: EventBus, config: EnhanceConfig, affixSystem?: AffixSystem) {
     this.state = state;
     this.events = events;
     this.affixSystem = affixSystem ?? null;
     this.config = config;
+  }
+
+  /**
+   * 设置事件系统引用（用于查询强化成功率事件加成）
+   */
+  setEventSystem(eventSystem: EventSystem): void {
+    this.eventSystem = eventSystem;
   }
 
   update(_dt: number): void {}
@@ -208,13 +217,16 @@ export class EnhanceSystem implements GameSystem {
   }
 
   /**
-   * 获取强化成功率
+   * 获取强化成功率（含事件加成）
    *
-   * 公式：max(5%, 100% - level × 0.5%)
+   * 基础公式：max(5%, 100% - level × 0.5%)
+   * 事件加成：来自事件系统的 enhance_success_rate buff
    */
   getSuccessRate(level: number): number {
     const { baseRate, decreasePerLevel, minRate } = this.config.successRateFormula;
-    return Math.max(minRate, baseRate - level * decreasePerLevel);
+    const baseRateValue = Math.max(minRate, baseRate - level * decreasePerLevel);
+    const eventBonus = this.eventSystem?.getEnhanceBonusRate() ?? 0;
+    return Math.min(1.0, baseRateValue + eventBonus);
   }
 
   /**

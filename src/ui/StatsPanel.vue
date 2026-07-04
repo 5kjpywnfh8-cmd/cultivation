@@ -47,7 +47,12 @@ interface GameStats {
 const props = defineProps<{
   stats: GameStats;
   endlessHighestFloor?: number;
+  endlessScore?: number;
+  endlessTalentPoints?: number;
+  endlessSpentTalentPoints?: number;
+  endlessUnlockedSkills?: number;
   achievementProgress?: { completed: number; total: number };
+  achievementPoints?: number;
 }>();
 
 const emit = defineEmits<{

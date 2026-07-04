@@ -108,12 +108,12 @@ export interface Device {
 // ==================== 星球系统 ====================
 
 /** 天气类型 */
-export type WeatherType = 'normal' | 'rain' | 'thunderstorm' | 'spatialRift' | 'eruption' | 'blizzard' | 'cloudSea' | 'voidRift';
+export type WeatherType = 'normal' | 'rain' | 'thunderstorm' | 'spatialRift' | 'eruption' | 'blizzard' | 'cloudSea' | 'voidRift' | 'divineDescent' | 'xumingShift';
 
 export type PlanetId =
   | 'origin' | 'xuantie' | 'lingzhi' | 'youming'
   | 'tianjing' | 'huoshan' | 'bingfeng' | 'hundun'
-  | 'fukong' | 'shenyuan';
+  | 'fukong' | 'shenyuan' | 'shenyu' | 'xuming';
 
 export interface FarmPlot {
   plotId: number;
@@ -181,6 +181,8 @@ export interface InventoryItem {
     | 'seed' | 'fragment';
   quantity: number;
   maxStack: number;
+  /** 限时物品过期时间戳 */
+  expiresAt?: number;
 }
 
 export interface Inventory {
@@ -288,6 +290,7 @@ export interface CycleState {
   bossHpMultiplier: number;
   dropMultiplier: number;
   starYuanMultiplier: number;
+  resourceMultiplier: number;
   endlessUnlocked: boolean;
   inheritance: CycleInheritance | null;
 }
@@ -364,6 +367,8 @@ export interface CodexState {
   setProgress: Record<string, number>;
   defeatedBosses: string[];
   exploredAreas: string[];
+  learnedSkills: string[];
+  discoveredPlanets: string[];
 }
 
 // ==================== 天气 ====================
@@ -429,6 +434,12 @@ export interface GameStats {
   totalAreasExplored: number;
   areasExploredPerPlanet: Record<string, number>;
   thunderSkillUses: number;
+  /** 已开启宝箱数量 */
+  chestsOpened: number;
+  /** 已发现远古遗迹数量 */
+  ancientRuinsFound: number;
+  /** 已发现隐藏区域数量 */
+  hiddenAreasFound: number;
 }
 
 // ==================== 设置 ====================
@@ -443,6 +454,51 @@ export interface PlayerSettings {
   autoBossChallenge: boolean;
   hpPotionThreshold: number;
   autoUseBuffs: boolean;
+}
+
+// ==================== 游戏配置 ====================
+
+/** 死亡惩罚类型 */
+export type DeathPenalty = 'none' | 'normal' | 'hardcore';
+
+/** 游戏难度模式 */
+export type DifficultyMode = 'casual' | 'normal' | 'survival' | 'hardcore' | 'sandbox';
+
+/** 游戏配置（持久化到存档） */
+export interface GameConfig {
+  /** 当前难度模式 */
+  mode: DifficultyMode;
+  // === 创建时锁定字段 ===
+  /** 资源产出倍率 */
+  resourceMultiplier: number;
+  /** 离线收益倍率 */
+  offlineMultiplier: number;
+  /** 掉落率倍率 */
+  dropRateMultiplier: number;
+  /** 死亡惩罚 */
+  deathPenalty: DeathPenalty;
+  /** 成就倍率 */
+  achievementMultiplier: number;
+  // === 游戏内可调字段 ===
+  /** 怪物属性倍率 */
+  monsterMultiplier: number;
+  /** 建造消耗倍率 */
+  buildCostMultiplier: number;
+  /** 探索速度倍率 */
+  exploreSpeedMultiplier: number;
+  /** 事件触发率倍率 */
+  eventChanceMultiplier: number;
+  /** 商人出现率倍率 */
+  merchantAppearanceRate: number;
+  /** 自动战斗 */
+  autoCombatEnabled: boolean;
+  /** 战斗速度 */
+  combatSpeed: number;
+  /** 离线效率（0-1，与offlineMultiplier协同） */
+  offlineEfficiency: number;
+  // === 元数据 ===
+  /** 配置是否已锁定（创建存档后锁定核心配置） */
+  locked: boolean;
 }
 
 // ==================== PlayerState 顶层结构 ====================
@@ -541,15 +597,39 @@ export interface PlayerState {
       width: number;
       height: number;
       seed: number;
+      quality: string;
+      hasBoss: boolean;
     }>;
     explorePoints: number;
     nextAutoDiscoverAt: number;
     lastExplorePointRegen: number;
+    /** 探索进度（100/500/1000里程碑） */
+    exploreProgress: number;
+    /** 已领取的里程碑进度值 */
+    milestoneRewardsClaimed: number[];
+    /** 藏宝图数量 */
+    treasureMapCount: number;
   };
+
+  // 地图系统持久化（由 MapSystem beforeSave/afterLoad 管理）
+  _buildings?: Record<string, unknown>;
+  _maps?: Record<string, unknown[][]>;
+  _playerPositions?: Record<string, { x: number; y: number }>;
+  _unlockedTeleports?: Record<string, string[]>;
+  _actionPoints?: number;
+  _lastAutoProductionAt?: number;
+  _lastWeatherDamageAt?: number;
+  _totalBuildsCompleted?: number;
+  _hiddenAreas?: Record<string, unknown[]>;
+  _chests?: Record<string, unknown>;
+  _ancientRuins?: Record<string, unknown>;
+  _nestDefeatCounts?: Record<string, number>;
 
   // 其他
   stats_log: GameStats;
   settings: PlayerSettings;
+  /** 游戏配置（难度模式、倍率等） */
+  gameConfig: GameConfig;
 }
 
 // ==================== 默认值工厂 ====================
@@ -675,6 +755,16 @@ export function createNewPlayerState(): PlayerState {
         chaos_origin:  { current: 5000, max: 5000, regenRate: 0 },
         void_essence:  { current: 3000, max: 3000, regenRate: 0 },
       }),
+      shenyu: createDefaultPlanet('shenyu', '神域星', false, {
+        divine_crystal:  { current: 8000, max: 8000, regenRate: 0 },
+        sacred_essence:  { current: 5000, max: 5000, regenRate: 0 },
+        divine_spark:    { current: 2000, max: 2000, regenRate: 0 },
+      }),
+      xuming: createDefaultPlanet('xuming', '虚明星', false, {
+        xuming_stone:   { current: 6000, max: 6000, regenRate: 0 },
+        origin_power:   { current: 4000, max: 4000, regenRate: 0 },
+        xuming_light:   { current: 1500, max: 1500, regenRate: 0 },
+      }),
     },
 
     starShip: {
@@ -691,6 +781,7 @@ export function createNewPlayerState(): PlayerState {
       collectedEquipments: [], collectedMaterials: [],
       completedSets: [], setProgress: {},
       defeatedBosses: [], exploredAreas: [],
+      learnedSkills: [], discoveredPlanets: [],
     },
 
     weather: {
@@ -698,11 +789,13 @@ export function createNewPlayerState(): PlayerState {
         origin: 'normal', xuantie: 'normal', lingzhi: 'normal', youming: 'normal',
         tianjing: 'normal', huoshan: 'normal', bingfeng: 'normal',
         hundun: 'normal', fukong: 'normal', shenyuan: 'normal',
+        shenyu: 'normal', xuming: 'normal',
       },
       weatherRemaining: {
         origin: 0, xuantie: 0, lingzhi: 0, youming: 0,
         tianjing: 0, huoshan: 0, bingfeng: 0,
         hundun: 0, fukong: 0, shenyuan: 0,
+        shenyu: 0, xuming: 0,
       },
       nextWeatherEventAt: now + 300000,
       specialWeatherGatherCount: 0,
@@ -743,7 +836,7 @@ export function createNewPlayerState(): PlayerState {
     cycle: {
       currentCycle: 1, monsterMultiplier: 1.0, monsterHpMultiplier: 1.0,
       bossAttackMultiplier: 1.0, bossDefenseMultiplier: 1.0, bossHpMultiplier: 1.0,
-      dropMultiplier: 1.0, starYuanMultiplier: 1.0,
+      dropMultiplier: 1.0, starYuanMultiplier: 1.0, resourceMultiplier: 1,
       endlessUnlocked: false, inheritance: null,
     },
     endless: {
@@ -772,6 +865,7 @@ export function createNewPlayerState(): PlayerState {
       killByType: {}, noHitBossKills: 0, speedKillBoss: 0, fastestDungeonClear: 999999,
       uniqueEquipmentsCollected: 0, qualityEquipments: {}, setsCompleted: 0, uniqueMaterialsCollected: 0,
       totalAreasExplored: 0, areasExploredPerPlanet: {}, thunderSkillUses: 0,
+      chestsOpened: 0, ancientRuinsFound: 0, hiddenAreasFound: 0,
       gameCompleted: false,
     },
 
@@ -780,6 +874,24 @@ export function createNewPlayerState(): PlayerState {
       sfxVolume: 0.8, bgmVolume: 0.5, offlineNotify: true,
       combatSpeed: 1, autoBossChallenge: false,
       hpPotionThreshold: 0.5, autoUseBuffs: true,
+    },
+
+    gameConfig: {
+      mode: 'normal',
+      resourceMultiplier: 1.0,
+      offlineMultiplier: 0.5,
+      dropRateMultiplier: 1.0,
+      deathPenalty: 'normal',
+      achievementMultiplier: 1.0,
+      monsterMultiplier: 1.0,
+      buildCostMultiplier: 1.0,
+      exploreSpeedMultiplier: 1.0,
+      eventChanceMultiplier: 1.0,
+      merchantAppearanceRate: 1.0,
+      autoCombatEnabled: true,
+      combatSpeed: 1,
+      offlineEfficiency: 0.5,
+      locked: false,
     },
   };
 }

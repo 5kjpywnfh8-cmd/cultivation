@@ -1,6 +1,8 @@
 ---
 name: fix
 description: 修复已知问题，支持单个问题和批量修复
+model: opus
+effort: xhigh
 ---
 
 修复代码中的问题。

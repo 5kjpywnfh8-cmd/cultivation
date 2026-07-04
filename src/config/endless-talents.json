@@ -103,7 +103,7 @@
     },
     {
       "id": "sup_1",
-      "name": "采集强化",
+      "name": "采集速度",
       "description": "采集速度+{value}%",
       "branch": "support",
       "maxLevel": 30,
@@ -114,7 +114,7 @@
     },
     {
       "id": "sup_2",
-      "name": "生产强化",
+      "name": "生产速度",
       "description": "生产速度+{value}%",
       "branch": "support",
       "maxLevel": 30,
@@ -125,7 +125,7 @@
     },
     {
       "id": "sup_3",
-      "name": "星元强化",
+      "name": "星元获取",
       "description": "星元获取+{value}%",
       "branch": "support",
       "maxLevel": 30,
@@ -136,8 +136,8 @@
     },
     {
       "id": "sup_4",
-      "name": "掉落强化",
-      "description": "掉落率+{value}%",
+      "name": "掉率提升",
+      "description": "掉率+{value}%",
       "branch": "support",
       "maxLevel": 25,
       "costPerLevel": 8,
@@ -147,7 +147,7 @@
     },
     {
       "id": "sup_5",
-      "name": "星币强化",
+      "name": "星币获取",
       "description": "星币获取+{value}%",
       "branch": "support",
       "maxLevel": 30,

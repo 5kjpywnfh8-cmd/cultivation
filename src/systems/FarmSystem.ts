@@ -15,7 +15,7 @@ import type { PlayerState, FarmPlot } from '../core/GameState';
 import { addToInventory, removeFromInventory } from '../utils/inventory';
 
 /** 种子配置 */
-interface SeedConfig {
+export interface SeedConfig {
   id: string;
   name: string;
   growTime: number;  // 生长周期（秒）

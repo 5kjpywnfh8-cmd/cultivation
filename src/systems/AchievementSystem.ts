@@ -213,6 +213,12 @@ export class AchievementSystem implements GameSystem {
         // 检查是否完成（金阶段）
         if (newStage === 3) {
           achievement.completed = true;
+          // 自动取消已完成成就的追踪
+          if (this.trackedIds.has(id)) {
+            this.trackedIds.delete(id);
+            this.lastTrackedProgress.delete(id);
+            this.lastTrackedStage.delete(id);
+          }
           this.events.emit('achievement:completed', { achievementId: id });
           this.checkTitleUnlocks();
         }
@@ -530,6 +536,7 @@ export class AchievementSystem implements GameSystem {
     }
     this.state._titles = savedTitles;
     this.state._equippedTitle = this.equippedTitleId;
+    this.state._trackedAchievementIds = Array.from(this.trackedIds);
   }
 
   /**
@@ -560,12 +567,29 @@ export class AchievementSystem implements GameSystem {
     }
 
     this.equippedTitleId = this.state._equippedTitle ?? null;
+
+    // 恢复追踪列表，过滤已完成或不存在的成就
+    this.trackedIds.clear();
+    const savedTracked = (this.state as any)._trackedAchievementIds as string[] | undefined;
+    if (savedTracked) {
+      for (const id of savedTracked) {
+        const ach = this.achievements.get(id);
+        if (ach && !ach.completed) {
+          this.trackedIds.add(id);
+          this.lastTrackedProgress.set(id, ach.progress);
+          this.lastTrackedStage.set(id, ach.stage);
+        }
+      }
+    }
   }
 
   reset(): void {
     this.achievements.clear();
     this.titles.clear();
     this.equippedTitleId = null;
+    this.trackedIds.clear();
+    this.lastTrackedProgress.clear();
+    this.lastTrackedStage.clear();
     this.initAchievements();
     this.initTitles();
   }

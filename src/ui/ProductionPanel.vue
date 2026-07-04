@@ -1,31 +1,76 @@
 <script setup lang="ts">
 /**
- * 生产 UI 面板
+ * 星球生产总览面板
  *
- * 设备列表、配方选择、生产队列、进度条、一键收取、设备升级入口。
- * 设计参考：03-生产链系统.md
+ * 从地图建筑获取生产数据，显示当前星球所有生产建筑的状态。
+ * 保留配方快速生产入口（手动触发）。
+ *
+ * 设计参考：03-生产链系统.md §6.2
  */
 import { computed, ref } from 'vue';
-import type { PlayerState, DeviceType } from '../core/GameState';
-import type { ProductionSystem } from '../systems/ProductionSystem';
+import type { PlayerState, DeviceType, PlanetId } from '../core/GameState';
+import type { ProductionSystem, RecipeConfig, ProductionBuildingSummary } from '../systems/ProductionSystem';
+import type { MapSystem } from '../systems/MapSystem';
 import { getItemName } from '../utils/names';
 import { displayValue } from '../utils/ScientificNumber';
 
 const props = defineProps<{
   state: PlayerState;
   productionSystem: ProductionSystem;
+  mapSystem: MapSystem;
+  currentPlanet: PlanetId;
+  /** 星球名称映射 */
+  planetNames: Record<string, string>;
 }>();
 
 const emit = defineEmits<{
   produce: [recipeId: string];
   collect: [deviceType: DeviceType];
   upgrade: [deviceType: DeviceType];
+  collectAllBuildings: [];
+  switchPlanet: [planetId: PlanetId];
 }>();
+
+// ==================== 星球选择 ====================
+
+const selectedPlanet = ref<PlanetId>(props.currentPlanet);
+
+const unlockedPlanets = computed(() => {
+  return (Object.keys(props.state.planets) as PlanetId[])
+    .filter(id => props.state.planets[id]?.unlocked);
+});
+
+function handleSwitchPlanet(planetId: PlanetId) {
+  selectedPlanet.value = planetId;
+  emit('switchPlanet', planetId);
+}
+
+// ==================== 生产建筑概览 ====================
+
+const productionBuildings = computed<ProductionBuildingSummary[]>(() => {
+  return props.productionSystem.getProductionBuildings(selectedPlanet.value);
+});
+
+const totalStoredResources = computed(() => {
+  const total: Record<string, number> = {};
+  for (const b of productionBuildings.value) {
+    for (const [id, amount] of Object.entries(b.storedResources)) {
+      total[id] = (total[id] ?? 0) + amount;
+    }
+  }
+  return total;
+});
+
+const totalStoredCount = computed(() => {
+  return Object.values(totalStoredResources.value).reduce((s, v) => s + v, 0);
+});
+
+// ==================== 配方手动生产（快速通道） ====================
 
 const selectedDevice = ref<DeviceType>('smelter');
 
 const devices = computed(() => {
-  const result: { type: DeviceType; name: string; level: number; unlocked: boolean; queueCount: number }[] = [];
+  const result: { type: DeviceType; name: string; level: number; unlocked: boolean }[] = [];
   for (const type of Object.keys(props.state.devices) as DeviceType[]) {
     const info = props.productionSystem.getDeviceInfo(type);
     if (info) {
@@ -35,100 +80,224 @@ const devices = computed(() => {
   return result;
 });
 
-const currentDevice = computed(() => {
-  return props.productionSystem.getDeviceInfo(selectedDevice.value);
-});
-
-function getActualTime(recipe: { baseTime: number; device: string }): number {
-  return Math.ceil(props.productionSystem.calculateProductionTime(recipe as Parameters<typeof props.productionSystem.calculateProductionTime>[0]));
-}
-
-function getActualOutput(recipe: { output: Record<string, number>; device: string }): number {
-  return props.productionSystem.calculateOutputQuantity(recipe as Parameters<typeof props.productionSystem.calculateOutputQuantity>[0]);
-}
-
 const availableRecipes = computed(() => {
   return props.productionSystem.getAvailableRecipes(selectedDevice.value);
 });
 
-const currentQueue = computed(() => {
-  const device = props.state.devices[selectedDevice.value];
-  return device?.queue ?? [];
-});
+function getActualTime(recipe: RecipeConfig): number {
+  return Math.ceil(props.productionSystem.calculateProductionTime(recipe));
+}
 
-const hasBatchBlueprint = computed(() =>
-  (props.state.inventory.items['blueprint_batch']?.quantity ?? 0) > 0
-);
+function getActualOutput(recipe: RecipeConfig): number {
+  return props.productionSystem.calculateOutputQuantity(recipe);
+}
+
+function getDeviceBuildingCount(deviceType: DeviceType): number {
+  if (!props.mapSystem) return 0;
+  const map = props.productionSystem.getDeviceToBuildingMap();
+  const buildingType = map[deviceType];
+  if (!buildingType) return 0;
+
+  const buildings = props.mapSystem.getBuildingsOnPlanet(selectedPlanet.value);
+  return buildings.filter(b => b.type === buildingType && b.hp > 0).length;
+}
+
+// ==================== 事件处理 ====================
 
 function handleProduce(recipeId: string) {
   emit('produce', recipeId);
 }
 
-function handleCollect() {
-  emit('collect', selectedDevice.value);
+function handleUpgradeDevice(deviceType: DeviceType) {
+  emit('upgrade', deviceType);
 }
 
-function handleUpgrade() {
-  emit('upgrade', selectedDevice.value);
+function handleCollectAll() {
+  emit('collectAllBuildings');
 }
 
-function getProgress(job: { startedAt: number; finishAt: number }): number {
-  const now = Date.now();
-  const total = job.finishAt - job.startedAt;
-  const elapsed = now - job.startedAt;
-  return Math.min(100, (elapsed / total) * 100);
+// ==================== HP颜色 ====================
+
+function hpColor(building: ProductionBuildingSummary): string {
+  const ratio = building.hp / building.maxHp;
+  if (ratio >= 0.75) return 'var(--accent-primary)';
+  if (ratio >= 0.5) return 'var(--color-warning, #f59e0b)';
+  return 'var(--color-danger, #ef4444)';
 }
 
-function getTimeRemaining(job: { finishAt: number }): string {
-  const remaining = Math.max(0, job.finishAt - Date.now()) / 1000;
-  const m = Math.floor(remaining / 60);
-  const s = Math.floor(remaining % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
+function hpPercent(building: ProductionBuildingSummary): number {
+  return Math.round((building.hp / building.maxHp) * 100);
 }
 </script>
 
 <template>
   <div class="production-panel">
-    <!-- 设备选择 -->
-    <div class="device-tabs">
-      <button
-        v-for="device in devices"
-        :key="device.type"
-        class="device-tab"
-        :class="{ active: selectedDevice === device.type, locked: !device.unlocked }"
-        :disabled="!device.unlocked"
-        @click="selectedDevice = device.type"
+    <!-- 星球选择 -->
+    <div class="planet-select-row">
+      <label class="section-label">当前星球：</label>
+      <select
+        v-model="selectedPlanet"
+        class="planet-select"
+        @change="handleSwitchPlanet(($event.target as HTMLSelectElement).value as PlanetId)"
       >
-        {{ device.name }}
-        <span v-if="device.unlocked" class="device-level">Lv.{{ device.level }}</span>
-        <span v-else class="device-locked">🔒</span>
-      </button>
+        <option
+          v-for="pid in unlockedPlanets"
+          :key="pid"
+          :value="pid"
+        >
+          {{ planetNames[pid] ?? pid }}
+        </option>
+      </select>
     </div>
 
-    <!-- 设备信息 -->
-    <div v-if="currentDevice" class="device-info">
-      <div class="device-header">
-        <h3>{{ currentDevice.name }}</h3>
-        <span class="device-level-badge">Lv.{{ currentDevice.level }}/{{ currentDevice.maxLevel }}</span>
+    <!-- 生产建筑概览 -->
+    <section class="section">
+      <div class="section-header">
+        <h3>生产建筑 ({{ productionBuildings.length }})</h3>
+        <button
+          v-if="totalStoredCount > 0"
+          class="btn-collect-all"
+          @click="handleCollectAll"
+        >
+          一键收取全部 ({{ totalStoredCount }})
+        </button>
       </div>
-      <div class="device-stats">
-        <span>队列: {{ currentDevice.queueCount }}/{{ currentDevice.queueCapacity }}</span>
-        <span v-if="currentDevice.speedBonus > 0" class="stat-bonus">速度 +{{ Math.round(currentDevice.speedBonus * 100) }}%</span>
-        <span v-if="currentDevice.outputBonus > 0" class="stat-bonus">产量 +{{ Math.round(currentDevice.outputBonus * 100) }}%</span>
-        <span v-if="hasBatchBlueprint" class="batch-bonus">⚡ 批量蓝图（速度×2.0）</span>
-      </div>
-      <button
-        v-if="currentDevice.level < currentDevice.maxLevel"
-        class="btn btn-upgrade"
-        @click="handleUpgrade"
-      >
-        升级 ({{ 1000 * Math.pow(2, currentDevice.level) }} 星币)
-      </button>
-    </div>
 
-    <!-- 配方列表 -->
-    <div class="recipe-section">
-      <h4>可生产配方</h4>
+      <!-- 暂存资源汇总 -->
+      <div v-if="totalStoredCount > 0" class="stored-summary">
+        <span
+          v-for="(amount, itemId) in totalStoredResources"
+          :key="itemId"
+          class="stored-tag"
+        >
+          {{ getItemName(itemId) }} ×{{ amount }}
+        </span>
+      </div>
+
+      <!-- 建筑列表 -->
+      <div v-if="productionBuildings.length === 0" class="empty-hint">
+        当前星球无生产建筑。请到地图页面建造矿机、熔炼炉等建筑。
+      </div>
+      <div class="building-list">
+        <div
+          v-for="b in productionBuildings"
+          :key="b.key"
+          class="building-card"
+          :class="{ paused: b.paused }"
+        >
+          <div class="building-header">
+            <span class="building-name">{{ b.name }}</span>
+            <span class="building-lv">Lv.{{ b.level }}</span>
+            <span v-if="b.paused" class="building-status-paused">暂停</span>
+          </div>
+
+          <!-- HP 条 -->
+          <div class="building-hp-row">
+            <span class="hp-label">HP</span>
+            <div class="hp-bar">
+              <div
+                class="hp-fill"
+                :style="{
+                  width: hpPercent(b) + '%',
+                  background: hpColor(b),
+                }"
+              ></div>
+            </div>
+            <span class="hp-text">{{ b.hp }}/{{ b.maxHp }}</span>
+          </div>
+
+          <!-- 生产/消耗 -->
+          <div class="building-rates">
+            <div v-if="Object.keys(b.effectiveRate).length > 0" class="rate-row">
+              <span class="rate-label">产出/分：</span>
+              <span
+                v-for="(rate, itemId) in b.effectiveRate"
+                :key="itemId"
+                class="rate-tag rate-produce"
+              >
+                {{ getItemName(itemId) }} {{ rate.toFixed(1) }}
+              </span>
+            </div>
+            <div v-if="Object.keys(b.consumePerMin).length > 0" class="rate-row">
+              <span class="rate-label">消耗/分：</span>
+              <span
+                v-for="(rate, itemId) in b.consumePerMin"
+                :key="itemId"
+                class="rate-tag rate-consume"
+              >
+                {{ getItemName(itemId) }} {{ rate }}
+              </span>
+            </div>
+          </div>
+
+          <!-- 加成信息 -->
+          <div class="building-bonuses">
+            <span v-if="b.adjacencyMultiplier > 1" class="bonus-tag">
+              相邻加成 ×{{ b.adjacencyMultiplier.toFixed(2) }}
+            </span>
+            <span v-if="b.hpEfficiency < 1" class="bonus-tag bonus-hp-warn">
+              HP效率 {{ Math.round(b.hpEfficiency * 100) }}%
+            </span>
+          </div>
+
+          <!-- 暂存资源 -->
+          <div v-if="Object.keys(b.storedResources).length > 0" class="building-stored">
+            <span class="stored-label">暂存：</span>
+            <span
+              v-for="(amount, itemId) in b.storedResources"
+              :key="itemId"
+              class="stored-tag"
+            >
+              {{ getItemName(itemId) }} ×{{ amount }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 配方快速生产 -->
+    <section class="section">
+      <h3>快速生产</h3>
+      <p class="section-desc">
+        建筑已自动生产。此处可手动消耗材料快速产出。
+      </p>
+
+      <!-- 设备选择 -->
+      <div class="device-tabs">
+        <button
+          v-for="device in devices"
+          :key="device.type"
+          class="device-tab"
+          :class="{ active: selectedDevice === device.type, locked: !device.unlocked }"
+          :disabled="!device.unlocked"
+          @click="selectedDevice = device.type"
+        >
+          {{ device.name }}
+          <span v-if="device.unlocked && device.level > 0" class="device-level">Lv.{{ device.level }}</span>
+          <span v-else-if="device.unlocked" class="device-level">未升级</span>
+          <span v-else class="device-level">未解锁</span>
+          <span
+            v-if="device.unlocked && getDeviceBuildingCount(device.type) > 0"
+            class="building-count"
+          >
+            {{ getDeviceBuildingCount(device.type) }}建
+          </span>
+        </button>
+      </div>
+
+      <!-- 升级按钮 -->
+      <div v-if="selectedDevice" class="device-actions">
+        <button
+          v-if="state.devices[selectedDevice]?.level < (state.devices[selectedDevice]?.maxLevel ?? 5)"
+          class="btn-upgrade"
+          @click="handleUpgradeDevice(selectedDevice)"
+        >
+          升级{{ devices.find(d => d.type === selectedDevice)?.name }}
+          ({{ 1000 * Math.pow(2, state.devices[selectedDevice]?.level ?? 0) }} 星币)
+        </button>
+      </div>
+
+      <!-- 配方列表 -->
       <div class="recipe-list">
         <div
           v-for="recipe in availableRecipes"
@@ -139,88 +308,299 @@ function getTimeRemaining(job: { finishAt: number }): string {
             <span class="recipe-name">{{ recipe.name }} ×{{ getActualOutput(recipe) }}</span>
             <span class="recipe-time">
               {{ getActualTime(recipe) }}秒
-              <del v-if="getActualTime(recipe) < recipe.baseTime" class="original-time">{{ recipe.baseTime }}秒</del>
             </span>
           </div>
           <div class="recipe-inputs">
-            <span v-for="(amount, matId) in recipe.inputs" :key="matId" class="recipe-input">
+            <span
+              v-for="(amount, matId) in recipe.inputs"
+              :key="matId"
+              class="recipe-input"
+              :class="{ insufficient: (state.inventory.items[matId]?.quantity ?? 0) < amount }"
+            >
               {{ getItemName(matId) }}: {{ displayValue(state.inventory.items[matId]?.quantity ?? 0) }}/{{ amount }}
             </span>
           </div>
           <button
-            class="btn btn-produce"
+            class="btn-produce"
             @click="handleProduce(recipe.id)"
           >
             生产
           </button>
         </div>
-      </div>
-    </div>
-
-    <!-- 生产队列 -->
-    <div class="queue-section">
-      <div class="queue-header">
-        <h4>生产队列</h4>
-        <button
-          v-if="currentQueue.length > 0"
-          class="btn btn-collect"
-          @click="handleCollect"
-        >
-          一键收取
-        </button>
-      </div>
-      <div class="queue-list">
-        <div
-          v-for="(job, idx) in currentQueue"
-          :key="idx"
-          class="queue-item"
-        >
-          <span class="queue-name">{{ job.outputName }} ×{{ job.quantity }}</span>
-          <div class="queue-progress">
-            <div class="progress-bar">
-              <div class="progress-fill" :style="{ width: getProgress(job) + '%' }"></div>
-            </div>
-            <span class="queue-time">{{ getTimeRemaining(job) }}</span>
-          </div>
-        </div>
-        <div v-if="currentQueue.length === 0" class="empty-state">
-          队列为空
+        <div v-if="availableRecipes.length === 0" class="empty-hint">
+          当前设备无可用配方（检查解锁条件）
         </div>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
 .production-panel {
   padding: 16px;
-  max-width: 700px;
+  max-width: 760px;
   margin: 0 auto;
 }
 
-.device-tabs {
+/* 星球选择 */
+.planet-select-row {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.section-label {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.planet-select {
+  padding: 6px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+/* Section */
+.section {
+  margin-bottom: 20px;
+}
+
+.section h3 {
+  color: var(--text-light);
+  margin-bottom: 4px;
+}
+
+.section-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+  margin-bottom: 12px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.btn-collect-all {
+  padding: 8px 16px;
+  background: var(--accent-cyan, #00bcd4);
+  border: none;
+  border-radius: var(--radius-sm);
+  color: #000;
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn-collect-all:hover {
+  opacity: 0.9;
+}
+
+/* 暂存汇总 */
+.stored-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  margin-bottom: 12px;
+  border: 1px solid var(--border-default);
+}
+
+.stored-tag {
+  font-size: 12px;
+  color: var(--text-primary);
+  background: var(--bg-header);
+  border: 1px solid var(--border-alt);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+/* 建筑列表 */
+.building-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.building-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.building-card.paused {
+  opacity: 0.6;
+}
+
+.building-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.building-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-light);
+}
+
+.building-lv {
+  font-size: 12px;
+  color: var(--accent-primary);
+  background: var(--bg-header);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.building-status-paused {
+  font-size: 11px;
+  color: var(--color-warning, #f59e0b);
+  background: var(--bg-warning-strong, rgba(245, 158, 11, 0.15));
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+/* HP 条 */
+.building-hp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.hp-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  min-width: 20px;
+}
+
+.hp-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--border-default);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.hp-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s;
+}
+
+.hp-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+  min-width: 60px;
+  text-align: right;
+}
+
+/* 产率 */
+.building-rates {
+  margin-bottom: 4px;
+}
+
+.rate-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.rate-label {
+  color: var(--text-secondary);
+}
+
+.rate-tag {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+}
+
+.rate-produce {
+  color: var(--accent-primary);
+  background: var(--bg-success-strong, rgba(0, 188, 212, 0.1));
+}
+
+.rate-consume {
+  color: var(--color-warning, #f59e0b);
+  background: var(--bg-warning-strong, rgba(245, 158, 11, 0.1));
+}
+
+/* 加成 */
+.building-bonuses {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+
+.bonus-tag {
+  font-size: 11px;
+  color: var(--accent-primary);
+  background: var(--bg-header);
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.bonus-hp-warn {
+  color: var(--color-danger, #ef4444);
+}
+
+/* 暂存 */
+.building-stored {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-default);
+}
+
+.stored-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* 设备选择 */
+.device-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
   overflow-x: auto;
+  flex-wrap: wrap;
 }
 
 .device-tab {
-  padding: 8px 12px;
+  padding: 6px 10px;
   background: var(--bg-card);
   border: 1px solid var(--border-default);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
+  font-size: 13px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .device-tab.active {
-  background: var(--accent-cyan);
-  color: var(--bg-body);
+  background: var(--accent-primary);
+  color: #000;
   font-weight: bold;
 }
 
@@ -230,103 +610,66 @@ function getTimeRemaining(job: { finishAt: number }): string {
 }
 
 .device-level {
-  font-size: 12px;
-}
-
-.device-locked {
-  font-size: 14px;
-}
-
-.device-info {
-  background: var(--bg-card);
-  padding: 14px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-}
-
-.device-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.device-header h3 {
-  color: var(--text-light);
-}
-
-.device-level-badge {
-  font-size: 14px;
-  color: var(--accent-cyan);
-}
-
-.device-stats {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin-bottom: 8px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.batch-bonus {
-  color: var(--accent-cyan);
-  font-size: 12px;
-}
-
-.stat-bonus {
-  color: var(--color-warning);
-  font-size: 12px;
-}
-
-.original-time {
-  color: var(--text-dimmest);
   font-size: 11px;
-  margin-left: 4px;
+  opacity: 0.8;
+}
+
+.building-count {
+  font-size: 11px;
+  background: var(--bg-success-strong);
+  color: var(--accent-primary);
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+}
+
+/* 设备操作 */
+.device-actions {
+  margin-bottom: 8px;
 }
 
 .btn-upgrade {
-  padding: 6px 16px;
+  padding: 6px 14px;
   background: var(--bg-warning-strong);
-  border: 1px solid var(--color-warning);
-  border-radius: 4px;
-  color: var(--color-warning);
+  border: 1px solid var(--color-warning, #f59e0b);
+  border-radius: var(--radius-sm);
+  color: var(--color-warning, #f59e0b);
   cursor: pointer;
+  font-size: 13px;
 }
 
-.recipe-section h4,
-.queue-section h4 {
-  color: var(--text-light);
-  margin-bottom: 10px;
+.btn-upgrade:hover {
+  opacity: 0.8;
 }
 
+/* 配方列表 */
 .recipe-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 16px;
 }
 
 .recipe-item {
   background: var(--bg-card);
-  padding: 12px;
-  border-radius: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .recipe-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 100px;
+  min-width: 110px;
 }
 
 .recipe-name {
-  font-size: 16px;
+  font-size: 14px;
   color: var(--text-light);
+  font-weight: 500;
 }
 
 .recipe-time {
@@ -337,113 +680,55 @@ function getTimeRemaining(job: { finishAt: number }): string {
 .recipe-inputs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   flex: 1;
 }
 
 .recipe-input {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-secondary);
-  background: var(--border-default);
+  background: var(--bg-header);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.recipe-input.insufficient {
+  color: var(--color-danger, #ef4444);
+  background: var(--bg-danger-strong, rgba(239, 68, 68, 0.1));
 }
 
 .btn-produce {
   padding: 6px 16px;
   background: var(--bg-success-strong);
-  border: 1px solid var(--accent-cyan);
-  border-radius: 4px;
-  color: var(--accent-cyan);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+  color: var(--accent-primary);
   cursor: pointer;
   white-space: nowrap;
+  font-size: 13px;
 }
 
 .btn-produce:hover {
   background: var(--bg-success-stronger);
 }
 
-.queue-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.btn-collect {
-  padding: 6px 16px;
-  background: var(--accent-cyan);
-  border: none;
-  border-radius: 4px;
-  color: var(--bg-body);
-  cursor: pointer;
-  font-weight: bold;
-}
-
-.queue-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.queue-item {
-  background: var(--bg-card);
-  padding: 12px;
-  border-radius: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.queue-name {
-  font-size: 14px;
-  color: var(--text-light);
-  min-width: 120px;
-}
-
-.queue-progress {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-}
-
-.progress-bar {
-  flex: 1;
-  height: 8px;
-  background: var(--border-default);
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--accent-cyan);
-  border-radius: 4px;
-  transition: width 0.5s;
-}
-
-.queue-time {
-  font-size: 12px;
-  color: var(--text-secondary);
-  min-width: 40px;
-  text-align: right;
-}
-
-.empty-state {
+.empty-hint {
   text-align: center;
   padding: 24px;
-  color: var(--border-alt);
+  color: var(--text-secondary);
+  font-size: 14px;
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
 }
 
+/* 响应式 */
 @media (max-width: 768px) {
   .recipe-item {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .queue-item {
+  .planet-select-row {
     flex-direction: column;
     align-items: flex-start;
   }

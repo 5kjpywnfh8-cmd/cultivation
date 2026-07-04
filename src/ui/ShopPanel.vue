@@ -97,7 +97,7 @@ function handleSell(itemId: string, count?: number) {
 
 function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?: number }): string {
   const parts: string[] = [];
-  if (price.starCoins) parts.push(`${price.starCoins}星币`);
+  if (price.starCoins) parts.push(`${displayValue(price.starCoins)}星币`);
   if (price.spiritStones) parts.push(`${price.spiritStones}灵石`);
   if (price.daoYun) parts.push(`${price.daoYun}道韵`);
   return parts.join(' + ');

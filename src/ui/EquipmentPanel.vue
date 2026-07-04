@@ -72,7 +72,7 @@ const QUALITY_LABELS: Record<EquipmentQuality, string> = {
 const activeTab = ref<'equipped' | 'craft' | 'inventory'>('equipped');
 const selectedForCompare = ref<string | null>(null);
 
-/** 对比装备 vs 当前穿戴 */
+/** 对比装备 vs 当前穿戴（增强版：含评分、品质、词条差异） */
 const comparison = computed(() => {
   if (!selectedForCompare.value) return null;
   const newEq = props.state.allEquipment[selectedForCompare.value];
@@ -86,17 +86,64 @@ const comparison = computed(() => {
     ? (props.equipmentSystem.getEquipmentStats(oldEq.id) ?? { attack: 0, defense: 0, hp: 0 })
     : { attack: 0, defense: 0, hp: 0 };
 
+  const newScore = getEquipmentScore(newEq);
+  const oldScore = oldEq ? getEquipmentScore(oldEq) : 0;
+  const qualityOrder: Record<EquipmentQuality, number> = {
+    common: 0, fine: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, primordial: 6, ancient: 7, infinite: 8,
+  };
+  const qualityDiff = qualityOrder[newEq.quality] - (oldEq ? qualityOrder[oldEq.quality] : -1);
+  const enhanceDiff = newEq.enhanceLevel - (oldEq?.enhanceLevel ?? 0);
+  const isBetter = newScore > oldScore || qualityDiff > 0;
+
   return {
     newEq,
     oldEq,
     attack: newStats.attack - oldStats.attack,
     defense: newStats.defense - oldStats.defense,
     hp: newStats.hp - oldStats.hp,
+    scoreDiff: newScore - oldScore,
+    qualityDiff,
+    enhanceDiff,
+    isBetter,
+    newAffixes: newEq.affixes,
+    oldAffixes: oldEq?.affixes ?? [],
   };
 });
 
 function selectForCompare(eqId: string) {
   selectedForCompare.value = selectedForCompare.value === eqId ? null : eqId;
+}
+
+/** 每个槽位背包中评分最高的装备 */
+const bestForSlot = computed(() => {
+  const result: Partial<Record<EquipmentSlot, Equipment>> = {};
+  for (const eq of inventoryEquipments.value) {
+    const current = result[eq.slot];
+    if (!current || getEquipmentScore(eq) > getEquipmentScore(current)) {
+      result[eq.slot] = eq;
+    }
+  }
+  return result;
+});
+
+/** 判断背包装备相对当前穿戴的推荐等级 */
+function getRecommendLevel(eq: Equipment): 'best' | 'upgrade' | 'downgrade' | 'same' {
+  const currentId = props.state.equippedGear[eq.slot];
+  if (!currentId) return 'best'; // 槽位为空，直接穿戴
+  const currentEq = props.state.allEquipment[currentId];
+  if (!currentEq) return 'best';
+  const newScore = getEquipmentScore(eq);
+  const oldScore = getEquipmentScore(currentEq);
+  const best = bestForSlot.value[eq.slot];
+  if (best && best.id === eq.id && newScore > oldScore) return 'best';
+  if (newScore > oldScore) return 'upgrade';
+  if (newScore < oldScore) return 'downgrade';
+  return 'same';
+}
+
+function getRecommendLabel(level: 'best' | 'upgrade' | 'downgrade' | 'same'): string {
+  const labels = { best: '最优', upgrade: '提升', downgrade: '降低', same: '持平' };
+  return labels[level];
 }
 
 /** 装备评分计算 */
@@ -260,6 +307,10 @@ function handleCraft(templateId: string) {
           <div v-else class="slot-empty">空</div>
         </div>
       </div>
+      <!-- 一键穿戴最优 -->
+      <div class="equip-best-bar">
+        <button class="btn btn-equip-best" @click="emit('equipBest')">一键穿戴最优</button>
+      </div>
     </div>
 
     <!-- 锻造台 -->
@@ -308,6 +359,10 @@ function handleCraft(templateId: string) {
             <span class="equip-quality">{{ getQualityLabel(eq.quality) }}</span>
             <span class="equip-score">评分 {{ getEquipmentScore(eq) }}</span>
             <span class="equip-slot">{{ SLOT_LABELS[eq.slot] }}</span>
+            <span
+              class="recommend-badge"
+              :class="getRecommendLevel(eq)"
+            >{{ getRecommendLabel(getRecommendLevel(eq)) }}</span>
             <span class="equip-stats">
               <span v-if="getEquipStat(eq, 'attack') > 0">攻+{{ displayValue(getEquipStat(eq, 'attack')) }}</span>
               <span v-if="getEquipStat(eq, 'defense') > 0">防+{{ displayValue(getEquipStat(eq, 'defense')) }}</span>
@@ -326,35 +381,102 @@ function handleCraft(templateId: string) {
         </div>
       </div>
 
-      <!-- 对比面板 -->
+      <!-- 对比面板（增强版） -->
       <div v-if="comparison" class="comparison-panel">
-        <h4>装备对比</h4>
-        <div class="compare-header">
-          <span>{{ comparison.oldEq?.name ?? '无' }}</span>
-          <span>→</span>
-          <span :style="{ color: getQualityColor(comparison.newEq.quality) }">{{ comparison.newEq.name }}</span>
+        <div class="compare-header-bar">
+          <h4>装备对比</h4>
+          <span class="compare-verdict" :class="{ better: comparison.isBetter, worse: !comparison.isBetter }">
+            {{ comparison.isBetter ? '推荐替换' : '不建议替换' }}
+          </span>
         </div>
+        <!-- 装备名称与品质 -->
+        <div class="compare-names">
+          <div class="compare-name-col old">
+            <span class="compare-equip-label">当前</span>
+            <span :style="{ color: getQualityColor(comparison.oldEq?.quality ?? 'common') }">
+              {{ comparison.oldEq?.name ?? '无' }}
+            </span>
+            <span v-if="comparison.oldEq" class="compare-sub-info">
+              {{ getQualityLabel(comparison.oldEq.quality) }}
+              <span v-if="comparison.oldEq.enhanceLevel > 0">+{{ comparison.oldEq.enhanceLevel }}</span>
+            </span>
+          </div>
+          <div class="compare-arrow">→</div>
+          <div class="compare-name-col new">
+            <span class="compare-equip-label">新装备</span>
+            <span :style="{ color: getQualityColor(comparison.newEq.quality) }">
+              {{ comparison.newEq.name }}
+            </span>
+            <span class="compare-sub-info">
+              {{ getQualityLabel(comparison.newEq.quality) }}
+              <span v-if="comparison.newEq.enhanceLevel > 0">+{{ comparison.newEq.enhanceLevel }}</span>
+            </span>
+          </div>
+        </div>
+        <!-- 属性差异 -->
         <div class="compare-stats">
           <div class="compare-row">
-            <span>攻击</span>
-            <span :class="{ positive: comparison.attack > 0, negative: comparison.attack < 0 }">
+            <span class="compare-stat-label">攻击</span>
+            <span class="compare-old-val">{{ comparison.oldEq ? displayValue(getEquipStat(comparison.oldEq, 'attack')) : '0' }}</span>
+            <span class="compare-arrow-sm">→</span>
+            <span class="compare-new-val">{{ displayValue(getEquipStat(comparison.newEq, 'attack')) }}</span>
+            <span class="compare-diff" :class="{ positive: comparison.attack > 0, negative: comparison.attack < 0 }">
               {{ comparison.attack > 0 ? '+' : '' }}{{ displayValue(comparison.attack) }}
             </span>
           </div>
           <div class="compare-row">
-            <span>防御</span>
-            <span :class="{ positive: comparison.defense > 0, negative: comparison.defense < 0 }">
+            <span class="compare-stat-label">防御</span>
+            <span class="compare-old-val">{{ comparison.oldEq ? displayValue(getEquipStat(comparison.oldEq, 'defense')) : '0' }}</span>
+            <span class="compare-arrow-sm">→</span>
+            <span class="compare-new-val">{{ displayValue(getEquipStat(comparison.newEq, 'defense')) }}</span>
+            <span class="compare-diff" :class="{ positive: comparison.defense > 0, negative: comparison.defense < 0 }">
               {{ comparison.defense > 0 ? '+' : '' }}{{ displayValue(comparison.defense) }}
             </span>
           </div>
           <div class="compare-row">
-            <span>生命</span>
-            <span :class="{ positive: comparison.hp > 0, negative: comparison.hp < 0 }">
+            <span class="compare-stat-label">生命</span>
+            <span class="compare-old-val">{{ comparison.oldEq ? displayValue(getEquipStat(comparison.oldEq, 'hp')) : '0' }}</span>
+            <span class="compare-arrow-sm">→</span>
+            <span class="compare-new-val">{{ displayValue(getEquipStat(comparison.newEq, 'hp')) }}</span>
+            <span class="compare-diff" :class="{ positive: comparison.hp > 0, negative: comparison.hp < 0 }">
               {{ comparison.hp > 0 ? '+' : '' }}{{ displayValue(comparison.hp) }}
             </span>
           </div>
+          <div class="compare-row score-row">
+            <span class="compare-stat-label">评分</span>
+            <span class="compare-old-val">{{ comparison.oldEq ? getEquipmentScore(comparison.oldEq) : 0 }}</span>
+            <span class="compare-arrow-sm">→</span>
+            <span class="compare-new-val">{{ getEquipmentScore(comparison.newEq) }}</span>
+            <span class="compare-diff" :class="{ positive: comparison.scoreDiff > 0, negative: comparison.scoreDiff < 0 }">
+              {{ comparison.scoreDiff > 0 ? '+' : '' }}{{ comparison.scoreDiff }}
+            </span>
+          </div>
         </div>
-        <button class="btn btn-equip" @click="handleEquip(comparison.newEq.id)">穿戴此装备</button>
+        <!-- 词条对比 -->
+        <div v-if="comparison.newAffixes.length > 0 || comparison.oldAffixes.length > 0" class="compare-affixes">
+          <div class="compare-affix-col">
+            <span class="compare-affix-title">当前词条</span>
+            <div v-if="comparison.oldAffixes.length > 0" class="affix-list">
+              <span v-for="(affix, idx) in comparison.oldAffixes" :key="idx" class="affix-tag" :class="{ negative: affix.isNegative }">
+                {{ formatAffix(affix) }}
+              </span>
+            </div>
+            <span v-else class="affix-empty">无词条</span>
+          </div>
+          <div class="compare-affix-col">
+            <span class="compare-affix-title">新装备词条</span>
+            <div v-if="comparison.newAffixes.length > 0" class="affix-list">
+              <span v-for="(affix, idx) in comparison.newAffixes" :key="idx" class="affix-tag" :class="{ negative: affix.isNegative }">
+                {{ formatAffix(affix) }}
+              </span>
+            </div>
+            <span v-else class="affix-empty">无词条</span>
+          </div>
+        </div>
+        <div class="compare-actions">
+          <button class="btn btn-equip" @click="handleEquip(comparison.newEq.id)">穿戴此装备</button>
+          <button class="btn btn-compare-close" @click="selectedForCompare = null">取消</button>
+        </div>
       </div>
     </div>
   </div>
@@ -622,46 +744,245 @@ function handleCraft(templateId: string) {
   color: var(--text-secondary);
 }
 
+/* 推荐徽章 */
+.recommend-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.recommend-badge.best {
+  background: rgba(255, 152, 0, 0.15);
+  color: #ff9800;
+  border: 1px solid rgba(255, 152, 0, 0.3);
+}
+
+.recommend-badge.upgrade {
+  background: rgba(76, 175, 80, 0.15);
+  color: #4caf50;
+  border: 1px solid rgba(76, 175, 80, 0.3);
+}
+
+.recommend-badge.downgrade {
+  background: rgba(244, 67, 54, 0.1);
+  color: #f44336;
+  border: 1px solid rgba(244, 67, 54, 0.2);
+}
+
+.recommend-badge.same {
+  background: rgba(158, 158, 158, 0.1);
+  color: #9e9e9e;
+  border: 1px solid rgba(158, 158, 158, 0.2);
+}
+
+/* 一键穿戴最优 */
+.equip-best-bar {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.btn-equip-best {
+  padding: 8px 24px;
+  background: linear-gradient(135deg, #ff9800, #f57c00);
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.btn-equip-best:hover {
+  opacity: 0.9;
+}
+
+/* 对比面板（增强版） */
 .comparison-panel {
   margin-top: 16px;
-  padding: 12px;
-  background: var(--bg-success);
-  border: 1px solid var(--border-success);
-  border-radius: 8px;
+  padding: 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--accent-blue);
+  border-radius: 10px;
 }
 
-.comparison-panel h4 {
-  margin: 0 0 8px;
-  color: var(--accent-cyan);
-}
-
-.compare-header {
+.compare-header-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.compare-header-bar h4 {
+  margin: 0;
   color: var(--text-light);
+  font-size: 15px;
+}
+
+.compare-verdict {
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.compare-verdict.better {
+  background: rgba(76, 175, 80, 0.15);
+  color: #4caf50;
+}
+
+.compare-verdict.worse {
+  background: rgba(244, 67, 54, 0.1);
+  color: #f44336;
+}
+
+.compare-names {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.compare-name-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--bg-body);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.compare-name-col .compare-equip-label {
+  font-size: 10px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.compare-name-col .compare-sub-info {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.compare-arrow {
+  font-size: 20px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 .compare-stats {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 12px;
+  gap: 6px;
+  margin-bottom: 14px;
 }
 
 .compare-row {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 4px 0;
+}
+
+.compare-row.score-row {
+  border-top: 1px solid var(--border-default);
+  padding-top: 8px;
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.compare-stat-label {
+  width: 40px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.compare-old-val {
+  width: 70px;
+  text-align: right;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.compare-arrow-sm {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.compare-new-val {
+  width: 70px;
+  color: var(--text-light);
+  font-size: 12px;
+}
+
+.compare-diff {
+  width: 70px;
+  text-align: right;
+  font-weight: 600;
   font-size: 13px;
 }
 
-.compare-row .positive {
-  color: var(--color-success);
+.compare-row .positive,
+.compare-diff.positive {
+  color: #4caf50;
 }
 
-.compare-row .negative {
-  color: var(--color-danger);
+.compare-row .negative,
+.compare-diff.negative {
+  color: #f44336;
+}
+
+/* 词条对比 */
+.compare-affixes {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.compare-affix-col {
+  flex: 1;
+  padding: 8px;
+  background: var(--bg-body);
+  border-radius: 6px;
+}
+
+.compare-affix-title {
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: block;
+  margin-bottom: 6px;
+}
+
+.affix-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.affix-empty {
+  font-size: 11px;
+  color: var(--border-alt);
+}
+
+.compare-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.btn-compare-close {
+  padding: 6px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  cursor: pointer;
 }
 
 .btn-compare {
@@ -673,6 +994,15 @@ function handleCraft(templateId: string) {
 .btn-compare.active {
   background: var(--accent-blue);
   color: #fff;
+}
+
+/* 对比面板（旧版兼容） */
+.compare-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text-light);
 }
 
 @media (max-width: 768px) {
@@ -689,6 +1019,24 @@ function handleCraft(templateId: string) {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+  }
+
+  .compare-names {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .compare-affixes {
+    flex-direction: column;
+  }
+
+  .compare-old-val,
+  .compare-new-val {
+    width: 55px;
+  }
+
+  .compare-diff {
+    width: 60px;
   }
 }
 </style>

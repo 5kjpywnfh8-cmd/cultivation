@@ -1,6 +1,8 @@
 ---
 name: auto-dev
-description: 全自动开发循环，按子任务逐个实现→审查→修复→验证→提交
+description: 全自动开发循环，fable协调 + opus执行，按子任务逐个实现→审查→修复→验证→提交
+model: fable
+effort: xhigh
 ---
 
 全自动开发循环工作流。

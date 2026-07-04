@@ -223,10 +223,15 @@ export class EquipmentSystem implements GameSystem {
    * @param level 怪物等级，影响装备基础属性
    * @returns 生成的装备，失败返回 null
    */
-  generateRandomEquip(quality: string, level: number): Equipment | null {
-    // 随机选择部位
-    const slots: EquipmentSlot[] = ['weapon', 'helmet', 'armor', 'gauntlet', 'boot', 'talisman'];
-    const slot = slots[Math.floor(Math.random() * slots.length)];
+  generateRandomEquip(quality: string, level: number, preferredSlot?: EquipmentSlot): Equipment | null {
+    // 选择部位（优先指定部位）
+    let slot: EquipmentSlot;
+    if (preferredSlot) {
+      slot = preferredSlot;
+    } else {
+      const slots: EquipmentSlot[] = ['weapon', 'helmet', 'armor', 'gauntlet', 'boot', 'talisman'];
+      slot = slots[Math.floor(Math.random() * slots.length)]!;
+    }
     if (!slot) return null;
 
     // 部位名称映射

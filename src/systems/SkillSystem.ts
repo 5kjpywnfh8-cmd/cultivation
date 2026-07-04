@@ -149,8 +149,8 @@ export class SkillSystem implements GameSystem {
     // 最高修炼等级 100
     if (skill.trainLevel >= 100) return false;
 
-    // 计算需要的残页数（每级递增：10/20/30/.../100）
-    const required = (skill.trainLevel + 1) * 10;
+    // 计算需要的残页数（每级递增：5/10/15/.../500）
+    const required = (skill.trainLevel + 1) * 5;
 
     // 检查残页
     const fragmentId = `skill_fragment_${skillId}`;
@@ -202,11 +202,13 @@ export class SkillSystem implements GameSystem {
     // 计算成功率
     const successRate = Math.max(0.10, 1.0 - skill.evolutionLevel * 0.02);
 
-    // 消耗材料
+    // 消耗精华（无论成败都消耗）
     essenceItem.quantity -= essenceRequired;
     if (essenceItem.quantity <= 0) {
       delete this.state.inventory.items['evolution_essence'];
     }
+
+    // 先扣星币
     this.state.currency.starCoins -= coinRequired;
 
     // 判定成功
@@ -217,6 +219,8 @@ export class SkillSystem implements GameSystem {
       this.events.emit('skill:evolved', { skillId, level: skill.evolutionLevel, success: true });
       return { success: true, newLevel: skill.evolutionLevel };
     } else {
+      // 失败退还星币（精华不退还）
+      this.state.currency.starCoins += coinRequired;
       this.events.emit('skill:evolveFailed', { skillId, level: skill.evolutionLevel });
       return { success: false, newLevel: skill.evolutionLevel };
     }
@@ -261,7 +265,7 @@ export class SkillSystem implements GameSystem {
     const skill = this.state.skills[skillId];
     if (!skill || skill.status !== 'learned') return null;
 
-    const required = (skill.trainLevel + 1) * 10;
+    const required = (skill.trainLevel + 1) * 5;
     const fragmentId = `skill_fragment_${skillId}`;
     const fragments = this.state.inventory.items[fragmentId]?.quantity ?? 0;
 
@@ -350,42 +354,15 @@ export class SkillSystem implements GameSystem {
   }
 
   /**
-   * 使用主动技能
+   * 计算技能伤害（穿透、减伤、暴击）
    *
-   * @param skillId 技能ID
-   * @param defenderDefense 防御方防御力（怪物/Boss）
+   * 提取为独立方法，确保 useSkill 和 useWanfaGuizong 使用一致的战斗公式。
    */
-  useSkill(skillId: string, defenderDefense = 0): { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> } | null {
-    const config = this.skillConfigs[skillId];
-    if (!config || config.type !== 'active') return null;
-
-    const skill = this.state.skills[skillId];
-    if (!skill || skill.status !== 'learned') return null;
-
-    // 检查是否装备在主动槽位
-    const isEquipped = this.state.activeSkillSlots.includes(skillId);
-    if (!isEquipped) return null;
-
-    // 检查冷却
-    if (Date.now() < skill.cooldownEndsAt) return null;
-
-    // 计算伤害（使用完整战斗公式）
+  private calculateSkillDamage(multiplier: number, defenderDefense: number): { damage: number; isCrit: boolean } {
     const attack = this.state.stats.attack;
     const critRate = this.state.stats.critRate ?? 0;
     const critDamage = this.state.stats.critDamage ?? 0;
     const penetration = this.state.stats.penetration ?? 0;
-    const baseMultiplier = config.damageMultiplier ?? 1.0;
-
-    // 进化加成：倍率 +20%/级
-    const evolutionBonus = 1 + skill.evolutionLevel * 0.2;
-
-    // 元素伤害加成（雷属性+30%来自天晶6件套）
-    let elementBonus = 1.0;
-    if (config.element === 'thunder') {
-      elementBonus = this.getElementDamageBonus('thunder');
-    }
-
-    const multiplier = baseMultiplier * evolutionBonus * elementBonus;
 
     // 穿透（软上限30%、硬上限75%）
     const effectivePenetration = this.applyCap(penetration, 0.30, 0.75);
@@ -408,6 +385,44 @@ export class SkillSystem implements GameSystem {
     damage = Math.max(attack * 0.01, damage);
     damage = Math.floor(damage);
 
+    return { damage, isCrit };
+  }
+
+  /**
+   * 使用主动技能
+   *
+   * @param skillId 技能ID
+   * @param defenderDefense 防御方防御力（怪物/Boss）
+   */
+  useSkill(skillId: string, defenderDefense = 0): { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> } | null {
+    const config = this.skillConfigs[skillId];
+    if (!config || config.type !== 'active') return null;
+
+    const skill = this.state.skills[skillId];
+    if (!skill || skill.status !== 'learned') return null;
+
+    // 检查是否装备在主动槽位
+    const isEquipped = this.state.activeSkillSlots.includes(skillId);
+    if (!isEquipped) return null;
+
+    // 检查冷却
+    if (Date.now() < skill.cooldownEndsAt) return null;
+
+    // 计算伤害（使用完整战斗公式）
+    const baseMultiplier = config.damageMultiplier ?? 1.0;
+
+    // 进化加成：倍率 +20%/级
+    const evolutionBonus = 1 + skill.evolutionLevel * 0.2;
+
+    // 元素伤害加成（雷属性+30%来自天晶6件套）
+    let elementBonus = 1.0;
+    if (config.element === 'thunder') {
+      elementBonus = this.getElementDamageBonus('thunder');
+    }
+
+    const multiplier = baseMultiplier * evolutionBonus * elementBonus;
+    const { damage, isCrit } = this.calculateSkillDamage(multiplier, defenderDefense);
+
     // 设置冷却（进化减少冷却：-1%/级，最低50%）
     const cdr = this.getCooldownReduction();
     const evolutionCdr = Math.min(skill.evolutionLevel * 0.01, 0.5);
@@ -428,7 +443,7 @@ export class SkillSystem implements GameSystem {
     this.lastUsedSkillId = skillId;
 
     this.events.emit('skill:used', { skillId, damage, isCrit, effects });
-    return { damage, isCrit, effects, effectData } as { damage: number; isCrit: boolean; effects: string[]; effectData: Array<{ type: string; value: number }> };
+    return { damage, isCrit, effects, effectData };
   }
 
   /**
@@ -441,30 +456,23 @@ export class SkillSystem implements GameSystem {
     const lastConfig = this.skillConfigs[this.lastUsedSkillId];
     if (!lastConfig || lastConfig.type !== 'active') return null;
 
+    // 进化加成：继承被复制技能的进化等级
+    const lastSkill = this.state.skills[this.lastUsedSkillId];
+    const evolutionBonus = lastSkill ? (1 + lastSkill.evolutionLevel * 0.2) : 1.0;
+
+    // 元素伤害加成（继承被复制技能的元素属性）
+    let elementBonus = 1.0;
+    if (lastConfig.element === 'thunder') {
+      elementBonus = this.getElementDamageBonus('thunder');
+    }
+
     // 复制倍率，上限500%
     const copiedMultiplier = Math.min(lastConfig.damageMultiplier ?? 1.0, 5.0);
+    const multiplier = copiedMultiplier * evolutionBonus * elementBonus;
 
-    // 使用复制的配置计算伤害
-    const attack = this.state.stats.attack;
-    const critRate = this.state.stats.critRate ?? 0;
-    const critDamage = this.state.stats.critDamage ?? 0;
-    const penetration = this.state.stats.penetration ?? 0;
+    const { damage, isCrit } = this.calculateSkillDamage(multiplier, defenderDefense);
 
-    const effectivePenetration = this.applyCap(penetration, 0.30, 0.75);
-    const effectiveDefense = defenderDefense * (1 - effectivePenetration);
-    const attackerLevel = this.state.realm.level;
-    const reductionRate = effectiveDefense / (effectiveDefense + 1000 + attackerLevel * 50);
-
-    const effectiveCritRate = this.applyCap(critRate, 0.30, 0.80);
-    const isCrit = Math.random() < effectiveCritRate;
-    const effectiveCritDmg = this.applyCap(critDamage, 1.00, 3.00);
-    const critMultiplier = isCrit ? (1.5 + effectiveCritDmg) : 1.0;
-
-    let damage = attack * copiedMultiplier * (1 - reductionRate) * critMultiplier;
-    damage = Math.max(attack * 0.01, damage);
-    damage = Math.floor(damage);
-
-    const effects: string[] = [`复制: ${lastConfig.name}`, `倍率: ${copiedMultiplier * 100}%`];
+    const effects: string[] = [`复制: ${lastConfig.name}`, `倍率: ${(copiedMultiplier * 100).toFixed(0)}%`];
     const effectData: Array<{ type: string; value: number }> = [];
 
     return { damage, isCrit, effects, effectData };
@@ -472,6 +480,8 @@ export class SkillSystem implements GameSystem {
 
   /**
    * 获取被动技能加成
+   *
+   * 进化等级：效果 +15%/级，修炼等级：效果 +15%/级。
    */
   getPassiveBonus(effectType: string): number {
     let bonus = 0;
@@ -479,7 +489,12 @@ export class SkillSystem implements GameSystem {
       if (skill.status !== 'learned' || skill.type !== 'passive') continue;
       const config = this.skillConfigs[skillId];
       if (config?.effects?.[effectType]) {
-        bonus += config.effects[effectType];
+        let effectValue = config.effects[effectType];
+        // 进化加成：效果 +15%/级
+        effectValue *= (1 + skill.evolutionLevel * 0.15);
+        // 修炼加成：效果 +15%/级
+        effectValue *= (1 + skill.trainLevel * 0.15);
+        bonus += effectValue;
       }
     }
     return bonus;
