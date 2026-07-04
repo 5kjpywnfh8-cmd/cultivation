@@ -1261,8 +1261,6 @@ onUnmounted(() => {
         @enhance="handleEnhance"
       />
       <ProductionPanel
-        v-if="currentRoute === 'production'"
-        :state="state"
         :productionSystem="productionSystem"
         :mapSystem="mapSystem"
         :mapSystem="mapSystem"
