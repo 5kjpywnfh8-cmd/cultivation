@@ -77,6 +77,8 @@ import { CycleSystem } from './systems/CycleSystem';
 // 无尽模式系统
 import { EndlessSystem } from './systems/EndlessSystem';
 import EndlessPanel from './ui/EndlessPanel.vue';
+// 全流程试玩测试系统
+import { PlaytestSystem } from './systems/PlaytestSystem';
 // 地图系统
 import { MapSystem } from './systems/MapSystem';
 import MapPanel from './ui/MapPanel.vue';
@@ -243,6 +245,8 @@ const eventSystem = new EventSystem(state.value, events);
 const configSystem = new ConfigSystem(state.value, events);
 // 图鉴系统
 const codexSystem = new CodexSystem(state.value, events);
+// 全流程试玩测试系统
+new PlaytestSystem(state.value, events);
 
 // ==================== UI 状态 ====================
 
@@ -256,7 +260,7 @@ const toastMessages = ref<{ id: number; text: string; type: 'info' | 'success' |
 let toastId = 0;
 
 // 管理员系统
-const adminSystem = new AdminSystem(state.value, shopConfig, monsterTemplates);
+const adminSystem = new AdminSystem(state.value, shopConfig, monsterTemplates, equipmentTemplates, setBonusConfig);
 
 const routes = [
   { id: 'realm', icon: '👤', label: '境界' },
@@ -596,13 +600,16 @@ const currentBuildingData = computed(() => {
   mapSystem.version;
   const planetId = planetSystem.getCurrentPlanet();
   const buildings = mapSystem.getBuildingsOnPlanet(planetId);
-  const result: Record<string, { hp: number; maxHp: number; storedResources: Record<string, number>; type: string }> = {};
+  const result: Record<string, { hp: number; maxHp: number; storedResources: Record<string, number>; type: string; level: number; productionPerMin: Record<string, number> }> = {};
   for (const b of buildings) {
+    const config = mapSystem.getBuildingConfig(b.type);
     result[`${planetId}:${b.x}:${b.y}`] = {
       hp: b.hp,
       maxHp: b.maxHp,
       storedResources: { ...b.storedResources },
       type: b.type,
+      level: b.level,
+      productionPerMin: config?.productionPerMin ?? {},
     };
   }
   return result;
@@ -902,6 +909,7 @@ function handleKeydown(e: KeyboardEvent) {
 
 function handleManualSave() {
   state.value.lastOnlineAt = Date.now();
+  gameLoop.notifyBeforeSave();
   const success = saveSystem.save();
   if (success) {
     showToast('手动保存成功', 'success');
@@ -1053,6 +1061,7 @@ onMounted(() => {
     // 设置自动保存（每30秒）
     gameLoop.onAutoSave = () => {
       state.value.lastOnlineAt = Date.now();
+      gameLoop.notifyBeforeSave();
       saveSystem.save();
     };
     saveSystem.bindAutoSaveEvents();
@@ -1111,10 +1120,7 @@ onMounted(() => {
     events.on('combat:equipDrop', (data: unknown) => {
       const d = data as { quality: string; level: number; count: number };
       for (let i = 0; i < d.count; i++) {
-        const equip = equipmentSystem.generateRandomEquip(d.quality, d.level);
-        if (equip) {
-          showToast(`获得装备：${equip.name}`, 'success', 2000);
-        }
+        equipmentSystem.generateRandomEquip(d.quality, d.level);
       }
     });
 
@@ -1332,6 +1338,10 @@ onUnmounted(() => {
         v-if="currentRoute === 'achievement'"
         :achievements="achievementSystem.getAchievements()"
         :titles="achievementSystem.getTitles()"
+        :trackedIds="achievementSystem.getTrackedIds()"
+        @toggleTrack="(id) => achievementSystem.toggleTrack(id)"
+        @untrack="(id) => achievementSystem.untrackAchievement(id)"
+        @equipTitle="(id) => achievementSystem.equipTitle(id)"
       />
       <WeatherPanel
         v-if="currentRoute === 'weather'"
@@ -1393,34 +1403,72 @@ onUnmounted(() => {
       <!-- 交易系统 -->
       <div v-if="currentRoute === 'trade'" class="panel trade-panel">
         <h3>🤝 交易系统</h3>
+
+        <!-- 交易统计信息 -->
         <div class="trade-info">
           <div class="pity-info">
-            保底计数：{{ tradeSystem.getPityInfo().current }}/{{ tradeSystem.getPityInfo().threshold }}
-            <span class="pity-hint">（交易{{ tradeSystem.getPityInfo().threshold - tradeSystem.getPityInfo().current }}次后触发保底）</span>
+            <span class="info-label">保底计数：</span>
+            <span class="info-value">{{ tradeSystem.getPityInfo().current }}/{{ tradeSystem.getPityInfo().threshold }}</span>
+            <span class="pity-hint">（再交易{{ tradeSystem.getPityInfo().threshold - tradeSystem.getPityInfo().current }}次触发{{ tradeSystem.getPityInfo().nextRewardTier }}保底）</span>
           </div>
           <div class="collection-info">
-            收集图鉴：{{ tradeSystem.getCollectionStats().total }} 种物品
+            <span class="info-label">收集图鉴：</span>
+            <span class="info-value">{{ tradeSystem.getCollectionStats().total }} 种物品</span>
+            <span v-if="tradeSystem.getTradeDiscount() > 0" class="discount-badge">
+              享{{ Math.floor(tradeSystem.getTradeDiscount() * 100) }}%折扣
+            </span>
           </div>
         </div>
+
+        <!-- 收集称号 -->
+        <div class="collection-titles">
+          <h4>收集称号</h4>
+          <div class="title-list">
+            <div
+              v-for="title in tradeSystem.getCollectionTitles()"
+              :key="title.id"
+              class="title-card"
+              :class="{ 'title-unlocked': title.unlocked }"
+            >
+              <span class="title-icon">{{ title.unlocked ? '🏆' : '🔒' }}</span>
+              <div class="title-info">
+                <span class="title-name">{{ title.name }}</span>
+                <span class="title-desc">{{ title.description }}</span>
+              </div>
+              <span class="title-progress">
+                {{ tradeSystem.getCollectionStats().total }}/{{ title.threshold }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 活跃NPC列表 -->
         <div class="npc-list">
           <h4>活跃交易NPC（{{ tradeSystem.getActiveNpcs().length }}）</h4>
           <div v-if="tradeSystem.getActiveNpcs().length === 0" class="empty-hint">
-            暂无交易NPC，探索随机星球有机会发现
+            暂无交易NPC，探索随机星球有机会发现星际商人（10%）或拾荒者（30%）
           </div>
           <div v-for="npc in tradeSystem.getActiveNpcs()" :key="npc.id" class="npc-card">
             <div class="npc-header">
               <span class="npc-name">{{ npc.name }}</span>
-              <span class="npc-type">{{ npc.type === 'merchant' ? '行商' : npc.type === 'blackmarket' ? '黑市' : npc.type === 'collector' ? '收藏家' : '流浪者' }}</span>
+              <span class="npc-type">{{ npc.type === 'starMerchant' ? '星际商人' : npc.type === 'scavenger' ? '拾荒者' : npc.type === 'spiritPavilion' ? '灵石阁' : '神秘商人' }}</span>
+              <span class="npc-planet">{{ npc.planetId }}</span>
             </div>
             <div class="npc-inventory">
               <div v-for="item in npc.inventory" :key="item.id" class="trade-item">
+                <span class="item-rarity" :class="'rarity-' + item.rarity">{{ item.rarity === 'common' ? '普通' : item.rarity === 'uncommon' ? '优秀' : item.rarity === 'rare' ? '稀有' : item.rarity === 'epic' ? '史诗' : '传说' }}</span>
                 <span class="item-name">{{ item.name }}</span>
-                <span class="item-exchange">{{ item.wantItem }} x{{ item.wantAmount }} → {{ item.giveItem }} x{{ item.giveAmount }}</span>
+                <span class="item-exchange">
+                  {{ item.wantItem === 'starCoins' ? '星币' : item.wantItem === 'spiritStones' ? '灵石' : item.wantItem === 'daoYun' ? '道韵' : item.wantItem }}
+                  x{{ Math.floor(item.wantAmount * (1 - tradeSystem.getTradeDiscount())) }}
+                  → {{ item.giveItem === 'random_weapon' ? '随机武器' : item.giveItem === 'random_armor' ? '随机防具' : item.giveItem === 'random_talisman' ? '随机法宝' : item.giveItem }}
+                  x{{ item.giveAmount }}
+                </span>
                 <button class="btn-sm" @click="handleTrade(npc.id, item.id)">交易</button>
               </div>
             </div>
             <button class="btn-secondary" @click="handleRefreshNpc(npc.id)">
-              刷新物品（{{ 50 + npc.refreshCount * 20 }} 灵石）
+              刷新物品（{{ Math.max(10, Math.floor((50 + npc.refreshCount * 20) * (1 - tradeSystem.getTradeDiscount()))) }} 灵石）
             </button>
           </div>
         </div>
@@ -1460,14 +1508,25 @@ onUnmounted(() => {
           <!-- 可主动触发事件 -->
           <div class="event-section">
             <h4>可主动触发事件</h4>
-            <div v-for="event in eventSystem.getAllEvents().filter(e => e.type === 'active')" :key="event.id" class="active-event-card">
+            <div v-for="info in eventSystem.getActiveEventRequirements()" :key="info.eventId" class="active-event-card">
               <div class="event-header">
-                <span class="event-name">{{ event.name }}</span>
-                <button class="btn-sm" @click="handleTriggerEvent(event.id)" :disabled="event.status === 'active'">
-                  {{ event.status === 'active' ? '进行中' : '触发' }}
+                <span class="event-name">{{ info.eventName }}</span>
+                <button
+                  class="btn-sm"
+                  @click="handleTriggerEvent(info.eventId)"
+                  :disabled="info.status === 'active' || info.cooldownRemaining > 0 || !info.hasItem"
+                >
+                  {{ info.status === 'active' ? '进行中' : info.cooldownRemaining > 0 ? '冷却中' : !info.hasItem ? '缺少道具' : '触发' }}
                 </button>
               </div>
-              <div class="event-desc">{{ event.description }}</div>
+              <div class="event-desc">{{ info.description }}</div>
+              <div class="event-requirement" :class="{ 'has-item': info.hasItem }">
+                <span>需要道具：{{ info.requiredItem }} x{{ info.requiredItemCount }}</span>
+                <span>持有：{{ info.currentCount }}</span>
+              </div>
+              <div v-if="info.cooldownRemaining > 0" class="event-cooldown">
+                冷却剩余：{{ Math.ceil(info.cooldownRemaining / 1000 / 60) }}分钟
+              </div>
             </div>
           </div>
         </div>
@@ -1545,6 +1604,9 @@ onUnmounted(() => {
         :discoveredEquipment="codexSystem.getDiscoveredEquipment()"
         :discoveredMonsters="codexSystem.getDiscoveredMonsters()"
         :discoveredSkills="codexSystem.getDiscoveredSkills()"
+        :discoveredPlanets="codexSystem.getDiscoveredPlanets()"
+        :categoryConfigs="codexSystem.getAllCategoryConfigs()"
+        :claimReward="(cat: any, id: string) => codexSystem.claimReward(cat, id)"
         @close="currentRoute = 'realm'"
       />
 
@@ -1566,7 +1628,7 @@ onUnmounted(() => {
       />
 
       <!-- 战斗日志（仅战斗页面可见） -->
-      <CombatLog v-if="currentRoute === 'combat'" :logs="combatSystem.combatLog" />
+      <CombatLog v-if="currentRoute === 'combat'" :log="combatSystem.structuredLog" />
       <!-- 伤害飘字（仅战斗页面可见，叠加在内容区上层） -->
       <DamageNumbers v-if="currentRoute === 'combat'" :events="events" :visible="state.settings.showDamageNumbers" />
       </div>
@@ -2147,6 +2209,137 @@ onUnmounted(() => {
   flex: 1;
 }
 
+/* 收集称号区域 */
+.collection-titles {
+  margin: 16px 0;
+  padding: 12px;
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+}
+
+.collection-titles h4 {
+  margin: 0 0 12px 0;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.title-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-header);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  opacity: 0.6;
+  transition: all 0.2s;
+}
+
+.title-card.title-unlocked {
+  opacity: 1;
+  border-color: var(--accent-primary);
+  background: linear-gradient(135deg, var(--bg-header) 0%, rgba(var(--accent-primary-rgb), 0.1) 100%);
+}
+
+.title-icon {
+  font-size: 20px;
+}
+
+.title-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.title-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.title-progress {
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+/* 物品稀有度颜色 */
+.item-rarity {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  min-width: 32px;
+  text-align: center;
+}
+
+.item-rarity.rarity-common {
+  background: #6b7280;
+  color: white;
+}
+
+.item-rarity.rarity-uncommon {
+  background: #10b981;
+  color: white;
+}
+
+.item-rarity.rarity-rare {
+  background: #3b82f6;
+  color: white;
+}
+
+.item-rarity.rarity-epic {
+  background: #8b5cf6;
+  color: white;
+}
+
+.item-rarity.rarity-legendary {
+  background: linear-gradient(135deg, #f59e0b, #ef4444);
+  color: white;
+}
+
+/* 信息标签样式 */
+.info-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.info-value {
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+
+.discount-badge {
+  font-size: 11px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  margin-left: 8px;
+}
+
+.npc-planet {
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
 .btn-sm {
   padding: 4px 12px;
   font-size: 12px;
@@ -2268,6 +2461,31 @@ onUnmounted(() => {
   font-size: 13px;
   color: var(--text-secondary);
   margin-bottom: 8px;
+}
+
+.event-requirement {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-danger, #e74c3c);
+  padding: 4px 8px;
+  background: rgba(231, 76, 60, 0.08);
+  border-radius: var(--radius-sm);
+  margin-bottom: 4px;
+}
+
+.event-requirement.has-item {
+  color: var(--text-success, #27ae60);
+  background: rgba(39, 174, 96, 0.08);
+}
+
+.event-cooldown {
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: var(--radius-sm);
 }
 
 .progress-bar {
