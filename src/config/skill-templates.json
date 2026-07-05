@@ -21,6 +21,16 @@
     "void_slash": { "id": "void_slash", "name": "破空斩", "type": "active", "description": "破空攻击，造成700%伤害，无视30%防御", "damageMultiplier": 7.0, "cooldown": 18, "effects": { "ignoreDefense": 0.30 }, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
     "immortal_body": { "id": "immortal_body", "name": "不灭金身", "type": "passive", "description": "致死时免疫1次伤害（5分钟冷却）", "effects": { "lethalImmune": true, "lethalImmuneCooldown": 300 }, "cooldown": 0, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
 
+    "chaos_palm": { "id": "chaos_palm", "name": "混沌掌", "type": "active", "description": "混沌掌攻击，造成400%伤害，无视20%防御", "damageMultiplier": 4.0, "cooldown": 12, "effects": { "ignoreDefense": 0.20 }, "unlockCondition": { "level": 31 }, "fragmentRequired": 0 },
+    "immortal_sword_array": { "id": "immortal_sword_array", "name": "诛仙剑阵", "type": "active", "description": "诛仙剑阵，造成1000%伤害，破防50%", "damageMultiplier": 10.0, "cooldown": 25, "effects": { "ignoreDefense": 0.50 }, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
+    "tian_gui_xu": { "id": "tian_gui_xu", "name": "天地归虚", "type": "active", "description": "进入无敌状态5秒，回复20%最大生命值", "damageMultiplier": 0, "cooldown": 60, "effects": { "invincible": 5, "heal": 0.20 }, "unlockCondition": { "level": 41 }, "fragmentRequired": 0 },
+    "wan_fa_gui_zong": { "id": "wan_fa_gui_zong", "name": "万法归宗", "type": "active", "description": "复制上一技能（上限500%），冷却30秒", "damageMultiplier": 0, "cooldown": 30, "effects": { "copyLastSkill": true, "maxCopyMultiplier": 5.0 }, "unlockCondition": { "level": 51 }, "fragmentRequired": 0 },
+    "jing_hua_zhi_guang": { "id": "jing_hua_zhi_guang", "name": "净化之光", "type": "active", "description": "解除所有控制效果，免疫3秒", "damageMultiplier": 0, "cooldown": 20, "effects": { "cleanse": true, "immunity": 3 }, "unlockCondition": { "level": 31 }, "fragmentRequired": 0 },
+
+    "wan_xiang_gui_yi": { "id": "wan_xiang_gui_yi", "name": "万象归一", "type": "passive", "description": "被动全属性+10%", "effects": { "allStatsPct": 0.10 }, "cooldown": 0, "unlockCondition": { "level": 31 }, "fragmentRequired": 0 },
+    "chaos_dao": { "id": "chaos_dao", "name": "混沌大道", "type": "passive", "description": "被动全属性+25%，冷却-20%", "effects": { "allStatsPct": 0.25, "cdReduction": 0.20 }, "cooldown": 0, "unlockCondition": { "level": 51 }, "fragmentRequired": 0 },
+    "tian_dao_reincarnation": { "id": "tian_dao_reincarnation", "name": "天道轮回", "type": "passive", "description": "死亡后30分钟后原地复活", "effects": { "revive": true, "reviveCooldown": 1800 }, "cooldown": 0, "unlockCondition": { "level": 61 }, "fragmentRequired": 0 },
+
     "_comment_endless": "无尽模式专属功法（按通关层数解锁）",
     "endless_slash": { "id": "endless_slash", "name": "无尽斩", "type": "active", "description": "无尽之力斩击，造成2000%伤害", "damageMultiplier": 20.0, "cooldown": 20, "effects": { "ignoreDefense": 0.50 }, "unlockCondition": { "endlessFloor": 100 }, "fragmentRequired": 0 },
     "endless_shield": { "id": "endless_shield", "name": "无尽护盾", "type": "active", "description": "生成护盾，吸收100%最大生命值伤害，持续10秒", "damageMultiplier": 0, "cooldown": 60, "effects": { "shield": 1.0, "shieldDuration": 10 }, "unlockCondition": { "endlessFloor": 200 }, "fragmentRequired": 0 },

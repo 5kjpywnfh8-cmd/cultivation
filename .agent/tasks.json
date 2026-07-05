@@ -46,7 +46,7 @@
       "id": "audit-task-002",
       "title": "补充缺失的5个主动+3个被动技能",
       "description": "skill-templates.json 缺少设计文档列出的5个主动技能（混沌掌/诛仙剑阵/天地归虚/万法归宗/净化之光）和3个被动技能（万象归一/混沌大道/天道轮回）。ShopSystem.ts 已将部分秘籍作为商品售卖，但对应技能不存在。需补充技能配置和 SkillSystem 中对应的技能逻辑实现。",
-      "status": "pending",
+      "status": "done",
       "priority": "P0",
       "depends_on": [],
       "max_retries": 3,
