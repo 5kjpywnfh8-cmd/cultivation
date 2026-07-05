@@ -36,6 +36,22 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
 10. 每个任务尽量给出相关设计方案和制作指令引用；制作指令是按需参考，不是主需求源。
 11. `commit_paths` 默认等于 `allowed_paths + test_paths + .agent/`，不得包含无关目录。
 12. `forbidden_paths` 默认包含 `.claude/agents/`、`.claude/commands/`、`.claude/skills/`、`游戏制作/`、`package-lock.json`，除非任务明确就是维护这些文件。
+13. 每个任务必须给出 `task_limits`、`risk_level`、`risk_flags`。
+14. 默认单任务修改文件不超过 5 个、新增文件不超过 3 个、diff 不超过 300 行；预计超过则拆小任务。
+15. 目标文件已超过硬上限时，只允许小补丁；新增大逻辑必须拆模块或标记 `blocked`。
+16. 涉及 `GameState`、存档、配置 schema、事件名、资源 id、UI 数据绑定时，必须设置对应 `risk_flags`，并自动提升为 `high` 风险。
+17. 不把多个系统、UI、配置和文档更新塞进同一任务；文档同步交给 `/update-docs`。
+
+## 规模和风险默认值
+
+- 修改文件：建议 ≤ 5。
+- 新增文件：建议 ≤ 3。
+- diff：建议 ≤ 300 行，硬上限 500 行。
+- Vue 组件：建议 ≤ 300 行，硬上限 450 行。
+- TS 系统文件：建议 ≤ 400 行，硬上限 600 行。
+- Markdown：建议 ≤ 400 行。
+- 既有超大文件允许小补丁，但单次新增不得超过 80 行。
+- 同类失败重复 2 次或超过 `max_retries` 必须 `blocked`。
 
 ## 任务字段
 
@@ -50,6 +66,22 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
   "test_paths": [".agent/test-report.md", ".agent/reports/"],
   "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json"],
   "commit_paths": [".agent/"],
+  "task_limits": {
+    "max_files_changed": 5,
+    "max_files_added": 3,
+    "max_diff_lines": 300,
+    "hard_max_diff_lines": 500,
+    "max_added_lines_per_existing_large_file": 80,
+    "file_size_limits": {
+      "vue_component_recommended_lines": 300,
+      "vue_component_hard_lines": 450,
+      "ts_system_recommended_lines": 400,
+      "ts_system_hard_lines": 600,
+      "md_recommended_lines": 400
+    }
+  },
+  "risk_level": "normal",
+  "risk_flags": [],
   "acceptance": [],
   "verify_commands": [],
   "design_refs": [],

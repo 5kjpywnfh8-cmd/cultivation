@@ -19,6 +19,8 @@ tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob
 - 最新测试报告：`.agent/test-report.md`（修复失败任务时读取）
 - 允许修改路径：`allowed_paths`
 - 禁止修改路径：`forbidden_paths`
+- 任务规模限制：`task_limits`
+- 风险等级和标记：`risk_level`、`risk_flags`
 - 验收标准：`acceptance`
 - 验证命令：`verify_commands`
 - 设计方案引用：`design_refs`
@@ -44,6 +46,12 @@ tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob
 15. 只能修改 `allowed_paths` 和 `.agent/handoff.md`；不得修改 `test_paths`，除非任务明确要求 Developer 写测试。
 16. 不得触碰 `forbidden_paths`。如果实现必须修改越界文件，立即停止，把任务标记为 `BLOCKED` 并在 `.agent/handoff.md` 写明原因。
 17. 完成后必须用 `git diff --name-only` 核对实际修改文件，并在 `.agent/handoff.md` 填写是否越界。
+18. 开始前检查目标文件行数。目标文件超过硬上限时，不得继续追加大段逻辑，只允许小补丁或拆模块。
+19. 单轮默认修改文件 ≤ 5、新增文件 ≤ 3、diff ≤ 300 行；超过硬上限 500 行必须停止并 `BLOCKED`。
+20. 已有超大文件单次新增不得超过 80 行；需要更多改动时拆新模块或拆任务。
+21. 禁止顺手重构。未写入 `acceptance` 的重命名、抽象、格式化、目录迁移一律不做。
+22. 触发 `risk_flags` 时必须写清兼容处理：存档默认值/迁移、配置 schema、事件契约、资源 id、UI 数据来源。
+23. 涉及配置时同步检查系统读取和 UI 展示；涉及 UI 时验证数据来源和空态/错误态。
 
 ## 修复规则
 
@@ -73,6 +81,20 @@ tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob
 - 实际修改文件:
 - 是否只修改 allowed_paths 和 .agent/handoff.md:
 - 是否触碰 forbidden_paths:
+
+### Change Size
+- changed_files:
+- added_files:
+- diff_lines:
+- largest_target_file_lines_before:
+- largest_target_file_lines_after:
+- 是否超过 task_limits:
+
+### Risk Handling
+- risk_level:
+- risk_flags:
+- 存档/配置/公共模型兼容处理:
+- UI/配置/系统一致性处理:
 
 ### Acceptance Mapping
 - 验收项 1: 如何满足

@@ -35,6 +35,16 @@
 - `test_paths`：Tester 允许写入的测试路径；默认只写 `.agent/test-report.md` 和 `.agent/reports/`。
 - `forbidden_paths`：本任务禁止修改的路径。
 - `commit_paths`：Coordinator 最终允许 stage/commit 的路径。
+- `task_limits`：单任务规模限制，包括修改文件数、新增文件数、diff 行数和文件长度限制。
+- `risk_level` / `risk_flags`：高风险标记，用于存档、公共状态、配置 schema、事件契约、资源 id、UI 数据绑定等额外验证。
+
+默认规模限制：
+
+- 修改文件 ≤ 5 个。
+- 新增文件 ≤ 3 个。
+- diff 建议 ≤ 300 行，硬上限 500 行。
+- Vue 组件硬上限 450 行，TS 系统文件硬上限 600 行。
+- 已有超大文件只允许小补丁，单次新增不得超过 80 行。
 
 ## 推荐启动方式
 
@@ -71,8 +81,11 @@
 - `.claude/agents/` 是唯一真实角色定义。
 - `.agent/` 是 `/auto-dev` 的 agent 间通信层。
 - `/auto-dev` 每轮开始前记录 dirty worktree，提交前检查 `git status --short` 和 `git diff --name-only`。
+- `/auto-dev` 每轮必须遵守 `task_limits`，超限或高风险缺验证时标记 `blocked`。
 - 禁止 `git add .` 和 `git add -A`；只能 stage 当前任务 `commit_paths`。
 - 发现越界改动、无关 dirty 文件无法排除、或触碰 `forbidden_paths` 时，标记 `blocked`，不提交。
+- 涉及 `GameState`、存档、配置 schema、事件名、资源 id、UI 数据绑定时必须设置 `risk_flags`。
+- 前端功能不能只用 build 验证，必要时使用 `run-cultivation`、浏览器或截图。
 - Developer 和 Tester 禁止 `git commit`。
 - Coordinator 在 Tester `PASS` 后优先使用 `/commit`。
 - 失败状态不提交。

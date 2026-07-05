@@ -1,3 +1,21 @@
 {
+  "defaults": {
+    "task_limits": {
+      "max_files_changed": 5,
+      "max_files_added": 3,
+      "max_diff_lines": 300,
+      "hard_max_diff_lines": 500,
+      "max_added_lines_per_existing_large_file": 80,
+      "file_size_limits": {
+        "vue_component_recommended_lines": 300,
+        "vue_component_hard_lines": 450,
+        "ts_system_recommended_lines": 400,
+        "ts_system_hard_lines": 600,
+        "md_recommended_lines": 400
+      }
+    },
+    "risk_level": "normal",
+    "risk_flags": []
+  },
   "tasks": []
 }

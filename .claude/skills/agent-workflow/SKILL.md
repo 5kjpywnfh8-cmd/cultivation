@@ -60,6 +60,22 @@ effort: xhigh
       "test_paths": [".agent/test-report.md", ".agent/reports/"],
       "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json"],
       "commit_paths": ["src/ui", "src/systems/cultivation", ".agent/"],
+      "task_limits": {
+        "max_files_changed": 5,
+        "max_files_added": 3,
+        "max_diff_lines": 300,
+        "hard_max_diff_lines": 500,
+        "max_added_lines_per_existing_large_file": 80,
+        "file_size_limits": {
+          "vue_component_recommended_lines": 300,
+          "vue_component_hard_lines": 450,
+          "ts_system_recommended_lines": 400,
+          "ts_system_hard_lines": 600,
+          "md_recommended_lines": 400
+        }
+      },
+      "risk_level": "normal",
+      "risk_flags": [],
       "acceptance": ["属性正确显示", "无数据时有空态", "移动端不重叠"],
       "verify_commands": ["npm run build"],
       "design_refs": [],
@@ -77,10 +93,10 @@ effort: xhigh
 1. 用户运行 `/auto-dev` 或直接要求 `coordinator` 执行。
 2. `coordinator` 缺少任务队列时先派发 `planner`。
 3. `coordinator` 每轮只选一个可执行任务。
-4. `coordinator` 确认任务包含 `allowed_paths`、`test_paths`、`forbidden_paths`、`commit_paths`，并记录任务开始前 dirty worktree。
+4. `coordinator` 确认任务包含路径边界、`task_limits`、`risk_level` 和 `risk_flags`，并记录任务开始前 dirty worktree。
 5. `coordinator` 写入 `.agent/current-task.md`。
 6. `developer` 只修改 `allowed_paths` 和 `.agent/handoff.md`，实现当前任务并更新交接。
-7. `tester` 独立验证，默认只写 `.agent/test-report.md` 和 `.agent/reports/`，并记录 diff 范围检查。
+7. `tester` 独立验证，默认只写 `.agent/test-report.md` 和 `.agent/reports/`，并记录 diff 范围、规模限制和风险验证。
 8. `FAIL` 时回到同一任务修复，最多 `max_retries` 次。
 9. `PASS` 后由 `coordinator` 更新 `.agent/tasks.json` 和 `.agent/progress.md`。
 10. `coordinator` 提交前检查 `git status --short` 和 `git diff --name-only`，只 stage `commit_paths`，再优先使用 `/commit` 提交。
@@ -101,6 +117,11 @@ effort: xhigh
 - Tester 不得修改业务实现代码；测试文件必须位于 `test_paths`。
 - 提交时禁止 `git add .` 和 `git add -A`，只能 stage `commit_paths`。
 - 任务开始前已有 dirty 文件必须记录，并避免纳入本轮提交。
+- 单任务默认修改文件 ≤ 5、新增文件 ≤ 3、diff ≤ 300 行，硬上限 500 行。
+- Vue 组件硬上限 450 行，TS 系统文件硬上限 600 行；既有超大文件单次新增不得超过 80 行。
+- 改 `GameState`、存档结构、配置 schema、事件名、资源 id、UI 数据绑定时必须设置 `risk_flags` 并额外验证。
+- 前端功能不能只用 build 验证，必要时使用 `run-cultivation`、浏览器或截图。
+- `/auto-dev` 不更新长期文档；阶段文档同步使用 `/update-docs`。
 
 ## 插件配合
 

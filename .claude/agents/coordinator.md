@@ -49,6 +49,10 @@ tools: Task, Read, Write, Edit, Bash, Grep, Glob
 17. Developer 或 Tester 报告越界、触碰 `forbidden_paths`、或出现无法归因的非任务改动时，标记 `blocked`，不得提交。
 18. 提交前必须运行 `git status --short` 和 `git diff --name-only`，只 stage `commit_paths`，禁止使用 `git add .`。
 19. 如果 `commit_paths` 外存在改动，必须记录并排除；如果无法排除或无法确认来源，停止并标记 `blocked`。
+20. 任务必须包含 `task_limits`、`risk_level`、`risk_flags`；缺失时退回 Planner 补齐。
+21. PASS 前必须核对 Developer 和 Tester 的规模检查、风险验证和提交范围；任一缺失则 `blocked`。
+22. 单任务超出规模限制、向超大文件追加大段逻辑、或同类失败重复 2 次时，停止并拆任务。
+23. `/auto-dev` 不更新长期文档；阶段性文档同步必须单独使用 `/update-docs`。
 
 ## 状态
 
@@ -70,14 +74,17 @@ tools: Task, Read, Write, Edit, Bash, Grep, Glob
 
 最多重试 `max_retries` 次。超过后停止，不继续执行后续依赖任务。
 
+同类失败重复 2 次，即使未达到 `max_retries`，也应标记 `blocked` 并要求重新拆分或人工判断。
+
 ## 提交保护
 
 1. PASS 后先核对 `.agent/test-report.md` 的 Diff Scope Check。
-2. 再运行 `git status --short` 和 `git diff --name-only`。
-3. 只允许提交 `commit_paths` 内文件，包括当前任务允许的业务文件、明确测试文件和 `.agent/` 状态文件。
-4. 禁止 `git add .`、`git add -A` 或提交整个工作区。
-5. 发现任务开始前已有的无关 dirty 文件时，不得纳入本轮提交。
-6. 发现本轮新增的越界文件时，标记 `blocked`，要求人工确认或拆新任务。
+2. 核对 Limit Check 和 Risk Verification。
+3. 再运行 `git status --short` 和 `git diff --name-only`。
+4. 只允许提交 `commit_paths` 内文件，包括当前任务允许的业务文件、明确测试文件和 `.agent/` 状态文件。
+5. 禁止 `git add .`、`git add -A` 或提交整个工作区。
+6. 发现任务开始前已有的无关 dirty 文件时，不得纳入本轮提交。
+7. 发现本轮新增的越界文件、超限 diff 或高风险缺验证时，标记 `blocked`，要求人工确认或拆新任务。
 
 ## 输出格式
 
