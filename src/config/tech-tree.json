@@ -21,6 +21,34 @@
     "explore_t3": { "id": "explore_t3", "name": "装载优化", "branch": "explore", "tier": 3, "cost": 800, "prerequisites": ["explore_t2"], "effects": { "shipCapacity": 0.50 } },
     "explore_t4": { "id": "explore_t4", "name": "传送门升级", "branch": "explore", "tier": 4, "cost": 2000, "prerequisites": ["explore_t3"], "effects": { "portalCost": -0.50 } },
     "explore_t5": { "id": "explore_t5", "name": "跨星系航行", "branch": "explore", "tier": 5, "cost": 5000, "prerequisites": ["explore_t4"], "effects": { "rareResourceChance": 0.15 } },
-    "explore_t6": { "id": "explore_t6", "name": "维度跳跃", "branch": "explore", "tier": 6, "cost": 12000, "prerequisites": ["explore_t5"], "effects": { "rareResourceChance": 0.30 } }
+    "explore_t6": { "id": "explore_t6", "name": "维度跳跃", "branch": "explore", "tier": 6, "cost": 12000, "prerequisites": ["explore_t5"], "effects": { "rareResourceChance": 0.30 } },
+
+    "combat_t1": { "id": "combat_t1", "name": "战斗入门", "branch": "combat", "tier": 1, "cost": 200, "prerequisites": [], "effects": { "attackPct": 0.05 } },
+    "combat_t2": { "id": "combat_t2", "name": "武器精通", "branch": "combat", "tier": 2, "cost": 500, "prerequisites": ["combat_t1"], "effects": { "attackPct": 0.10 } },
+    "combat_t3": { "id": "combat_t3", "name": "暴击强化", "branch": "combat", "tier": 3, "cost": 1500, "prerequisites": ["combat_t2"], "effects": { "critRate": 0.05, "critDmg": 0.15 } },
+    "combat_t4": { "id": "combat_t4", "name": "战意昂扬", "branch": "combat", "tier": 4, "cost": 4000, "prerequisites": ["combat_t3"], "effects": { "attackPct": 0.15, "skillDmg": 0.15 } },
+    "combat_t5": { "id": "combat_t5", "name": "破甲专精", "branch": "combat", "tier": 5, "cost": 10000, "prerequisites": ["combat_t4"], "effects": { "penetration": 0.10 } },
+    "combat_t6": { "id": "combat_t6", "name": "战神附体", "branch": "combat", "tier": 6, "cost": 25000, "prerequisites": ["combat_t5"], "effects": { "attackPct": 0.30, "critDmg": 0.50 } },
+
+    "building_t1": { "id": "building_t1", "name": "基础建造", "branch": "building", "tier": 1, "cost": 200, "prerequisites": [], "effects": { "buildSpeed": 0.20 } },
+    "building_t2": { "id": "building_t2", "name": "结构强化", "branch": "building", "tier": 2, "cost": 500, "prerequisites": ["building_t1"], "effects": { "buildingHp": 0.30 } },
+    "building_t3": { "id": "building_t3", "name": "高效布局", "branch": "building", "tier": 3, "cost": 1500, "prerequisites": ["building_t2"], "effects": { "adjacentBonus": 0.10 } },
+    "building_t4": { "id": "building_t4", "name": "自动化扩建", "branch": "building", "tier": 4, "cost": 4000, "prerequisites": ["building_t3"], "effects": { "buildSpeed": 0.50, "buildingLimit": 5 } },
+    "building_t5": { "id": "building_t5", "name": "防御工事", "branch": "building", "tier": 5, "cost": 10000, "prerequisites": ["building_t4"], "effects": { "defenseTowerDmg": 0.30 } },
+    "building_t6": { "id": "building_t6", "name": "奇迹建筑", "branch": "building", "tier": 6, "cost": 25000, "prerequisites": ["building_t5"], "effects": { "buildingHp": 1.00, "adjacentBonus": 0.25 } },
+
+    "economy_t1": { "id": "economy_t1", "name": "商业基础", "branch": "economy", "tier": 1, "cost": 200, "prerequisites": [], "effects": { "starCoinGain": 0.10 } },
+    "economy_t2": { "id": "economy_t2", "name": "议价技巧", "branch": "economy", "tier": 2, "cost": 500, "prerequisites": ["economy_t1"], "effects": { "tradeDiscount": 0.10 } },
+    "economy_t3": { "id": "economy_t3", "name": "星元提炼", "branch": "economy", "tier": 3, "cost": 1500, "prerequisites": ["economy_t2"], "effects": { "starYuanGain": 0.20 } },
+    "economy_t4": { "id": "economy_t4", "name": "灵石经营", "branch": "economy", "tier": 4, "cost": 4000, "prerequisites": ["economy_t3"], "effects": { "spiritStoneGain": 0.25 } },
+    "economy_t5": { "id": "economy_t5", "name": "市场掌控", "branch": "economy", "tier": 5, "cost": 10000, "prerequisites": ["economy_t4"], "effects": { "starCoinGain": 0.50, "tradeDiscount": 0.15 } },
+    "economy_t6": { "id": "economy_t6", "name": "经济霸权", "branch": "economy", "tier": 6, "cost": 25000, "prerequisites": ["economy_t5"], "effects": { "starCoinGain": 1.00, "spiritStoneGain": 0.50 } },
+
+    "linkage_t1": { "id": "linkage_t1", "name": "采集联动", "branch": "linkage", "tier": 1, "cost": 500, "prerequisites": ["gather_t3", "produce_t2"], "effects": { "gatherSpeed": 0.15, "produceSpeed": 0.15 } },
+    "linkage_t2": { "id": "linkage_t2", "name": "战备补给", "branch": "linkage", "tier": 2, "cost": 1500, "prerequisites": ["combat_t3", "economy_t2"], "effects": { "attackPct": 0.10, "starCoinGain": 0.20 } },
+    "linkage_t3": { "id": "linkage_t3", "name": "探索生产", "branch": "linkage", "tier": 3, "cost": 4000, "prerequisites": ["explore_t4", "produce_t4"], "effects": { "exploreSpeed": 0.25, "produceSpeed": 0.25 } },
+    "linkage_t4": { "id": "linkage_t4", "name": "建筑经济", "branch": "linkage", "tier": 4, "cost": 10000, "prerequisites": ["building_t4", "economy_t4"], "effects": { "buildSpeed": 0.30, "starCoinGain": 0.30 } },
+    "linkage_t5": { "id": "linkage_t5", "name": "全方位强化", "branch": "linkage", "tier": 5, "cost": 25000, "prerequisites": ["gather_t6", "produce_t6", "combat_t6"], "effects": { "allStats": 0.15, "gatherSpeed": 0.30, "produceSpeed": 0.30 } },
+    "linkage_t6": { "id": "linkage_t6", "name": "无限循环", "branch": "linkage", "tier": 6, "cost": 60000, "prerequisites": ["linkage_t5", "explore_t6", "economy_t6", "building_t6"], "effects": { "allStats": 0.50, "starYuanGain": 1.00 } }
   }
 }

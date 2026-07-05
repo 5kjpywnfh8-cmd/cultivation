@@ -27,6 +27,10 @@ const branches = [
   { id: 'gather', name: '🌿 采集', color: '#4caf50' },
   { id: 'produce', name: '🏭 生产', color: '#ff9800' },
   { id: 'explore', name: '🚀 探索', color: '#2196f3' },
+  { id: 'combat', name: '⚔ 战斗', color: '#f44336' },
+  { id: 'building', name: '🏗 建筑', color: '#9e9e9e' },
+  { id: 'economy', name: '💰 经济', color: '#ffc107' },
+  { id: 'linkage', name: '🔗 联动', color: '#e040fb' },
 ];
 
 function getBranchNodes(branchId: string) {
