@@ -320,11 +320,26 @@ function updateSaveTimeDisplay() {
 // ==================== 事件处理 ====================
 
 function handleBreakthrough() {
-  realmSystem.breakthrough();
+  const success = realmSystem.breakthrough();
+  if (success) {
+    showToast('突破成功！', 'success');
+    // 突破后检查星系解锁
+    planetSystem.updateGalaxyUnlocks();
+  } else {
+    showToast('境界不足，无法突破', 'error');
+  }
 }
 
 function handleSwitchPlanet(planetId: string) {
-  planetSystem.switchPlanet(planetId as 'origin' | 'xuantie' | 'lingzhi' | 'youming' | 'tianjing' | 'huoshan' | 'bingfeng' | 'hundun' | 'fukong' | 'shenyuan');
+  const success = planetSystem.switchPlanet(planetId as any);
+  if (!success) {
+    const galaxy = planetSystem.getPlanetGalaxy(planetId as any);
+    const requiredLevel = planetSystem.getGalaxyRequiredLevel(galaxy);
+    const galaxyName = planetSystem.getGalaxyName(galaxy);
+    if (requiredLevel > 0 && !planetSystem.isGalaxyUnlocked(galaxy)) {
+      showToast(`⚠ 需要 ${galaxyName} 已解锁（境界等级 ${requiredLevel} 级）`, 'warning');
+    }
+  }
 }
 
 function handleEquip(equipmentId: string) {
@@ -1193,6 +1208,12 @@ onMounted(() => {
         const stageNames = ['铜', '银', '金'];
         showToast(`${cfg.icon} ${cfg.name} 达成${stageNames[d.stage - 1]}阶段`, 'info', 2500);
       }
+    });
+
+    // 星系解锁事件
+    events.on('planet:galaxyUnlocked', (data: unknown) => {
+      const d = data as { galaxy: string; name: string };
+      showToast(`🌟 ${d.name}已开启！可以探索该星系的新星球`, 'success', 3000);
     });
 
     // 启动主循环

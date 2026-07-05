@@ -518,6 +518,17 @@ export interface PlayerState {
   tutorialCompleted: boolean;
   /** 新手引导当前步骤索引（用于断点续接） */
   tutorialStep: number;
+  /** 星系解锁状态 */
+  galaxies: {
+    /** 凡人星系（初始解锁） */
+    mortal: boolean;
+    /** 灵修星系（等级21+） */
+    spirit: boolean;
+    /** 天劫星系（等级41+） */
+    tribulation: boolean;
+    /** 仙界星系（等级61+） */
+    immortal: boolean;
+  };
 
   // 核心数据
   realm: RealmProgress;
@@ -674,6 +685,12 @@ export function createNewPlayerState(): PlayerState {
     lastOnlineAt: now,
     tutorialCompleted: false,
     tutorialStep: 0,
+    galaxies: {
+      mortal: true,
+      spirit: false,
+      tribulation: false,
+      immortal: false,
+    },
 
     realm: { realm: '练气', tier: 1, level: 1, starYuan: 0, starYuanToNext: 100 },
     stats: {
