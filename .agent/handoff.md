@@ -29,6 +29,12 @@
 - config_schema: 新任务使用现有 QuestConfig 接口格式 ✅
 - event_contract: QuestSystem 订阅 planet:switched 事件（已有 PlanetSystem 发射），不影响其他监听者 ✅
 
+## Model Routing
+
+- model_profile: high
+- thinking_profile: xhigh
+- escalation_reasons: risk_level:high, risk_flags:config_schema, risk_flags:event_contract
+
 ## Verification
 
 - 命令: `npm run build`

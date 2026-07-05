@@ -27,6 +27,16 @@
   - config_schema
   - event_contract
 
+## Model Routing
+
+- model_profile: high
+- thinking_profile: xhigh
+- escalation_reasons:
+  - risk_level:high
+  - risk_flags:config_schema
+  - risk_flags:event_contract
+- routing_source: `.claude/model-routing.md`
+
 ## Goal
 
 在 quest-config.json 和 QuestSystem.ts 中添加7个星系探索支线任务。

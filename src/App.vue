@@ -106,6 +106,7 @@ import OfflineRewardPanel from './ui/OfflineRewardPanel.vue';
 // 加载动画与过渡效果
 import LoadingScreen from './ui/LoadingScreen.vue';
 import Toast from './ui/Toast.vue';
+import CollectAll from './ui/CollectAll.vue';
 import './ui/Animations.vue';
 
 // 主题样式
@@ -921,6 +922,55 @@ function handleManualSave() {
   }
 }
 
+// ==================== 一键收取 ====================
+
+function handleCollectAllResources() {
+  let totalItems: Record<string, number> = {};
+  let totalCount = 0;
+
+  // 1. 收集所有已解锁星球建筑资源
+  const currentPlanetCache = planetSystem.getCurrentPlanet();
+  for (const [planetId, planet] of Object.entries(state.value.planets)) {
+    if (!planet.unlocked) continue;
+    const result = mapSystem.collectAllResources(planetId as any);
+    if (result.success) {
+      for (const [id, amt] of Object.entries(result.collected)) {
+        totalItems[id] = (totalItems[id] ?? 0) + amt;
+        totalCount += amt;
+      }
+    }
+  }
+  // 恢复当前星球选择（collectAllResources 可能切换 planetId）
+  if (planetSystem.getCurrentPlanet() !== currentPlanetCache) {
+    planetSystem.switchPlanet(currentPlanetCache);
+  }
+
+  // 2. 收集所有灵田中已成熟的作物
+  for (const [, planet] of Object.entries(state.value.planets)) {
+    if (!planet.unlocked) continue;
+    for (const plot of planet.farmPlots ?? []) {
+      if (!plot.seedId) continue;
+      if (Date.now() < plot.harvestAt) continue;
+      const result = farmSystem.harvest(plot.plotId);
+      if (result) {
+        totalItems[result.id] = (totalItems[result.id] ?? 0) + result.amount;
+        totalCount += result.amount;
+      }
+    }
+  }
+
+  // 显示结果
+  const summary = Object.entries(totalItems)
+    .slice(0, 5)
+    .map(([id, amt]) => `${id}×${amt}`)
+    .join('、');
+  if (totalCount > 0) {
+    showToast(`收取完成：${summary}${Object.keys(totalItems).length > 5 ? ' 等' : ''}（共 ${totalCount} 个）`, 'success');
+  } else {
+    showToast('无可收取的资源', 'info');
+  }
+}
+
 // ==================== 存档导入/导出 ====================
 
 function handleExportSave() {
@@ -1188,6 +1238,7 @@ onUnmounted(() => {
         <button class="btn-save" @click="handleManualSave" title="手动保存">💾</button>
         <button class="btn-new-save" @click="handleNewSave" title="创建新存档">📄</button>
         <button class="btn-admin" @click="toggleAdmin" title="管理员模式 (按`键切换)">🛠</button>
+        <CollectAll :state="state" :farmSystem="farmSystem" @collectAll="handleCollectAllResources" />
       </div>
     </header>
 

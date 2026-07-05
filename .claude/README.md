@@ -6,6 +6,7 @@
 
 - `commands/auto-dev.md`：一键启动自动开发流程。
 - `commands/update-docs.md`：独立更新 `游戏制作/` 文档，不进入开发流程。
+- `model-routing.md`：供应商无关的模型档位和 thinking 路由规则。
 - `agents/coordinator.md`：主调度，负责状态推进、失败回环和通过后提交。
 - `agents/planner.md`：只读规划，生成 `.agent/tasks.json`。
 - `agents/developer.md`：单任务开发，只改当前任务允许范围，不提交。
@@ -37,6 +38,8 @@
 - `commit_paths`：Coordinator 最终允许 stage/commit 的路径。
 - `task_limits`：单任务规模限制，包括修改文件数、新增文件数、diff 行数和文件长度限制。
 - `risk_level` / `risk_flags`：高风险标记，用于存档、公共状态、配置 schema、事件契约、资源 id、UI 数据绑定等额外验证。
+- `model_profile` / `thinking_profile`：模型和 thinking 档位，使用 `standard/max`、`high/xhigh`、`rescue/xhigh`，由 `ccswitch` 映射到真实模型。
+- `escalation_reasons`：模型升级原因，只影响当前任务或当前决策。
 
 默认规模限制：
 
@@ -68,6 +71,16 @@
 
 用于扩展和同步 `游戏制作/` 文档，不改 `src/`，不自动提交。
 
+## 模型路由
+
+模型路由使用供应商无关档位，不在 agent frontmatter 中硬编码具体模型名：
+
+- 普通任务：`standard/max`。
+- `risk_level: high` 或存在 `risk_flags`：`high/xhigh`。
+- `BLOCKED`、`retry_count >= 2`、越界判断、提交范围冲突或跨系统决策：`rescue/xhigh`。
+
+不使用 `cheap` 或无 thinking 的低阶模型。具体模型由 `ccswitch` 外部配置映射。
+
 ## 插件
 
 已安装并启用：
@@ -82,6 +95,7 @@
 - `.agent/` 是 `/auto-dev` 的 agent 间通信层。
 - `/auto-dev` 每轮开始前记录 dirty worktree，提交前检查 `git status --short` 和 `git diff --name-only`。
 - `/auto-dev` 每轮必须遵守 `task_limits`，超限或高风险缺验证时标记 `blocked`。
+- `/auto-dev` 每轮必须记录 `model_profile`、`thinking_profile` 和 `escalation_reasons`。
 - 禁止 `git add .` 和 `git add -A`；只能 stage 当前任务 `commit_paths`。
 - 发现越界改动、无关 dirty 文件无法排除、或触碰 `forbidden_paths` 时，标记 `blocked`，不提交。
 - 涉及 `GameState`、存档、配置 schema、事件名、资源 id、UI 数据绑定时必须设置 `risk_flags`。

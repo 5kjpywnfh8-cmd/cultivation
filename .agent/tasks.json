@@ -15,7 +15,10 @@
       }
     },
     "risk_level": "normal",
-    "risk_flags": []
+    "risk_flags": [],
+    "model_profile": "standard",
+    "thinking_profile": "max",
+    "escalation_reasons": []
   },
   "tasks": [
     {
@@ -26,10 +29,27 @@
       "priority": "P1",
       "depends_on": [],
       "max_retries": 3,
-      "allowed_paths": ["src/config/achievement-config.json"],
-      "test_paths": [".agent/test-report.md", ".agent/reports/"],
-      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json", "src/systems/", "src/ui/", "src/core/"],
-      "commit_paths": [".agent/", "src/config/achievement-config.json"],
+      "allowed_paths": [
+        "src/config/achievement-config.json"
+      ],
+      "test_paths": [
+        ".agent/test-report.md",
+        ".agent/reports/"
+      ],
+      "forbidden_paths": [
+        ".claude/agents/",
+        ".claude/commands/",
+        ".claude/skills/",
+        "游戏制作/",
+        "package-lock.json",
+        "src/systems/",
+        "src/ui/",
+        "src/core/"
+      ],
+      "commit_paths": [
+        ".agent/",
+        "src/config/achievement-config.json"
+      ],
       "task_limits": {
         "max_files_changed": 1,
         "max_files_added": 0,
@@ -37,14 +57,26 @@
         "hard_max_diff_lines": 800
       },
       "risk_level": "high",
-      "risk_flags": ["config_schema", "public_state_model"],
+      "risk_flags": [
+        "config_schema",
+        "public_state_model"
+      ],
       "acceptance": [
         "achievement-config.json 包含约115个成就条目，分布在7个category数组中",
         "每个成就有 id、name、description、icon、statField、thresholds（3个数）、rewardPerStage",
         "npm run build 通过，无类型错误",
         "现有成就ID（cult_1~cult_15）保持不变，不破坏已有存档兼容性"
       ],
-      "verify_commands": ["npm run build"]
+      "verify_commands": [
+        "npm run build"
+      ],
+      "model_profile": "high",
+      "thinking_profile": "xhigh",
+      "escalation_reasons": [
+        "risk_level:high",
+        "risk_flags:config_schema",
+        "risk_flags:public_state_model"
+      ]
     },
     {
       "id": "phase4-task-002",
@@ -54,10 +86,26 @@
       "priority": "P1",
       "depends_on": [],
       "max_retries": 3,
-      "allowed_paths": ["src/systems/WeatherSystem.ts", "src/core/GameState.ts"],
-      "test_paths": [".agent/test-report.md", ".agent/reports/"],
-      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json"],
-      "commit_paths": [".agent/", "src/systems/WeatherSystem.ts", "src/core/GameState.ts"],
+      "allowed_paths": [
+        "src/systems/WeatherSystem.ts",
+        "src/core/GameState.ts"
+      ],
+      "test_paths": [
+        ".agent/test-report.md",
+        ".agent/reports/"
+      ],
+      "forbidden_paths": [
+        ".claude/agents/",
+        ".claude/commands/",
+        ".claude/skills/",
+        "游戏制作/",
+        "package-lock.json"
+      ],
+      "commit_paths": [
+        ".agent/",
+        "src/systems/WeatherSystem.ts",
+        "src/core/GameState.ts"
+      ],
       "task_limits": {
         "max_files_changed": 3,
         "max_files_added": 0,
@@ -65,7 +113,11 @@
         "hard_max_diff_lines": 300
       },
       "risk_level": "high",
-      "risk_flags": ["public_state_model", "event_contract", "resource_id"],
+      "risk_flags": [
+        "public_state_model",
+        "event_contract",
+        "resource_id"
+      ],
       "acceptance": [
         "混沌星可同时存在 space_rift 和 thunderstorm 两种天气",
         "双天气时道韵碎片产出×2",
@@ -74,7 +126,17 @@
         "存档加载后双天气状态正确恢复",
         "npm run build 通过"
       ],
-      "verify_commands": ["npm run build"]
+      "verify_commands": [
+        "npm run build"
+      ],
+      "model_profile": "high",
+      "thinking_profile": "xhigh",
+      "escalation_reasons": [
+        "risk_level:high",
+        "risk_flags:public_state_model",
+        "risk_flags:event_contract",
+        "risk_flags:resource_id"
+      ]
     },
     {
       "id": "phase4-task-003",
@@ -84,10 +146,26 @@
       "priority": "P2",
       "depends_on": [],
       "max_retries": 3,
-      "allowed_paths": ["src/systems/FarmSystem.ts"],
-      "test_paths": [".agent/test-report.md", ".agent/reports/"],
-      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json", "src/core/", "src/config/"],
-      "commit_paths": [".agent/", "src/systems/FarmSystem.ts"],
+      "allowed_paths": [
+        "src/systems/FarmSystem.ts"
+      ],
+      "test_paths": [
+        ".agent/test-report.md",
+        ".agent/reports/"
+      ],
+      "forbidden_paths": [
+        ".claude/agents/",
+        ".claude/commands/",
+        ".claude/skills/",
+        "游戏制作/",
+        "package-lock.json",
+        "src/core/",
+        "src/config/"
+      ],
+      "commit_paths": [
+        ".agent/",
+        "src/systems/FarmSystem.ts"
+      ],
       "task_limits": {
         "max_files_changed": 1,
         "max_files_added": 0,
@@ -95,7 +173,9 @@
         "hard_max_diff_lines": 300
       },
       "risk_level": "normal",
-      "risk_flags": ["config_schema"],
+      "risk_flags": [
+        "config_schema"
+      ],
       "acceptance": [
         "灵田可升级到10级（当前上限5级）",
         "Lv6解锁稀有种子，Lv8解锁史诗种子，Lv10解锁传说种子",
@@ -104,7 +184,14 @@
         "现有的Lv2/Lv4种子行为和ID保持不变",
         "npm run build 通过"
       ],
-      "verify_commands": ["npm run build"]
+      "verify_commands": [
+        "npm run build"
+      ],
+      "model_profile": "high",
+      "thinking_profile": "xhigh",
+      "escalation_reasons": [
+        "risk_flags:config_schema"
+      ]
     },
     {
       "id": "phase4-task-004",
@@ -112,7 +199,10 @@
       "description": "在 quest-config.json 和 QuestSystem.ts 中添加7个星系探索支线任务。每个任务对应一个星系的首次进入条件。任务类型为 exploration 类，前置条件为进入对应星球，奖励为解锁下一个星系。在 QuestSystem 的任务类型枚举中添加 'exploration' 支持。",
       "status": "done",
       "priority": "P2",
-      "risk_flags": ["config_schema", "event_contract"],
+      "risk_flags": [
+        "config_schema",
+        "event_contract"
+      ],
       "acceptance": [
         "quest-config.json 新增7个星系探索支线任务条目",
         "QuestSystem 支持 'exploration' 任务目标类型",
@@ -121,20 +211,45 @@
         "不破坏现有104个主线任务的ID和结构",
         "npm run build 通过"
       ],
-      "verify_commands": ["npm run build"]
+      "verify_commands": [
+        "npm run build"
+      ],
+      "model_profile": "high",
+      "thinking_profile": "xhigh",
+      "escalation_reasons": [
+        "risk_flags:config_schema",
+        "risk_flags:event_contract"
+      ]
     },
     {
       "id": "phase4-task-005",
       "title": "一键收取UI组件",
       "description": "新建 src/ui/CollectAll.vue 组件，实现一键收取功能：收取所有建筑暂存资源、收取所有灵田已完成收获、收取所有矿机产出。组件显示可收取总数、各来源明细、收取确认弹窗。在 App.vue 顶部状态栏添加一键收取入口按钮（带收取数量红点角标）。",
-      "status": "pending",
+      "status": "testing",
       "priority": "P2",
       "depends_on": [],
       "max_retries": 3,
-      "allowed_paths": ["src/ui/CollectAll.vue", "src/App.vue"],
-      "test_paths": [".agent/test-report.md", ".agent/reports/"],
-      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json", "src/systems/"],
-      "commit_paths": [".agent/", "src/ui/CollectAll.vue", "src/App.vue"],
+      "allowed_paths": [
+        "src/ui/CollectAll.vue",
+        "src/App.vue"
+      ],
+      "test_paths": [
+        ".agent/test-report.md",
+        ".agent/reports/"
+      ],
+      "forbidden_paths": [
+        ".claude/agents/",
+        ".claude/commands/",
+        ".claude/skills/",
+        "游戏制作/",
+        "package-lock.json",
+        "src/systems/"
+      ],
+      "commit_paths": [
+        ".agent/",
+        "src/ui/CollectAll.vue",
+        "src/App.vue"
+      ],
       "task_limits": {
         "max_files_changed": 2,
         "max_files_added": 1,
@@ -142,7 +257,9 @@
         "hard_max_diff_lines": 350
       },
       "risk_level": "normal",
-      "risk_flags": ["ui_data_binding"],
+      "risk_flags": [
+        "ui_data_binding"
+      ],
       "acceptance": [
         "CollectAll.vue 显示可收取的建筑/灵田/矿机明细",
         "点击收取后资源正确加入背包",
@@ -151,7 +268,14 @@
         "使用现有 Toast 系统显示收获汇总",
         "npm run build 通过"
       ],
-      "verify_commands": ["npm run build"]
+      "verify_commands": [
+        "npm run build"
+      ],
+      "model_profile": "high",
+      "thinking_profile": "xhigh",
+      "escalation_reasons": [
+        "risk_flags:ui_data_binding"
+      ]
     },
     {
       "id": "phase4-task-006",
@@ -161,10 +285,32 @@
       "priority": "P3",
       "depends_on": [],
       "max_retries": 3,
-      "allowed_paths": ["src/config/realm-stats.json", "src/config/monster-templates.json", "src/config/shop-config.json", "src/config/enhance-config.json", "src/config/set-bonus.json", "src/config/endless-talents.json"],
-      "test_paths": [".agent/test-report.md", ".agent/reports/"],
-      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json", "src/systems/", "src/ui/", "src/core/"],
-      "commit_paths": [".agent/", "src/config/"],
+      "allowed_paths": [
+        "src/config/realm-stats.json",
+        "src/config/monster-templates.json",
+        "src/config/shop-config.json",
+        "src/config/enhance-config.json",
+        "src/config/set-bonus.json",
+        "src/config/endless-talents.json"
+      ],
+      "test_paths": [
+        ".agent/test-report.md",
+        ".agent/reports/"
+      ],
+      "forbidden_paths": [
+        ".claude/agents/",
+        ".claude/commands/",
+        ".claude/skills/",
+        "游戏制作/",
+        "package-lock.json",
+        "src/systems/",
+        "src/ui/",
+        "src/core/"
+      ],
+      "commit_paths": [
+        ".agent/",
+        "src/config/"
+      ],
       "task_limits": {
         "max_files_changed": 6,
         "max_files_added": 0,
@@ -172,7 +318,10 @@
         "hard_max_diff_lines": 500
       },
       "risk_level": "high",
-      "risk_flags": ["config_schema", "save_migration"],
+      "risk_flags": [
+        "config_schema",
+        "save_migration"
+      ],
       "acceptance": [
         "每个配置表的数值异常已记录到 test-report.md",
         "修复数值异常的改动不超过 ±30%",
@@ -182,7 +331,16 @@
         "套装效果和天赋节点数值合理",
         "npm run build 通过"
       ],
-      "verify_commands": ["npm run build"]
+      "verify_commands": [
+        "npm run build"
+      ],
+      "model_profile": "high",
+      "thinking_profile": "xhigh",
+      "escalation_reasons": [
+        "risk_level:high",
+        "risk_flags:config_schema",
+        "risk_flags:save_migration"
+      ]
     }
   ]
 }

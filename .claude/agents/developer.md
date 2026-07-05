@@ -26,6 +26,8 @@ tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob
 - 设计方案引用：`design_refs`
 - 制作指令引用：`instruction_refs`
 - 测试失败报告，如果这是一次修复
+- 模型路由规则：`.claude/model-routing.md`
+- 当前任务模型档位：`model_profile`、`thinking_profile`、`escalation_reasons`
 
 ## 工作规则
 
@@ -52,6 +54,8 @@ tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob
 21. 禁止顺手重构。未写入 `acceptance` 的重命名、抽象、格式化、目录迁移一律不做。
 22. 触发 `risk_flags` 时必须写清兼容处理：存档默认值/迁移、配置 schema、事件契约、资源 id、UI 数据来源。
 23. 涉及配置时同步检查系统读取和 UI 展示；涉及 UI 时验证数据来源和空态/错误态。
+24. 默认按 `standard/max` 执行；若当前任务为 `high/xhigh`，必须额外检查高风险兼容项。
+25. 如果实现过程中发现需要 `rescue/xhigh`（例如跨系统决策、任务边界错误、无法判断越界），立即停止并在 `.agent/handoff.md` 标记 `BLOCKED`，不要自行扩大范围。
 
 ## 修复规则
 
@@ -95,6 +99,11 @@ tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob
 - risk_flags:
 - 存档/配置/公共模型兼容处理:
 - UI/配置/系统一致性处理:
+
+### Model Routing
+- model_profile:
+- thinking_profile:
+- escalation_reasons:
 
 ### Acceptance Mapping
 - 验收项 1: 如何满足

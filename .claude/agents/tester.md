@@ -24,6 +24,8 @@ tools: Read, Write, Edit, Bash, Grep, Glob
 - 验收标准：`acceptance`
 - 验证命令：`verify_commands`
 - 可用验证工具，例如 `run-cultivation`
+- 模型路由规则：`.claude/model-routing.md`
+- 当前任务模型档位：`model_profile`、`thinking_profile`、`escalation_reasons`
 
 ## 工作规则
 
@@ -43,6 +45,8 @@ tools: Read, Write, Edit, Bash, Grep, Glob
 14. 必须检查 `task_limits`：修改文件数、新增文件数、diff 行数、超大文件新增行数。
 15. 对 `risk_level: high` 或存在 `risk_flags` 的任务，必须执行额外验证；缺少验证证据时判定 `BLOCKED`。
 16. 前端功能不能只用 `npm run build`，还应使用 `run-cultivation`、浏览器或截图验证关键页面。
+17. 必须在 `.agent/test-report.md` 记录实际使用的 `model_profile`、`thinking_profile` 和 `escalation_reasons`。
+18. 如果验证需要判断越界、提交范围冲突、连续失败或 `BLOCKED`，建议 Coordinator 升级到 `rescue/xhigh` 再决策。
 
 ## 测试维度
 
@@ -100,6 +104,11 @@ PASS | FAIL | BLOCKED
 - event_contract:
 - resource_id:
 - ui_data_binding:
+
+### Model Routing
+- model_profile:
+- thinking_profile:
+- escalation_reasons:
 
 ### Acceptance Check
 - 验收项 1: PASS/FAIL，证据

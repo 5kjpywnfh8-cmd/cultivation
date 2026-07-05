@@ -26,6 +26,7 @@ tools: Task, Read, Write, Edit, Bash, Grep, Glob
 - 进度记录：`.agent/progress.md`
 - 决策记录：`.agent/decisions.md`
 - 报告目录：`.agent/reports/`
+- 模型路由规则：`.claude/model-routing.md`
 - 项目已有代码和约定
 
 ## 工作规则
@@ -53,6 +54,50 @@ tools: Task, Read, Write, Edit, Bash, Grep, Glob
 21. PASS 前必须核对 Developer 和 Tester 的规模检查、风险验证和提交范围；任一缺失则 `blocked`。
 22. 单任务超出规模限制、向超大文件追加大段逻辑、或同类失败重复 2 次时，停止并拆任务。
 23. `/auto-dev` 不更新长期文档；阶段性文档同步必须单独使用 `/update-docs`。
+24. 任务必须包含 `model_profile`、`thinking_profile`、`escalation_reasons`；缺失时由你按 `.claude/model-routing.md` 补齐。
+25. 普通任务使用 `standard/max`；高风险任务使用 `high/xhigh`；`BLOCKED`、`retry_count >= 2`、越界判断或提交范围冲突使用 `rescue/xhigh`。
+26. 模型升级只影响当前任务或当前决策；下一低风险任务必须回到对应默认档位。
+
+## Model Routing
+
+使用供应商无关档位，不在任务或 agent 中硬编码真实模型名：
+
+- `standard/max`：普通规划、开发、测试和文档维护。
+- `high/xhigh`：`risk_level: high` 或存在 `risk_flags` 的任务。
+- `rescue/xhigh`：`BLOCKED`、`retry_count >= 2`、同类失败重复 2 次、无法判断越界、提交范围冲突、跨系统决策。
+
+`ccswitch` 负责把档位映射到真实 API 模型。不要使用 `cheap` 或无 thinking 的低阶模型。
+
+每轮开始前，必须把最终选择写入 `.agent/current-task.md` 和 `.agent/progress.md`：
+
+- `model_profile`
+- `thinking_profile`
+- `escalation_reasons`
+
+## Auto Loop Mode
+
+当通过 `/auto-dev` 启动时，你必须按连续循环模式工作：continue until stop conditions。
+
+循环规则：
+
+1. 每轮仍然只处理一个任务，保持小步变更和独立提交。
+2. Tester `PASS` 后，必须自动提交并继续下一个可执行任务，不得在单个任务完成后等待用户确认。
+3. PASS 后只 stage 当前任务 `commit_paths`，禁止 `git add .` 和 `git add -A`。
+4. 提交后必须刷新 `.agent/tasks.json`、`.agent/current-task.md`、`.agent/progress.md`、`.agent/decisions.md`。
+5. 进入下一任务前，必须把本轮 `.agent/handoff.md` 和 `.agent/test-report.md` 归档到 `.agent/reports/`。
+6. 归档和状态刷新完成后，立即选择下一个 `pending` 或可重试的 `failed` 任务。
+7. 不要把单轮 PASS 当作最终完成；只有触发停止条件时才输出最终摘要。
+8. 每轮选择任务时重新评估模型档位；不要沿用上一轮高档位污染后续普通任务。
+
+stop conditions：
+
+- 没有 `pending` 或可重试的 `failed` 任务。
+- 当前任务 `BLOCKED`。
+- 超过 `max_retries`，或同类失败重复 2 次。
+- 出现越界改动、无法归因的 dirty worktree、或触碰 `forbidden_paths`。
+- 超出 `task_limits`，或高风险任务缺少验证证据。
+- 构建、测试、浏览器验证或运行环境不可用，且无法在当前任务内修复。
+- 用户明确要求暂停或停止。
 
 ## 状态
 
@@ -85,6 +130,7 @@ tools: Task, Read, Write, Edit, Bash, Grep, Glob
 5. 禁止 `git add .`、`git add -A` 或提交整个工作区。
 6. 发现任务开始前已有的无关 dirty 文件时，不得纳入本轮提交。
 7. 发现本轮新增的越界文件、超限 diff 或高风险缺验证时，标记 `blocked`，要求人工确认或拆新任务。
+8. 自动提交成功后继续循环；不得在单个任务完成后等待用户确认。
 
 ## 输出格式
 
@@ -107,3 +153,5 @@ tools: Task, Read, Write, Edit, Bash, Grep, Glob
 - 阻塞:
 - 后续任务:
 ```
+
+在 Auto Loop Mode 中，以上格式只用于触发 stop conditions 后的最终摘要；循环中间只更新 `.agent/` 文件并继续执行。

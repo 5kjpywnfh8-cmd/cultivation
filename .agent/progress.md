@@ -16,6 +16,13 @@
 - next_task: phase4-task-003
 - behavior: `/auto-dev` 应连续执行 pending/failed 任务；PASS 后自动提交并继续，直到触发 stop conditions。
 
+## Model Routing
+
+- model_profile: high
+- thinking_profile: xhigh
+- escalation_reasons: risk_level:high, risk_flags:public_state_model, risk_flags:event_contract, risk_flags:resource_id
+- routing_source: `.claude/model-routing.md`
+
 ## Current Scope
 
 - allowed_paths: `src/systems/WeatherSystem.ts`, `src/core/GameState.ts`
@@ -40,13 +47,13 @@
 
 ## Counters
 
-- pending: 4
+- pending: 3
 - in_progress: 0
 - testing: 0
 - failed: 0
 - blocked: 0
-- done: 2
+- done: 3
 
 ## Next Task
 
-下一个待执行任务是 `phase4-task-003`（灵田系统10级升级 — P2）或按优先级继续。
+正在执行 `phase4-task-004`（星系探索支线任务 — P2）。

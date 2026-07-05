@@ -21,6 +21,7 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
 - `游戏制作/制作计划/02-Phase2-内容扩展.md`
 - 相关设计文档
 - 当前项目目录结构和已有实现
+- 模型路由规则：`.claude/model-routing.md`
 
 ## 拆分原则
 
@@ -41,6 +42,9 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
 15. 目标文件已超过硬上限时，只允许小补丁；新增大逻辑必须拆模块或标记 `blocked`。
 16. 涉及 `GameState`、存档、配置 schema、事件名、资源 id、UI 数据绑定时，必须设置对应 `risk_flags`，并自动提升为 `high` 风险。
 17. 不把多个系统、UI、配置和文档更新塞进同一任务；文档同步交给 `/update-docs`。
+18. 每个任务必须给出 `model_profile`、`thinking_profile`、`escalation_reasons`。
+19. 普通任务默认 `standard/max`；`risk_level: high` 或 `risk_flags` 非空时使用 `high/xhigh`。
+20. 不输出 `cheap`、具体供应商模型名或无 thinking 的低阶模型。
 
 ## 规模和风险默认值
 
@@ -52,6 +56,13 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
 - Markdown：建议 ≤ 400 行。
 - 既有超大文件允许小补丁，但单次新增不得超过 80 行。
 - 同类失败重复 2 次或超过 `max_retries` 必须 `blocked`。
+
+## 模型路由默认值
+
+- 普通任务：`model_profile: "standard"`，`thinking_profile: "max"`。
+- 高风险任务：`model_profile: "high"`，`thinking_profile: "xhigh"`。
+- 不确定、冲突或预计需要救场的任务：拆小或标记 `blocked`，不要直接规划为 `rescue` 常规执行。
+- `escalation_reasons` 记录升级原因，例如 `risk_level:high`、`risk_flags:config_schema`、`cross_system_change`。
 
 ## 任务字段
 
@@ -82,6 +93,9 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
   },
   "risk_level": "normal",
   "risk_flags": [],
+  "model_profile": "standard",
+  "thinking_profile": "max",
+  "escalation_reasons": [],
   "acceptance": [],
   "verify_commands": [],
   "design_refs": [],

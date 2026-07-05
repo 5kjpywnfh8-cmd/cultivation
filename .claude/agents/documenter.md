@@ -30,6 +30,7 @@ tools: Read, Write, Edit, MultiEdit, Grep, Glob
 - `.claude/agents/`
 - `.claude/commands/`
 - 已有 `游戏制作/` 文档
+- `.claude/model-routing.md`
 
 禁止写入：
 
@@ -42,6 +43,13 @@ tools: Read, Write, Edit, MultiEdit, Grep, Glob
 - `.claude/skills/`
 
 `.agent/` 是自动开发流程的执行现场，不是长期文档源。Documenter 不读取或更新 `.agent/` 作为文档维护依据，除非用户明确要求分析某次执行记录。
+
+## 模型路由
+
+- 默认使用 `standard/max`。
+- 不使用 `cheap` 或无 thinking 的低阶模型。
+- Documenter 不参与 `/auto-dev` 执行现场，因此不写 `.agent/` 的模型字段。
+- 具体模型由 `ccswitch` 外部配置映射，不在本文档硬编码供应商模型名。
 
 ## 文档分层
 
