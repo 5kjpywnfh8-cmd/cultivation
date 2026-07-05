@@ -5,6 +5,7 @@
  * - 60分钟周期轮转 + 概率触发机制
  * - 每个星球独立天气状态
  * - 天气对采集的影响：特殊天气解锁专属资源
+ * - 双天气叠加：混沌星可同时存在 space_rift + thunderstorm
  *
  * 设计参考：02-星球与资源系统.md 天气部分
  */
@@ -104,7 +105,7 @@ const PLANET_WEATHERS: Record<PlanetId, WeatherType[]> = {
   tianjing: ['normal', 'thunderstorm'],
   huoshan:  ['normal', 'eruption'],
   bingfeng: ['normal', 'blizzard'],
-  hundun:   ['normal', 'spatialRift', 'voidRift'],
+  hundun:   ['normal', 'spatialRift', 'voidRift', 'thunderstorm'],
   fukong:   ['normal', 'cloudSea'],
   shenyuan: ['normal', 'voidRift', 'spatialRift'],
   shenyu:   ['normal', 'spatialRift', 'cloudSea'],
@@ -151,22 +152,37 @@ export class WeatherSystem implements GameSystem {
     const weather = this.state.weather;
     const validPlanetIds = Object.keys(weather.weatherRemaining)
       .filter((k): k is PlanetId => k in this.state.planets);
+
     for (const planetId of validPlanetIds) {
-      const remaining = weather.weatherRemaining[planetId];
-      if (remaining > 0) {
-        const newRemaining = Math.max(0, remaining - dt);
+      const planet = this.state.planets[planetId];
+      if (!planet) continue;
+
+      // 更新主天气剩余时间
+      const primaryRemaining = weather.weatherRemaining[planetId] ?? 0;
+      if (primaryRemaining > 0) {
+        const newRemaining = Math.max(0, primaryRemaining - dt);
         weather.weatherRemaining[planetId] = newRemaining;
+        planet.weatherRemaining = newRemaining;
 
-        // 同步到星球状态
-        const planet = this.state.planets[planetId];
-        if (planet) {
-          planet.weatherRemaining = newRemaining;
-        }
-
-        // 天气结束
+        // 主天气结束
         if (newRemaining <= 0) {
           this.interventionPlanets.delete(planetId);
-          this.setWeather(planetId, 'normal');
+          weather.currentWeathers[planetId] = 'normal';
+          planet.currentWeather = 'normal';
+        }
+      }
+
+      // 更新次天气剩余时间
+      const secondaryRemaining = weather.secondaryWeatherRemaining[planetId] ?? 0;
+      if (secondaryRemaining > 0) {
+        const newSecondary = Math.max(0, secondaryRemaining - dt);
+        weather.secondaryWeatherRemaining[planetId] = newSecondary;
+        planet.secondaryWeatherRemaining = newSecondary;
+
+        // 次天气结束
+        if (newSecondary <= 0) {
+          weather.secondaryWeathers[planetId] = 'normal';
+          planet.secondaryWeather = 'normal';
         }
       }
     }
@@ -202,6 +218,17 @@ export class WeatherSystem implements GameSystem {
       // 持续时间 2-5 分钟
       const duration = 120 + Math.random() * 180;
       this.setWeather(planetId, weatherType, duration);
+
+      // 混沌星有 30% 概率触发双天气（space_rift + thunderstorm 叠加）
+      if (this.canDualWeather(planetId) && weatherType === 'spatialRift') {
+        if (Math.random() < 0.3) {
+          this.setWeather(planetId, 'thunderstorm', duration, 'secondary');
+        }
+      } else if (this.canDualWeather(planetId) && weatherType === 'thunderstorm') {
+        if (Math.random() < 0.3) {
+          this.setWeather(planetId, 'spatialRift', duration, 'secondary');
+        }
+      }
     }
   }
 
@@ -220,7 +247,12 @@ export class WeatherSystem implements GameSystem {
   /**
    * 设置天气
    */
-  private setWeather(planetId: PlanetId, weatherType: WeatherType, duration = 0): void {
+  private setWeather(planetId: PlanetId, weatherType: WeatherType, duration = 0, slot: 'primary' | 'secondary' = 'primary'): void {
+    if (slot === 'secondary') {
+      this.setSecondaryWeather(planetId, weatherType, duration);
+      return;
+    }
+
     const weather = this.state.weather;
     const planet = this.state.planets[planetId];
 
@@ -235,15 +267,130 @@ export class WeatherSystem implements GameSystem {
     this.events.emit('planet:weatherChanged', { planetId, weather: weatherType });
   }
 
+  /**
+   * 设置次要天气（双天气用）
+   */
+  private setSecondaryWeather(planetId: PlanetId, weatherType: WeatherType, duration = 0): void {
+    const weather = this.state.weather;
+    const planet = this.state.planets[planetId];
+
+    weather.secondaryWeathers[planetId] = weatherType;
+    weather.secondaryWeatherRemaining[planetId] = duration;
+
+    if (planet) {
+      planet.secondaryWeather = weatherType;
+      planet.secondaryWeatherRemaining = duration;
+    }
+
+    this.events.emit('planet:secondaryWeatherChanged', { planetId, secondaryWeather: weatherType });
+  }
+
+  /**
+   * 清除次要天气
+   */
+  private clearSecondaryWeather(planetId: PlanetId): void {
+    const weather = this.state.weather;
+    const planet = this.state.planets[planetId];
+
+    weather.secondaryWeathers[planetId] = 'normal';
+    weather.secondaryWeatherRemaining[planetId] = 0;
+
+    if (planet) {
+      planet.secondaryWeather = 'normal';
+      planet.secondaryWeatherRemaining = 0;
+    }
+  }
+
+
+  // ==================== 双天气逻辑 ====================
+
+  /**
+   * 是否支持双天气（仅混沌星）
+   */
+  private canDualWeather(planetId: PlanetId): boolean {
+    return planetId === 'hundun';
+  }
+
+  /**
+   * 是否为有效的双天气组合（仅 space_rift + thunderstorm）
+   */
+  private isDualWeatherCombo(w1: WeatherType, w2: WeatherType): boolean {
+    return (w1 === 'spatialRift' && w2 === 'thunderstorm') ||
+           (w1 === 'thunderstorm' && w2 === 'spatialRift');
+  }
+
+  /**
+   * 判断当前是否有双天气激活
+   */
+  hasDualWeather(planetId: PlanetId): boolean {
+    if (!this.canDualWeather(planetId)) return false;
+    const primary = this.getCurrentWeather(planetId);
+    const secondary = this.getSecondaryWeather(planetId);
+    return primary !== 'normal' && secondary !== 'normal' &&
+           this.isDualWeatherCombo(primary, secondary);
+  }
+
+  /**
+   * 获取有效采集倍率（双天气时相乘）
+   */
+  getEffectiveGatherMultiplier(planetId: PlanetId): number {
+    const primary = this.getCurrentWeather(planetId);
+    const secondary = this.getSecondaryWeather(planetId);
+
+    let multiplier = 1.0;
+    const primaryConfig = this.getWeatherConfig(primary);
+    if (primaryConfig) multiplier *= primaryConfig.gatherMultiplier;
+
+    if (secondary !== 'normal') {
+      const secondaryConfig = this.getWeatherConfig(secondary);
+      if (secondaryConfig) multiplier *= secondaryConfig.gatherMultiplier;
+
+      // 混沌星双天气时额外道韵倍率
+      if (this.canDualWeather(planetId) && this.isDualWeatherCombo(primary, secondary)) {
+        multiplier *= 2; // 道韵碎片产出×2
+      }
+    }
+
+    return multiplier;
+  }
+
+  /**
+   * 获取对道韵产出倍率（双天气时额外×2）
+   */
+  getDaoYunMultiplier(planetId: PlanetId): number {
+    return this.hasDualWeather(planetId) ? 2.0 : 1.0;
+  }
+
 
   // ==================== 天气-建筑交互（设计文档02 §5.5） ====================
 
   /**
-   * 获取指定星球当前天气对建筑的影响
+   * 获取指定星球当前天气对建筑的影响（双天气时合并效果）
    */
   getWeatherBuildingEffects(planetId: PlanetId): WeatherBuildingEffect {
-    const weather = this.getCurrentWeather(planetId);
-    return WEATHER_BUILDING_EFFECTS[weather] ?? WEATHER_BUILDING_EFFECTS['normal']!;
+    const primary = this.getCurrentWeather(planetId);
+    const secondary = this.getSecondaryWeather(planetId);
+
+    const primaryEffects = WEATHER_BUILDING_EFFECTS[primary] ?? WEATHER_BUILDING_EFFECTS['normal']!;
+
+    if (secondary === 'normal') {
+      return primaryEffects;
+    }
+
+    // 双天气：合并效果
+    const secondaryEffects = WEATHER_BUILDING_EFFECTS[secondary] ?? WEATHER_BUILDING_EFFECTS['normal']!;
+
+    return {
+      // productionMultipliers 合并（相同键取最大值）
+      productionMultipliers: {
+        ...primaryEffects.productionMultipliers,
+        ...secondaryEffects.productionMultipliers,
+      },
+      // damageRatePerMin 相加
+      damageRatePerMin: primaryEffects.damageRatePerMin + secondaryEffects.damageRatePerMin,
+      // visionBonus 取最大值
+      visionBonus: Math.max(primaryEffects.visionBonus, secondaryEffects.visionBonus),
+    };
   }
 
   /**
@@ -282,19 +429,24 @@ export class WeatherSystem implements GameSystem {
   }
 
   /**
-   * 获取当前星球天气
+   * 获取当前星球主要天气
    */
   getCurrentWeather(planetId: PlanetId): WeatherType {
     return this.state.weather.currentWeathers[planetId] ?? 'normal';
   }
 
   /**
-   * 获取天气采集倍率
+   * 获取当前星球次要天气
+   */
+  getSecondaryWeather(planetId: PlanetId): WeatherType {
+    return this.state.weather.secondaryWeathers[planetId] ?? 'normal';
+  }
+
+  /**
+   * 获取天气采集倍率（兼容旧接口，调用 getEffectiveGatherMultiplier）
    */
   getWeatherGatherMultiplier(planetId: PlanetId): number {
-    const weatherType = this.getCurrentWeather(planetId);
-    const config = this.getWeatherConfig(weatherType);
-    return config?.gatherMultiplier ?? 1.0;
+    return this.getEffectiveGatherMultiplier(planetId);
   }
 
   /**
@@ -302,7 +454,12 @@ export class WeatherSystem implements GameSystem {
    */
   isWeatherRequired(planetId: PlanetId, weatherRequired: string): boolean {
     const currentWeather = this.getCurrentWeather(planetId);
-    return currentWeather === weatherRequired;
+    if (currentWeather === weatherRequired) return true;
+    // 双天气时也检查次天气
+    if (this.hasDualWeather(planetId)) {
+      return this.getSecondaryWeather(planetId) === weatherRequired;
+    }
+    return false;
   }
 
   /**
@@ -353,6 +510,9 @@ export class WeatherSystem implements GameSystem {
 
   /**
    * 天气干预：化神期解锁，消耗星尘100主动触发指定天气（持续10分钟）
+   *
+   * 混沌星干预时，如果已有自然天气且为有效的双天气组合，
+   * 不覆盖已有天气，而是将干预天气设为次要天气叠加
    */
   interveneWeather(planetId: PlanetId, weatherType: WeatherType): WeatherInterventionResult {
     const check = this.canInterveneWeather(planetId, weatherType);
@@ -370,8 +530,41 @@ export class WeatherSystem implements GameSystem {
       delete this.state.inventory.items['star_dust'];
     }
 
-    // 标记为干预天气
+    // 检查是否需要在混沌星叠加（已有自然天气且为有效双天气组合）
+    const existingWeather = this.getCurrentWeather(planetId);
+    if (
+      this.canDualWeather(planetId) &&
+      existingWeather !== 'normal' &&
+      existingWeather !== weatherType &&
+      this.isDualWeatherCombo(existingWeather, weatherType)
+    ) {
+      // 已有自然天气且可叠加：设为次天气
+      this.interventionPlanets.add(planetId);
+      this.setSecondaryWeather(planetId, weatherType, INTERVENTION_DURATION);
+
+      this.events.emit('weather:intervention', {
+        planetId,
+        weather: weatherType,
+        duration: INTERVENTION_DURATION,
+        slot: 'secondary',
+      });
+
+      this.events.emit('weather:dualActivated', {
+        planetId,
+        primaryWeather: existingWeather,
+        secondaryWeather: weatherType,
+      });
+
+      return { success: true };
+    }
+
+    // 普通干预：覆盖主天气
     this.interventionPlanets.add(planetId);
+
+    // 如果有次天气（双天气中的另一个），先清除
+    if (this.getSecondaryWeather(planetId) !== 'normal') {
+      this.clearSecondaryWeather(planetId);
+    }
 
     // 设置天气持续10分钟（干预优先级高于自然天气）
     this.setWeather(planetId, weatherType, INTERVENTION_DURATION);
@@ -380,6 +573,7 @@ export class WeatherSystem implements GameSystem {
       planetId,
       weather: weatherType,
       duration: INTERVENTION_DURATION,
+      slot: 'primary',
     });
 
     return { success: true };
@@ -401,15 +595,21 @@ export class WeatherSystem implements GameSystem {
 
   reset(): void {
     this.updateTimer = 0;
-    // 清理干预状态
     const weather = this.state.weather;
     for (const planetId of this.interventionPlanets) {
+      // 清理主天气
       weather.currentWeathers[planetId] = 'normal';
       weather.weatherRemaining[planetId] = 0;
+      // 清理次天气
+      weather.secondaryWeathers[planetId] = 'normal';
+      weather.secondaryWeatherRemaining[planetId] = 0;
+
       const planet = this.state.planets[planetId];
       if (planet) {
         planet.currentWeather = 'normal';
         planet.weatherRemaining = 0;
+        planet.secondaryWeather = 'normal';
+        planet.secondaryWeatherRemaining = 0;
       }
     }
     this.interventionPlanets.clear();

@@ -50,7 +50,7 @@
       "id": "phase4-task-002",
       "title": "双天气叠加系统（混沌星）",
       "description": "在 WeatherSystem.ts 中实现双天气叠加功能：混沌星（hundun）的空间裂缝（space_rift）可与雷暴（thunderstorm）叠加同时生效。实现逻辑：setWeather() 支持第二个天气槽 secondaryWeather；当双天气激活时，空间裂缝和雷暴的效果同时应用，道韵碎片产出×2。干预天气与自然天气也可以叠加。需更新 GameState 中天气相关类型定义。",
-      "status": "pending",
+      "status": "done",
       "priority": "P1",
       "depends_on": [],
       "max_retries": 3,

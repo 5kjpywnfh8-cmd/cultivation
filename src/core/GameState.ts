@@ -151,6 +151,8 @@ export interface Planet {
   hiddenBossProgress: Record<string, number>;
   currentWeather: WeatherType;
   weatherRemaining: number;
+  secondaryWeather: WeatherType;
+  secondaryWeatherRemaining: number;
   resourceReserves: Record<string, {
     current: number;
     max: number;
@@ -376,6 +378,8 @@ export interface CodexState {
 export interface WeatherState {
   currentWeathers: Record<PlanetId, WeatherType>;
   weatherRemaining: Record<PlanetId, number>;
+  secondaryWeathers: Record<PlanetId, WeatherType>;
+  secondaryWeatherRemaining: Record<PlanetId, number>;
   nextWeatherEventAt: number;
   specialWeatherGatherCount: number;
 }
@@ -653,6 +657,7 @@ function createDefaultPlanet(id: PlanetId, name: string, unlocked: boolean, reso
     bossLastKilledAt: 0, hiddenBossUnlocked: false,
     hiddenBossProgress: {},
     currentWeather: 'normal', weatherRemaining: 0,
+    secondaryWeather: 'normal', secondaryWeatherRemaining: 0,
     resourceReserves: resources,
     mapTiles: [], defenseBuildings: [],
     invasion: createDefaultInvasion(),
@@ -792,6 +797,18 @@ export function createNewPlayerState(): PlayerState {
         shenyu: 'normal', xuming: 'normal',
       },
       weatherRemaining: {
+        origin: 0, xuantie: 0, lingzhi: 0, youming: 0,
+        tianjing: 0, huoshan: 0, bingfeng: 0,
+        hundun: 0, fukong: 0, shenyuan: 0,
+        shenyu: 0, xuming: 0,
+      },
+      secondaryWeathers: {
+        origin: 'normal', xuantie: 'normal', lingzhi: 'normal', youming: 'normal',
+        tianjing: 'normal', huoshan: 'normal', bingfeng: 'normal',
+        hundun: 'normal', fukong: 'normal', shenyuan: 'normal',
+        shenyu: 'normal', xuming: 'normal',
+      },
+      secondaryWeatherRemaining: {
         origin: 0, xuantie: 0, lingzhi: 0, youming: 0,
         tianjing: 0, huoshan: 0, bingfeng: 0,
         hundun: 0, fukong: 0, shenyuan: 0,
