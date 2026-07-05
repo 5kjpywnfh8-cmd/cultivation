@@ -14,7 +14,7 @@ const props = defineProps<{
 
 /** 品质→颜色映射 */
 const QUALITY_COLORS: Record<string, string> = {
-  common: '#aaa', fine: '#4ade80', rare: '#60a5fa',
+  common: '#d0d0d0', fine: '#4ade80', rare: '#60a5fa',
   epic: '#a78bfa', legendary: '#fbbf24',
 };
 

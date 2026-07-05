@@ -337,11 +337,8 @@ function handleSwitchPlanet(planetId: string) {
   const success = planetSystem.switchPlanet(planetId as any);
   if (!success) {
     const galaxy = planetSystem.getPlanetGalaxy(planetId as any);
-    const requiredLevel = planetSystem.getGalaxyRequiredLevel(galaxy);
-    const galaxyName = planetSystem.getGalaxyName(galaxy);
-    if (requiredLevel > 0 && !planetSystem.isGalaxyUnlocked(galaxy)) {
-      showToast(`⚠ 需要 ${galaxyName} 已解锁（境界等级 ${requiredLevel} 级）`, 'warning');
-    }
+    const result = planetSystem.canAccessGalaxy(galaxy);
+    showToast(`⚠ ${result.reason ?? '无法切换到该星球'}`, 'warning');
   }
 }
 
