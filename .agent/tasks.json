@@ -80,7 +80,7 @@
       "id": "phase4-task-003",
       "title": "灵田系统10级升级与种子阶梯",
       "description": "将 FarmSystem.ts 灵田等级上限从5级扩展到10级。新增 Lv6（稀有级）、Lv8（史诗级）、Lv10（传说级）种子配置。升级消耗公式沿用现有模式，Lv6-10 额外需求星辰或稀有材料。产量加成每级+10%（Lv10总加成+100%，即x2.0）。自动收获和补种逻辑支持新的生长时间。",
-      "status": "pending",
+      "status": "done",
       "priority": "P2",
       "depends_on": [],
       "max_retries": 3,

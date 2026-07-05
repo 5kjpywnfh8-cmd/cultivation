@@ -8,6 +8,14 @@
 - 当前阶段：Developer 完成，Tester PASS
 - 最近结论：PASS，混沌星双天气叠加系统实现，npm run build 通过
 
+## Auto Loop
+
+- auto_loop: enabled
+- stop_reason: none
+- last_commit: e7878b2
+- next_task: phase4-task-003
+- behavior: `/auto-dev` 应连续执行 pending/failed 任务；PASS 后自动提交并继续，直到触发 stop conditions。
+
 ## Current Scope
 
 - allowed_paths: `src/systems/WeatherSystem.ts`, `src/core/GameState.ts`

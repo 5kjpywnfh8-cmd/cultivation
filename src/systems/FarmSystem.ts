@@ -50,6 +50,30 @@ const SEED_CONFIGS: Record<string, SeedConfig> = {
     cost: { starCoins: 2000 },
     requiredPlotLevel: 4,
   },
+  rare_spirit_seed: {
+    id: 'rare_spirit_seed',
+    name: '稀有灵草种子',
+    growTime: 14400,  // 4小时
+    output: { id: 'rare_herb', name: '稀有灵草', minAmount: 5, maxAmount: 10 },
+    cost: { starCoins: 10000 },
+    requiredPlotLevel: 6,
+  },
+  epic_spirit_seed: {
+    id: 'epic_spirit_seed',
+    name: '史诗灵草种子',
+    growTime: 28800,  // 8小时
+    output: { id: 'epic_herb', name: '史诗灵草', minAmount: 8, maxAmount: 15 },
+    cost: { starCoins: 50000 },
+    requiredPlotLevel: 8,
+  },
+  legendary_spirit_seed: {
+    id: 'legendary_spirit_seed',
+    name: '传说灵草种子',
+    growTime: 57600,  // 16小时
+    output: { id: 'legendary_herb', name: '传说灵草', minAmount: 15, maxAmount: 30 },
+    cost: { starCoins: 200000 },
+    requiredPlotLevel: 10,
+  },
 };
 
 export class FarmSystem implements GameSystem {
@@ -185,20 +209,28 @@ export class FarmSystem implements GameSystem {
   }
 
   /**
-   * 升级灵田（每级+10%产量加成）
+   * 升级灵田（每级+10%产量加成，最高10级）
+   *
+   * Lv1-5：消耗木晶 + 灵液 + 星币
+   * Lv6-7：消耗木晶 + 灵液 + 星币 + 星尘（星辰）
+   * Lv8-9：消耗木晶 + 灵液 + 星币 + 星尘 + 虚空晶石
+   * Lv10：消耗木晶 + 灵液 + 星币 + 星尘 + 虚空晶石（大幅）
    */
   upgradePlot(plotId: number): boolean {
     const lingzhi = this.state.planets.lingzhi;
     if (!lingzhi?.unlocked) return false;
 
     const plot = lingzhi.farmPlots.find(p => p.plotId === plotId);
-    if (!plot || plot.level >= 5) return false;
+    if (!plot || plot.level >= 10) return false;
 
-    // 升级消耗：木晶 + 灵液 + 星币
-    const woodCost = 50 * (plot.level + 1);
-    const liquidCost = 30 * (plot.level + 1);
-    const coinCost = 2000 * (plot.level + 1);
+    const nextLevel = plot.level + 1;
 
+    // 基础消耗（所有等级通用）
+    const woodCost = 50 * nextLevel;
+    const liquidCost = 30 * nextLevel;
+    const coinCost = 2000 * nextLevel;
+
+    // 检查基础物资
     const woodItem = this.state.inventory.items['wood_crystal'];
     const liquidItem = this.state.inventory.items['spirit_liquid'];
 
@@ -206,11 +238,38 @@ export class FarmSystem implements GameSystem {
     if (!liquidItem || liquidItem.quantity < liquidCost) return false;
     if (this.state.currency.starCoins < coinCost) return false;
 
+    // Lv6+ 额外消耗星尘
+    if (nextLevel >= 6) {
+      const dustCost = 20 * nextLevel;
+      const dustItem = this.state.inventory.items['star_dust'];
+      if (!dustItem || dustItem.quantity < dustCost) return false;
+    }
+
+    // Lv8+ 额外消耗虚空晶石
+    if (nextLevel >= 8) {
+      const crystalCost = 5 * nextLevel;
+      const crystalItem = this.state.inventory.items['void_crystal'];
+      if (!crystalItem || crystalItem.quantity < crystalCost) return false;
+    }
+
+    // 扣除消耗
     woodItem.quantity -= woodCost;
     liquidItem.quantity -= liquidCost;
     this.state.currency.starCoins -= coinCost;
 
-    plot.level += 1;
+    if (nextLevel >= 6) {
+      const dustCost = 20 * nextLevel;
+      const dustItem = this.state.inventory.items['star_dust'];
+      if (dustItem) dustItem.quantity -= dustCost;
+    }
+
+    if (nextLevel >= 8) {
+      const crystalCost = 5 * nextLevel;
+      const crystalItem = this.state.inventory.items['void_crystal'];
+      if (crystalItem) crystalItem.quantity -= crystalCost;
+    }
+
+    plot.level = nextLevel;
     return true;
   }
 
