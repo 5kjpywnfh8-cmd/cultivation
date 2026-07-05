@@ -18,6 +18,7 @@ import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, EquipmentSlot } from '../core/GameState';
 import type { EquipmentSystem } from './EquipmentSystem';
+import tradeItemsConfig from '../config/trade-items.json';
 
 // ==================== 类型定义 ====================
 
@@ -203,50 +204,20 @@ const PAVILION_INVENTORY_SIZE = 6;
 /** 灵石阁分店永不刷新类型（没有过期时间） */
 const PAVILION_EXPIRES_AT = 0;
 
-/** 交易物品池 - 资源类 */
-const RESOURCE_POOL: TradeItem[] = [
-  { id: 'trade_iron', name: '精炼铁矿', type: 'resource', giveItem: 'refined_iron', giveAmount: 10, wantItem: 'iron_ore', wantAmount: 50, rarity: 'common' },
-  { id: 'trade_copper', name: '精炼铜矿', type: 'resource', giveItem: 'refined_copper', giveAmount: 8, wantItem: 'copper_ore', wantAmount: 40, rarity: 'common' },
-  { id: 'trade_stardust', name: '浓缩星尘', type: 'resource', giveItem: 'star_dust', giveAmount: 15, wantItem: 'iron_ore', wantAmount: 60, rarity: 'common' },
-  { id: 'trade_crystal', name: '天晶碎片', type: 'resource', giveItem: 'sky_crystal', giveAmount: 5, wantItem: 'star_dust', wantAmount: 30, rarity: 'uncommon' },
-  { id: 'trade_soul', name: '魂石精华', type: 'resource', giveItem: 'soul_stone', giveAmount: 3, wantItem: 'spirit_liquid', wantAmount: 20, rarity: 'rare' },
-  { id: 'trade_spore', name: '珍稀孢子', type: 'resource', giveItem: 'spore', giveAmount: 8, wantItem: 'wood_crystal', wantAmount: 25, rarity: 'uncommon' },
-  { id: 'trade_lifedew', name: '生命露水', type: 'resource', giveItem: 'life_dew', giveAmount: 5, wantItem: 'spirit_liquid', wantAmount: 30, rarity: 'uncommon' },
-  { id: 'trade_darkmoss', name: '暗苔精华', type: 'resource', giveItem: 'dark_moss', giveAmount: 6, wantItem: 'soul_stone', wantAmount: 15, rarity: 'rare' },
-  { id: 'trade_thunder', name: '雷髓结晶', type: 'resource', giveItem: 'thunder_marrow', giveAmount: 3, wantItem: 'sky_crystal', wantAmount: 20, rarity: 'rare' },
-  { id: 'trade_chaos', name: '混沌碎石', type: 'resource', giveItem: 'chaos_stone', giveAmount: 2, wantItem: 'spiritStones', wantAmount: 50, rarity: 'epic' },
-];
+/** 交易物品池 - 资源类（来自 trade-items.json） */
+const RESOURCE_POOL: TradeItem[] = (tradeItemsConfig.pools.resource ?? []) as TradeItem[];
 
-/** 交易物品池 - 装备类 */
-const EQUIPMENT_POOL: TradeItem[] = [
-  { id: 'trade_weapon', name: '神秘武器', type: 'equipment', giveItem: 'random_weapon', giveAmount: 1, wantItem: 'starCoins', wantAmount: 50000, rarity: 'uncommon' },
-  { id: 'trade_armor', name: '神秘防具', type: 'equipment', giveItem: 'random_armor', giveAmount: 1, wantItem: 'starCoins', wantAmount: 80000, rarity: 'rare' },
-  { id: 'trade_talisman', name: '神秘法宝', type: 'equipment', giveItem: 'random_talisman', giveAmount: 1, wantItem: 'starCoins', wantAmount: 120000, rarity: 'epic' },
-];
+/** 交易物品池 - 装备类（来自 trade-items.json） */
+const EQUIPMENT_POOL: TradeItem[] = (tradeItemsConfig.pools.equipment ?? []) as TradeItem[];
 
-/** 交易物品池 - 功法残页类 */
-const SKILL_FRAGMENT_POOL: TradeItem[] = [
-  { id: 'trade_fragment1', name: '功法残页·上', type: 'skill_fragment', giveItem: 'skill_fragment', giveAmount: 3, wantItem: 'daoYun', wantAmount: 1, rarity: 'uncommon' },
-  { id: 'trade_fragment2', name: '功法残页·中', type: 'skill_fragment', giveItem: 'skill_fragment', giveAmount: 5, wantItem: 'daoYun', wantAmount: 2, rarity: 'rare' },
-  { id: 'trade_fragment3', name: '功法残页·下', type: 'skill_fragment', giveItem: 'skill_fragment', giveAmount: 8, wantItem: 'daoYun', wantAmount: 3, rarity: 'epic' },
-];
+/** 交易物品池 - 功法残页类（来自 trade-items.json） */
+const SKILL_FRAGMENT_POOL: TradeItem[] = (tradeItemsConfig.pools.skill_fragment ?? []) as TradeItem[];
 
-/** 交易物品池 - 特殊类 */
-const SPECIAL_POOL: TradeItem[] = [
-  { id: 'trade_enhance_stone', name: '强化保护符', type: 'special', giveItem: 'protection_charm', giveAmount: 1, wantItem: 'spiritStones', wantAmount: 100, rarity: 'rare' },
-  { id: 'trade_evolution', name: '进化精华', type: 'special', giveItem: 'evolution_essence', giveAmount: 2, wantItem: 'spiritStones', wantAmount: 200, rarity: 'epic' },
-  { id: 'trade_refining', name: '灵石精华', type: 'special', giveItem: 'spirit_stone_essence', giveAmount: 3, wantItem: 'spiritStones', wantAmount: 150, rarity: 'rare' },
-  { id: 'trade_soulcrystal', name: '灵魂结晶', type: 'special', giveItem: 'soul_crystal', giveAmount: 2, wantItem: 'spiritStones', wantAmount: 250, rarity: 'epic' },
-];
+/** 交易物品池 - 特殊类（来自 trade-items.json） */
+const SPECIAL_POOL: TradeItem[] = (tradeItemsConfig.pools.special ?? []) as TradeItem[];
 
-/** 交易物品池 - 稀有材料类 */
-const RARE_MATERIAL_POOL: TradeItem[] = [
-  { id: 'trade_ghostfire', name: '幽冥火种', type: 'rare_material', giveItem: 'ghost_fire', giveAmount: 3, wantItem: 'spiritStones', wantAmount: 80, rarity: 'rare' },
-  { id: 'trade_arcstone', name: '电弧石', type: 'rare_material', giveItem: 'arc_stone', giveAmount: 3, wantItem: 'spiritStones', wantAmount: 120, rarity: 'rare' },
-  { id: 'trade_voidvine', name: '虚空藤蔓', type: 'rare_material', giveItem: 'void_vine', giveAmount: 5, wantItem: 'spiritStones', wantAmount: 100, rarity: 'rare' },
-  { id: 'trade_daofragment', name: '道韵碎片', type: 'rare_material', giveItem: 'dao_fragment', giveAmount: 1, wantItem: 'spiritStones', wantAmount: 300, rarity: 'epic' },
-  { id: 'trade_chaosorigin', name: '混沌本源', type: 'rare_material', giveItem: 'chaos_origin', giveAmount: 1, wantItem: 'daoYun', wantAmount: 5, rarity: 'legendary' },
-];
+/** 交易物品池 - 稀有材料类（来自 trade-items.json） */
+const RARE_MATERIAL_POOL: TradeItem[] = (tradeItemsConfig.pools.rare_material ?? []) as TradeItem[];
 
 /** 收集称号配置 */
 const COLLECTION_TITLES: CollectionTitle[] = [
