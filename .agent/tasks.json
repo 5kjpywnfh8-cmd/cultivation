@@ -281,7 +281,7 @@
       "id": "phase4-task-006",
       "title": "数值平衡验证（配置表审查）",
       "description": "对关键配置表和数值公式进行平衡验证。检查项：(1) realm-stats.json 60级属性表验证数值递增合理；(2) monster-templates.json 中19个Boss属性验证战斗时长范围；(3) shop-config.json 商品价格与经济线平衡；(4) enhance-config.json 强化曲线；(5) set-bonus.json 6套套装效果数值对比；(6) endless-talents.json 14个天赋节点消耗和效果。先审查，再修复。",
-      "status": "pending",
+      "status": "done",
       "priority": "P3",
       "depends_on": [],
       "max_retries": 3,
