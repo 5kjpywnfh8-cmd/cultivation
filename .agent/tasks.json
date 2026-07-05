@@ -225,7 +225,7 @@
       "id": "phase4-task-005",
       "title": "一键收取UI组件",
       "description": "新建 src/ui/CollectAll.vue 组件，实现一键收取功能：收取所有建筑暂存资源、收取所有灵田已完成收获、收取所有矿机产出。组件显示可收取总数、各来源明细、收取确认弹窗。在 App.vue 顶部状态栏添加一键收取入口按钮（带收取数量红点角标）。",
-      "status": "testing",
+      "status": "done",
       "priority": "P2",
       "depends_on": [],
       "max_retries": 3,
