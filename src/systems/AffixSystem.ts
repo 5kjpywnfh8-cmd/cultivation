@@ -2,7 +2,7 @@
  * 星渊仙途 - 词条系统
  *
  * 职责：
- * - 装备每+10强化等级获得额外词条槽
+ * - 词条槽由装备品质决定（白1/绿2/蓝3/紫4/橙红金5）
  * - 5个词条槽（槽1-3主词条/槽4副词条/槽5特殊词条）
  * - 词条池抽取、重铸、品质影响
  *
@@ -78,30 +78,55 @@ export class AffixSystem implements GameSystem {
   update(_dt: number): void {}
 
   /**
+   * 根据品质获取词条槽数
+   *
+   * 设计规范 04-装备系统.md 2.1：
+   * 白(common)=1槽，绿(fine)=2槽，蓝(rare)=3槽
+   * 紫(epic)=4槽，橙(legendary)/红(mythic)/金(primordial)=5槽
+   * 太古(ancient)/无限(infinite)=5槽
+   */
+  getSlotCountForQuality(quality: EquipmentQuality): number {
+    switch (quality) {
+      case 'common': return 1;
+      case 'fine': return 2;
+      case 'rare': return 3;
+      case 'epic': return 4;
+      case 'legendary':
+      case 'mythic':
+      case 'primordial':
+      case 'ancient':
+      case 'infinite':
+        return 5;
+      default: return 3;
+    }
+  }
+
+  /**
    * 为装备生成词条
    *
    * @param equipment 装备
-   * @param slotCount 词条槽总数
+   * @param slotCount 词条槽总数（不传则根据品质自动计算）
    */
-  generateAffixes(equipment: Equipment, slotCount: number): void {
+  generateAffixes(equipment: Equipment, slotCount?: number): void {
+    const count = slotCount ?? this.getSlotCountForQuality(equipment.quality);
     equipment.affixes = [];
-    equipment.totalAffixSlots = slotCount;
+    equipment.totalAffixSlots = count;
 
     // 主词条（槽1-3）
-    const mainSlots = Math.min(3, slotCount);
+    const mainSlots = Math.min(3, count);
     for (let i = 0; i < mainSlots; i++) {
       const affix = this.rollAffix(equipment.quality, 'main');
       if (affix) equipment.affixes.push(affix);
     }
 
     // 副词条（槽4）
-    if (slotCount >= 4) {
+    if (count >= 4) {
       const subAffix = this.rollAffix(equipment.quality, 'sub');
       if (subAffix) equipment.affixes.push(subAffix);
     }
 
     // 特殊词条（槽5）
-    if (slotCount >= 5) {
+    if (count >= 5) {
       const specialAffix = this.rollSpecialAffix(equipment.quality);
       if (specialAffix) equipment.affixes.push(specialAffix);
     }

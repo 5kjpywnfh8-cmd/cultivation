@@ -191,15 +191,15 @@ export class EquipmentSystem implements GameSystem {
       qualityLevel: 0,
       enhanceLevel: 0,
       affixes: [],
-      totalAffixSlots: 3,
+      totalAffixSlots: this.affixSystem?.getSlotCountForQuality(quality) ?? 3,
       sourcePlanet: undefined,
       locked: false,
       acquiredAt: Date.now(),
     };
 
-    // 生成初始词条（3个主词条）
+    // 生成初始词条（不传 slotCount 时由 AffixSystem 根据品质自动计算）
     if (this.affixSystem) {
-      this.affixSystem.generateAffixes(equipment, 3);
+      this.affixSystem.generateAffixes(equipment);
     }
 
     // 存入装备库
@@ -259,7 +259,7 @@ export class EquipmentSystem implements GameSystem {
       qualityLevel: 0,
       enhanceLevel: 0,
       affixes: [],
-      totalAffixSlots: 3,
+      totalAffixSlots: this.affixSystem?.getSlotCountForQuality(validQuality) ?? 3,
       sourcePlanet: undefined,
       locked: false,
       acquiredAt: Date.now(),

@@ -14,7 +14,6 @@
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState } from '../core/GameState';
-import type { AffixSystem } from './AffixSystem';
 import type { EventSystem } from './EventSystem';
 
 /** 强化配置 */
@@ -54,13 +53,11 @@ export class EnhanceSystem implements GameSystem {
   private state: PlayerState;
   private events: EventBus;
   private config: EnhanceConfig;
-  private affixSystem: AffixSystem | null = null;
   private eventSystem: EventSystem | null = null;
 
-  constructor(state: PlayerState, events: EventBus, config: EnhanceConfig, affixSystem?: AffixSystem) {
+  constructor(state: PlayerState, events: EventBus, config: EnhanceConfig) {
     this.state = state;
     this.events = events;
-    this.affixSystem = affixSystem ?? null;
     this.config = config;
   }
 
@@ -130,14 +127,6 @@ export class EnhanceSystem implements GameSystem {
     if (success) {
       // 强化成功
       equipment.enhanceLevel += 1;
-
-      // 每+5强化等级获得额外词条槽（+5/+10/+15...）
-      if (equipment.enhanceLevel % 5 === 0 && this.affixSystem) {
-        const newSlotCount = 3 + Math.floor(equipment.enhanceLevel / 5);
-        if (newSlotCount > equipment.totalAffixSlots) {
-          this.affixSystem.generateAffixes(equipment, newSlotCount);
-        }
-      }
 
       // 更新统计
       this.state.stats_log.totalEnhanceCount += 1;

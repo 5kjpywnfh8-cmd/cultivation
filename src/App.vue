@@ -167,7 +167,7 @@ const equipmentSystem = new EquipmentSystem(
   affixSystem,
   setBonusSystem,
 );
-const enhanceSystem = new EnhanceSystem(state.value, events, enhanceData, affixSystem);
+const enhanceSystem = new EnhanceSystem(state.value, events, enhanceData);
 const combatSystem = reactive(new CombatSystem(
   state.value, events,
   monsterData.monsters,
