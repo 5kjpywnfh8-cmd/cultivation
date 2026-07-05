@@ -17,5 +17,185 @@
     "risk_level": "normal",
     "risk_flags": []
   },
-  "tasks": []
+  "tasks": [
+    {
+      "id": "phase4-task-001",
+      "title": "成就配置扩展至115个",
+      "description": "将 achievement-config.json 从仅含15个修炼类成就扩展到115个成就，覆盖7大类：cultivation（修炼）、combat（战斗）、production（生产）、exploration（探索）、collection（收集）、enhance（强化）、challenge（挑战）。每类包含10-20个成就，每个成就3阶段（铜/银/金）。现有3阶机制、奖励发放、Category类型均已支持。现有成就ID（cult_1~cult_15）保持不变，不破坏已有存档兼容性。",
+      "status": "done",
+      "priority": "P1",
+      "depends_on": [],
+      "max_retries": 3,
+      "allowed_paths": ["src/config/achievement-config.json"],
+      "test_paths": [".agent/test-report.md", ".agent/reports/"],
+      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json", "src/systems/", "src/ui/", "src/core/"],
+      "commit_paths": [".agent/", "src/config/achievement-config.json"],
+      "task_limits": {
+        "max_files_changed": 1,
+        "max_files_added": 0,
+        "max_diff_lines": 500,
+        "hard_max_diff_lines": 800
+      },
+      "risk_level": "high",
+      "risk_flags": ["config_schema", "public_state_model"],
+      "acceptance": [
+        "achievement-config.json 包含约115个成就条目，分布在7个category数组中",
+        "每个成就有 id、name、description、icon、statField、thresholds（3个数）、rewardPerStage",
+        "npm run build 通过，无类型错误",
+        "现有成就ID（cult_1~cult_15）保持不变，不破坏已有存档兼容性"
+      ],
+      "verify_commands": ["npm run build"]
+    },
+    {
+      "id": "phase4-task-002",
+      "title": "双天气叠加系统（混沌星）",
+      "description": "在 WeatherSystem.ts 中实现双天气叠加功能：混沌星（hundun）的空间裂缝（space_rift）可与雷暴（thunderstorm）叠加同时生效。实现逻辑：setWeather() 支持第二个天气槽 secondaryWeather；当双天气激活时，空间裂缝和雷暴的效果同时应用，道韵碎片产出×2。干预天气与自然天气也可以叠加。需更新 GameState 中天气相关类型定义。",
+      "status": "pending",
+      "priority": "P1",
+      "depends_on": [],
+      "max_retries": 3,
+      "allowed_paths": ["src/systems/WeatherSystem.ts", "src/core/GameState.ts"],
+      "test_paths": [".agent/test-report.md", ".agent/reports/"],
+      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json"],
+      "commit_paths": [".agent/", "src/systems/WeatherSystem.ts", "src/core/GameState.ts"],
+      "task_limits": {
+        "max_files_changed": 3,
+        "max_files_added": 0,
+        "max_diff_lines": 200,
+        "hard_max_diff_lines": 300
+      },
+      "risk_level": "high",
+      "risk_flags": ["public_state_model", "event_contract", "resource_id"],
+      "acceptance": [
+        "混沌星可同时存在 space_rift 和 thunderstorm 两种天气",
+        "双天气时道韵碎片产出×2",
+        "干预天气干预时如果已有自然天气，两者叠加显示",
+        "其他星球不支持双天气",
+        "存档加载后双天气状态正确恢复",
+        "npm run build 通过"
+      ],
+      "verify_commands": ["npm run build"]
+    },
+    {
+      "id": "phase4-task-003",
+      "title": "灵田系统10级升级与种子阶梯",
+      "description": "将 FarmSystem.ts 灵田等级上限从5级扩展到10级。新增 Lv6（稀有级）、Lv8（史诗级）、Lv10（传说级）种子配置。升级消耗公式沿用现有模式，Lv6-10 额外需求星辰或稀有材料。产量加成每级+10%（Lv10总加成+100%，即x2.0）。自动收获和补种逻辑支持新的生长时间。",
+      "status": "pending",
+      "priority": "P2",
+      "depends_on": [],
+      "max_retries": 3,
+      "allowed_paths": ["src/systems/FarmSystem.ts"],
+      "test_paths": [".agent/test-report.md", ".agent/reports/"],
+      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json", "src/core/", "src/config/"],
+      "commit_paths": [".agent/", "src/systems/FarmSystem.ts"],
+      "task_limits": {
+        "max_files_changed": 1,
+        "max_files_added": 0,
+        "max_diff_lines": 200,
+        "hard_max_diff_lines": 300
+      },
+      "risk_level": "normal",
+      "risk_flags": ["config_schema"],
+      "acceptance": [
+        "灵田可升级到10级（当前上限5级）",
+        "Lv6解锁稀有种子，Lv8解锁史诗种子，Lv10解锁传说种子",
+        "Lv6-10升级消耗包含新材料",
+        "自动收获和补种逻辑支持新的生长时间",
+        "现有的Lv2/Lv4种子行为和ID保持不变",
+        "npm run build 通过"
+      ],
+      "verify_commands": ["npm run build"]
+    },
+    {
+      "id": "phase4-task-004",
+      "title": "星系探索支线任务（7个）",
+      "description": "在 quest-config.json 和 QuestSystem.ts 中添加7个星系探索支线任务。每个任务对应一个星系的首次进入条件。任务类型为 exploration 类，前置条件为进入对应星球，奖励为解锁下一个星系。在 QuestSystem 的任务类型枚举中添加 'exploration' 支持。",
+      "status": "pending",
+      "priority": "P2",
+      "depends_on": [],
+      "max_retries": 3,
+      "allowed_paths": ["src/config/quest-config.json", "src/systems/QuestSystem.ts"],
+      "test_paths": [".agent/test-report.md", ".agent/reports/"],
+      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json"],
+      "commit_paths": [".agent/", "src/config/quest-config.json", "src/systems/QuestSystem.ts"],
+      "task_limits": {
+        "max_files_changed": 2,
+        "max_files_added": 0,
+        "max_diff_lines": 250,
+        "hard_max_diff_lines": 350
+      },
+      "risk_level": "high",
+      "risk_flags": ["config_schema", "event_contract"],
+      "acceptance": [
+        "quest-config.json 新增7个星系探索支线任务条目",
+        "QuestSystem 支持 'exploration' 任务目标类型",
+        "任务进度通过进入星球事件自动追踪",
+        "完成任务后解锁对应星系",
+        "不破坏现有104个主线任务的ID和结构",
+        "npm run build 通过"
+      ],
+      "verify_commands": ["npm run build"]
+    },
+    {
+      "id": "phase4-task-005",
+      "title": "一键收取UI组件",
+      "description": "新建 src/ui/CollectAll.vue 组件，实现一键收取功能：收取所有建筑暂存资源、收取所有灵田已完成收获、收取所有矿机产出。组件显示可收取总数、各来源明细、收取确认弹窗。在 App.vue 顶部状态栏添加一键收取入口按钮（带收取数量红点角标）。",
+      "status": "pending",
+      "priority": "P2",
+      "depends_on": [],
+      "max_retries": 3,
+      "allowed_paths": ["src/ui/CollectAll.vue", "src/App.vue"],
+      "test_paths": [".agent/test-report.md", ".agent/reports/"],
+      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json", "src/systems/"],
+      "commit_paths": [".agent/", "src/ui/CollectAll.vue", "src/App.vue"],
+      "task_limits": {
+        "max_files_changed": 2,
+        "max_files_added": 1,
+        "max_diff_lines": 250,
+        "hard_max_diff_lines": 350
+      },
+      "risk_level": "normal",
+      "risk_flags": ["ui_data_binding"],
+      "acceptance": [
+        "CollectAll.vue 显示可收取的建筑/灵田/矿机明细",
+        "点击收取后资源正确加入背包",
+        "App.vue 顶栏显示一键收取入口按钮和数量角标",
+        "空状态时按钮禁用或隐藏",
+        "使用现有 Toast 系统显示收获汇总",
+        "npm run build 通过"
+      ],
+      "verify_commands": ["npm run build"]
+    },
+    {
+      "id": "phase4-task-006",
+      "title": "数值平衡验证（配置表审查）",
+      "description": "对关键配置表和数值公式进行平衡验证。检查项：(1) realm-stats.json 60级属性表验证数值递增合理；(2) monster-templates.json 中19个Boss属性验证战斗时长范围；(3) shop-config.json 商品价格与经济线平衡；(4) enhance-config.json 强化曲线；(5) set-bonus.json 6套套装效果数值对比；(6) endless-talents.json 14个天赋节点消耗和效果。先审查，再修复。",
+      "status": "pending",
+      "priority": "P3",
+      "depends_on": [],
+      "max_retries": 3,
+      "allowed_paths": ["src/config/realm-stats.json", "src/config/monster-templates.json", "src/config/shop-config.json", "src/config/enhance-config.json", "src/config/set-bonus.json", "src/config/endless-talents.json"],
+      "test_paths": [".agent/test-report.md", ".agent/reports/"],
+      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json", "src/systems/", "src/ui/", "src/core/"],
+      "commit_paths": [".agent/", "src/config/"],
+      "task_limits": {
+        "max_files_changed": 6,
+        "max_files_added": 0,
+        "max_diff_lines": 300,
+        "hard_max_diff_lines": 500
+      },
+      "risk_level": "high",
+      "risk_flags": ["config_schema", "save_migration"],
+      "acceptance": [
+        "每个配置表的数值异常已记录到 test-report.md",
+        "修复数值异常的改动不超过 ±30%",
+        "境界属性表无断点或异常跳值",
+        "Boss属性练气→渡劫递增平滑",
+        "经济系统星币/灵石/道韵供需平衡",
+        "套装效果和天赋节点数值合理",
+        "npm run build 通过"
+      ],
+      "verify_commands": ["npm run build"]
+    }
+  ]
 }

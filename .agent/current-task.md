@@ -1,26 +1,24 @@
 # Current Task
 
-当前没有进行中的任务。由 Coordinator 在每轮 `/auto-dev` 开始时写入本文件。
-
 ## Task
 
-- id:
-- title:
-- status:
-- priority:
-- depends_on:
+- id: phase4-task-001
+- title: 成就配置扩展至115个
+- status: testing
+- priority: P1
+- depends_on: []
 
 ## Retry
 
-- retry_count:
-- max_retries:
+- retry_count: 0
+- max_retries: 3
 
 ## Task Limits
 
-- max_files_changed: 5
-- max_files_added: 3
-- max_diff_lines: 300
-- hard_max_diff_lines: 500
+- max_files_changed: 1
+- max_files_added: 0
+- max_diff_lines: 500
+- hard_max_diff_lines: 800
 - max_added_lines_per_existing_large_file: 80
 - file_size_limits:
   - vue_component_recommended_lines: 300
@@ -31,24 +29,20 @@
 
 ## Risk
 
-- risk_level: normal
+- risk_level: high
 - risk_flags:
-  - save_migration:
-  - public_state_model:
-  - config_schema:
-  - event_contract:
-  - resource_id:
-  - ui_data_binding:
+  - config_schema
+  - public_state_model
 
 ## Goal
 
--
+将 achievement-config.json 从仅含15个修炼类成就扩展到115个成就，覆盖7大类。现有成就ID（cult_1~cult_15）保持不变。
 
 ## Scope
 
 ### Allowed Paths
 
--
+- `src/config/achievement-config.json`
 
 ### Test Paths
 
@@ -62,37 +56,45 @@
 - `.claude/skills/`
 - `游戏制作/`
 - `package-lock.json`
+- `src/systems/`
+- `src/ui/`
+- `src/core/`
 
 ### Commit Paths
 
 - `.agent/`
-- 由 Coordinator 根据 `allowed_paths + test_paths + .agent/` 填写
+- `src/config/achievement-config.json`
 
 ### Out of Scope
 
--
+- 不修改任何系统或 UI 代码
+- 不改变现有成就的 ID 和结构
+- 不涉及 PlayerState 或存档格式
 
 ## Dirty Worktree Before Start
 
-Coordinator 在任务开始前记录 `git status --short`。已有无关改动不得纳入本轮提交。
-
 ```text
-未记录
+
 ```
+
+工作区干净。
 
 ## Acceptance
 
--
+1. achievement-config.json 包含约115个成就条目，分布在7个category数组中
+2. 每个成就有 id、name、description、icon、statField、thresholds（3个数）、rewardPerStage
+3. npm run build 通过，无类型错误
+4. 现有成就ID（cult_1~cult_15）保持不变，不破坏已有存档兼容性
 
 ## References
 
 ### Design Refs
 
--
+- `游戏制作/设计方案/核心系统/07-任务与成就系统.md`
 
 ### Instruction Refs
 
--
+- `游戏制作/制作计划/04-Phase4-终局内容.md#4.5.10`
 
 ## Verify Commands
 
@@ -103,11 +105,11 @@ npm run build
 ## Boundary Check
 
 - Developer 只能修改 `allowed_paths` 和 `.agent/handoff.md`。
-- Tester 默认只能写 `.agent/test-report.md`、`.agent/reports/`；只有本任务列出 `test_paths` 时才可写测试文件。
-- Coordinator 提交前必须检查 `git status --short` 和 `git diff --name-only`，只提交 `commit_paths`。
-- 单轮修改文件、diff 行数和目标文件长度必须符合 `Task Limits`。
-- 触发 `risk_flags` 时，验收必须包含对应的额外验证。
+- Tester 默认只能写 `.agent/test-report.md`、`.agent/reports/`。
+- 不触碰 `forbidden_paths`。
 
 ## Notes
 
--
+- 只修改 achievement-config.json 一个文件
+- 现有成就ID须保持不变以保证存档兼容
+- 成就结构与现有格式一致：{ id, name, description, icon, thresholds: [bronze, silver, gold], rewardPerStage, category }

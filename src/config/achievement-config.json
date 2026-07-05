@@ -1,5 +1,5 @@
 {
-  "_comment": "成就配置表 - 数据源：09-成就系统.md，115个成就（9子类）",
+  "_comment": "成就配置表 - 7大类107个成就",
   "version": 2,
   "stages": {
     "bronze": {
@@ -211,6 +211,1214 @@
           2000
         ],
         "rewardPerStage": 0.05
+      }
+    ],
+    "combat": [
+      {
+        "id": "combat_1",
+        "name": "初战告捷",
+        "description": "击杀10只怪物",
+        "icon": "⚔",
+        "statField": "totalKills",
+        "thresholds": [
+          10,
+          100,
+          1000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "combat_2",
+        "name": "百人斩",
+        "description": "击杀100只怪物",
+        "icon": "🗡",
+        "statField": "totalKills",
+        "thresholds": [
+          100,
+          500,
+          5000
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "combat_3",
+        "name": "千人斩",
+        "description": "击杀1000只怪物",
+        "icon": "💀",
+        "statField": "totalKills",
+        "thresholds": [
+          1000,
+          5000,
+          50000
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "combat_4",
+        "name": "Boss猎手",
+        "description": "击杀5个Boss",
+        "icon": "👹",
+        "statField": "totalBossKills",
+        "thresholds": [
+          5,
+          20,
+          50
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "combat_5",
+        "name": "暴击大师",
+        "description": "触发100次暴击",
+        "icon": "💥",
+        "statField": "totalCrits",
+        "thresholds": [
+          100,
+          500,
+          2000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "combat_6",
+        "name": "闪避达人",
+        "description": "闪避50次攻击",
+        "icon": "💨",
+        "statField": "totalDodges",
+        "thresholds": [
+          50,
+          200,
+          1000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "combat_7",
+        "name": "精英猎手",
+        "description": "击杀10个精英怪物",
+        "icon": "👑",
+        "statField": "eliteKills",
+        "thresholds": [
+          10,
+          50,
+          200
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "combat_8",
+        "name": "亡灵克星",
+        "description": "击杀100个亡灵生物",
+        "icon": "🧟",
+        "statField": "undeadKills",
+        "thresholds": [
+          100,
+          500,
+          2000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "combat_9",
+        "name": "雷兽屠夫",
+        "description": "击杀50个雷兽",
+        "icon": "💦",
+        "statField": "thunderBeastKills",
+        "thresholds": [
+          50,
+          200,
+          1000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "combat_10",
+        "name": "混沌毁灭者",
+        "description": "击杀100个混沌生物",
+        "icon": "☢",
+        "statField": "chaosKills",
+        "thresholds": [
+          100,
+          500,
+          2000
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "combat_11",
+        "name": "嗜战者",
+        "description": "累计战斗500场",
+        "icon": "⚔",
+        "statField": "totalKills",
+        "thresholds": [
+          500,
+          2000,
+          10000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "combat_12",
+        "name": "无伤战神",
+        "description": "无伤击败10个Boss",
+        "icon": "🏆",
+        "statField": "totalBossKills",
+        "thresholds": [
+          1,
+          5,
+          10
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "combat_13",
+        "name": "矿脉征服者",
+        "description": "击败玄铁巨兽",
+        "icon": "⛏",
+        "statField": "bossKill_xuantie",
+        "thresholds": [
+          1,
+          1,
+          1
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "combat_14",
+        "name": "灵植守护者",
+        "description": "击败灵植古树",
+        "icon": "🌳",
+        "statField": "bossKill_lingzhi",
+        "thresholds": [
+          1,
+          1,
+          1
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "combat_15",
+        "name": "幽冥突破者",
+        "description": "击败幽冥守护者",
+        "icon": "💀",
+        "statField": "bossKill_youming",
+        "thresholds": [
+          1,
+          1,
+          1
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "combat_16",
+        "name": "天雷征服者",
+        "description": "击败天晶雷兽",
+        "icon": "⚡",
+        "statField": "bossKill_tianjing",
+        "thresholds": [
+          1,
+          1,
+          1
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "combat_17",
+        "name": "混沌领主",
+        "description": "击败混沌之主",
+        "icon": "🌀",
+        "statField": "bossKill_hundun",
+        "thresholds": [
+          1,
+          1,
+          1
+        ],
+        "rewardPerStage": 0.08
+      }
+    ],
+    "production": [
+      {
+        "id": "prod_1",
+        "name": "初学炼器",
+        "description": "打造10件装备",
+        "icon": "🔨",
+        "statField": "totalCrafts",
+        "thresholds": [
+          10,
+          50,
+          200
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "prod_2",
+        "name": "炼器大师",
+        "description": "打造100件装备",
+        "icon": "⚒",
+        "statField": "totalCrafts",
+        "thresholds": [
+          100,
+          500,
+          2000
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "prod_3",
+        "name": "强化新手",
+        "description": "强化成功10次",
+        "icon": "🔼",
+        "statField": "totalEnhances",
+        "thresholds": [
+          10,
+          50,
+          200
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "prod_4",
+        "name": "强化大师",
+        "description": "强化到+10",
+        "icon": "⏫",
+        "statField": "highestEnhance",
+        "thresholds": [
+          10,
+          15,
+          20
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "prod_5",
+        "name": "炼丹师",
+        "description": "炼制50颗丹药",
+        "icon": "💊",
+        "statField": "totalAlchemy",
+        "thresholds": [
+          50,
+          200,
+          1000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "prod_6",
+        "name": "生产达人",
+        "description": "累计10万产量",
+        "icon": "🏭",
+        "statField": "totalProduction",
+        "thresholds": [
+          100000,
+          500000,
+          2000000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "prod_7",
+        "name": "炼丹宗师",
+        "description": "炼制500颗丹药",
+        "icon": "🧪",
+        "statField": "totalAlchemy",
+        "thresholds": [
+          500,
+          2000,
+          5000
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "prod_8",
+        "name": "灵田垦荒",
+        "description": "拥有5块灵田",
+        "icon": "🌾",
+        "statField": "farmPlotCount",
+        "thresholds": [
+          5,
+          8,
+          12
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "prod_9",
+        "name": "丰收达人",
+        "description": "灵田累计产出10万",
+        "icon": "🌼",
+        "statField": "farmTotalOutput",
+        "thresholds": [
+          100000,
+          500000,
+          2000000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "prod_10",
+        "name": "全知工匠",
+        "description": "学会20种配方",
+        "icon": "📐",
+        "statField": "learnedRecipes",
+        "thresholds": [
+          20,
+          40,
+          60
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "prod_11",
+        "name": "设备大师",
+        "description": "设备最高等级+8",
+        "icon": "⚙",
+        "statField": "maxDeviceLevel",
+        "thresholds": [
+          8,
+          12,
+          16
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "prod_12",
+        "name": "自动采集",
+        "description": "开启5个星球的自动采集",
+        "icon": "🤖",
+        "statField": "autoCollectPlanets",
+        "thresholds": [
+          5,
+          7,
+          9
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "prod_13",
+        "name": "炼器宗师",
+        "description": "打造500件装备",
+        "icon": "📦",
+        "statField": "totalCrafts",
+        "thresholds": [
+          500,
+          2000,
+          5000
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "prod_14",
+        "name": "强化至尊",
+        "description": "强化到+20",
+        "icon": "🔝",
+        "statField": "highestEnhance",
+        "thresholds": [
+          20,
+          25,
+          30
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "prod_15",
+        "name": "万宝商人",
+        "description": "累计交易1000次",
+        "icon": "💰",
+        "statField": "totalCrafts",
+        "thresholds": [
+          1000,
+          5000,
+          10000
+        ],
+        "rewardPerStage": 0.05
+      }
+    ],
+    "exploration": [
+      {
+        "id": "explore_1",
+        "name": "星际旅者",
+        "description": "解锁5个星球",
+        "icon": "🌍",
+        "statField": "unlockedPlanets",
+        "thresholds": [
+          5,
+          8,
+          10
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "explore_2",
+        "name": "深渊探索者",
+        "description": "深渊裂隙通关10层",
+        "icon": "🕳",
+        "statField": "abyssFloor",
+        "thresholds": [
+          10,
+          30,
+          50
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "explore_3",
+        "name": "渡劫成功",
+        "description": "通关渡劫副本",
+        "icon": "🌩",
+        "statField": "tribulationStage",
+        "thresholds": [
+          1,
+          3,
+          9
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "explore_4",
+        "name": "星际航行者",
+        "description": "解锁8个星球",
+        "icon": "🚀",
+        "statField": "unlockedPlanets",
+        "thresholds": [
+          8,
+          10,
+          12
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "explore_5",
+        "name": "宝箱猎人",
+        "description": "开启50个宝箱",
+        "icon": "📦",
+        "statField": "chestsOpened",
+        "thresholds": [
+          50,
+          200,
+          500
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "explore_6",
+        "name": "探图专家",
+        "description": "扫清5个星球全图",
+        "icon": "🗺",
+        "statField": "fullMapPlanets",
+        "thresholds": [
+          5,
+          7,
+          10
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "explore_7",
+        "name": "遗迹探索者",
+        "description": "发现5个远古遗迹",
+        "icon": "🏰",
+        "statField": "ancientRuinsFound",
+        "thresholds": [
+          5,
+          10,
+          15
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "explore_8",
+        "name": "天气采集者",
+        "description": "特殊天气采集50次",
+        "icon": "☁",
+        "statField": "specialWeatherGathers",
+        "thresholds": [
+          50,
+          200,
+          500
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "explore_9",
+        "name": "深渊主宰",
+        "description": "深渊裂隙通关50层",
+        "icon": "🌌",
+        "statField": "abyssFloor",
+        "thresholds": [
+          50,
+          80,
+          100
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "explore_10",
+        "name": "星球全知",
+        "description": "解锁所有星球",
+        "icon": "🌎",
+        "statField": "unlockedPlanets",
+        "thresholds": [
+          10,
+          12,
+          14
+        ],
+        "rewardPerStage": 0.1
+      },
+      {
+        "id": "explore_11",
+        "name": "秘境探宝",
+        "description": "发现隐藏区域10处",
+        "icon": "🔍",
+        "statField": "fullMapPlanets",
+        "thresholds": [
+          3,
+          5,
+          8
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "explore_12",
+        "name": "天劫试炼",
+        "description": "渡劫9重通关",
+        "icon": "⚡",
+        "statField": "tribulationStage",
+        "thresholds": [
+          9,
+          9,
+          9
+        ],
+        "rewardPerStage": 0.1
+      },
+      {
+        "id": "explore_13",
+        "name": "百宝箱猎人",
+        "description": "开启200个宝箱",
+        "icon": "📦",
+        "statField": "chestsOpened",
+        "thresholds": [
+          200,
+          500,
+          1000
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "explore_14",
+        "name": "全图探索",
+        "description": "扫清所有星球地图",
+        "icon": "🧭",
+        "statField": "fullMapPlanets",
+        "thresholds": [
+          10,
+          12,
+          14
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "explore_15",
+        "name": "古文明学者",
+        "description": "发现所有远古遗迹",
+        "icon": "🔮",
+        "statField": "ancientRuinsFound",
+        "thresholds": [
+          15,
+          20,
+          25
+        ],
+        "rewardPerStage": 0.05
+      }
+    ],
+    "collection": [
+      {
+        "id": "collect_1",
+        "name": "收藏家",
+        "description": "收集20种不同物品",
+        "icon": "📦",
+        "statField": "collectedItems",
+        "thresholds": [
+          20,
+          50,
+          100
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "collect_2",
+        "name": "技能收集者",
+        "description": "学会8个技能",
+        "icon": "📚",
+        "statField": "learnedSkills",
+        "thresholds": [
+          8,
+          12,
+          16
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "collect_3",
+        "name": "科技先驱",
+        "description": "研究10个科技",
+        "icon": "🔬",
+        "statField": "researchedTechs",
+        "thresholds": [
+          10,
+          18,
+          28
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "collect_4",
+        "name": "装备收藏家",
+        "description": "收集30种不同装备",
+        "icon": "🎒",
+        "statField": "uniqueEquipmentCollected",
+        "thresholds": [
+          30,
+          60,
+          100
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "collect_5",
+        "name": "套装收集者",
+        "description": "完成3个套装",
+        "icon": "💎",
+        "statField": "completedSets",
+        "thresholds": [
+          3,
+          5,
+          8
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "collect_6",
+        "name": "博物学家",
+        "description": "收集50种不同材料",
+        "icon": "🌿",
+        "statField": "uniqueMaterialTypes",
+        "thresholds": [
+          50,
+          100,
+          200
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "collect_7",
+        "name": "图鉴大师",
+        "description": "解锁80%怪物图鉴",
+        "icon": "📜",
+        "statField": "uniqueBossCatalogs",
+        "thresholds": [
+          8,
+          12,
+          18
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "collect_8",
+        "name": "全技能大师",
+        "description": "学会所有技能",
+        "icon": "📕",
+        "statField": "learnedSkills",
+        "thresholds": [
+          16,
+          20,
+          24
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "collect_9",
+        "name": "科技全才",
+        "description": "研究所有科技",
+        "icon": "⚙",
+        "statField": "researchedTechs",
+        "thresholds": [
+          28,
+          35,
+          42
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "collect_10",
+        "name": "百物收藏",
+        "description": "收集100种物品",
+        "icon": "📦",
+        "statField": "collectedItems",
+        "thresholds": [
+          100,
+          150,
+          200
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "collect_11",
+        "name": "全装备集齐",
+        "description": "收集所有装备类型",
+        "icon": "🏸",
+        "statField": "uniqueEquipmentCollected",
+        "thresholds": [
+          100,
+          150,
+          200
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "collect_12",
+        "name": "全材料图鉴",
+        "description": "收集所有材料类型",
+        "icon": "🏷",
+        "statField": "uniqueMaterialTypes",
+        "thresholds": [
+          200,
+          300,
+          400
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "collect_13",
+        "name": "套装大全",
+        "description": "完成所有套装",
+        "icon": "👑",
+        "statField": "completedSets",
+        "thresholds": [
+          8,
+          10,
+          12
+        ],
+        "rewardPerStage": 0.1
+      },
+      {
+        "id": "collect_14",
+        "name": "精通百家",
+        "description": "掌握16个技能",
+        "icon": "📖",
+        "statField": "learnedSkills",
+        "thresholds": [
+          16,
+          20,
+          24
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "collect_15",
+        "name": "究极收藏家",
+        "description": "收集300种物品",
+        "icon": "📰",
+        "statField": "collectedItems",
+        "thresholds": [
+          200,
+          250,
+          300
+        ],
+        "rewardPerStage": 0.1
+      }
+    ],
+    "enhance": [
+      {
+        "id": "enhance_1",
+        "name": "套装收集者",
+        "description": "激活1个套装效果",
+        "icon": "💎",
+        "statField": "activeSetBonuses",
+        "thresholds": [
+          1,
+          3,
+          6
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "enhance_2",
+        "name": "词条大师",
+        "description": "拥有5个金色词条",
+        "icon": "🏷",
+        "statField": "goldAffixes",
+        "thresholds": [
+          5,
+          15,
+          30
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "enhance_3",
+        "name": "强化之路",
+        "description": "全身强化+5以上",
+        "icon": "🔹",
+        "statField": "minEquippedEnhance",
+        "thresholds": [
+          5,
+          8,
+          12
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "enhance_4",
+        "name": "套装大师",
+        "description": "激活3个套装",
+        "icon": "🏆",
+        "statField": "activeSetBonuses",
+        "thresholds": [
+          3,
+          5,
+          8
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "enhance_5",
+        "name": "词条收藏家",
+        "description": "拥有15个金色词条",
+        "icon": "✨",
+        "statField": "goldAffixes",
+        "thresholds": [
+          15,
+          30,
+          50
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "enhance_6",
+        "name": "完美强化",
+        "description": "连续强化成功5次",
+        "icon": "🌟",
+        "statField": "consecutiveEnhanceSuccess",
+        "thresholds": [
+          5,
+          10,
+          15
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "enhance_7",
+        "name": "史诗品质",
+        "description": "全身为史诗以上品质",
+        "icon": "🎨",
+        "statField": "minEquipQualityFine",
+        "thresholds": [
+          1,
+          1,
+          1
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "enhance_8",
+        "name": "传说装备",
+        "description": "激活1件传说套装",
+        "icon": "👑",
+        "statField": "legendarySetCount",
+        "thresholds": [
+          1,
+          3,
+          5
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "enhance_9",
+        "name": "重铸达人",
+        "description": "重铸10次装备",
+        "icon": "🏭",
+        "statField": "reforgeCount",
+        "thresholds": [
+          10,
+          50,
+          100
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "enhance_10",
+        "name": "强化大师之路",
+        "description": "累计使用500强化石",
+        "icon": "💎",
+        "statField": "totalEnhanceStonesUsed",
+        "thresholds": [
+          500,
+          2000,
+          5000
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "enhance_11",
+        "name": "满级强化",
+        "description": "全身强化+15以上",
+        "icon": "🔜",
+        "statField": "minEquippedEnhance",
+        "thresholds": [
+          15,
+          18,
+          20
+        ],
+        "rewardPerStage": 0.1
+      },
+      {
+        "id": "enhance_12",
+        "name": "传说套装",
+        "description": "激活3件传说套装",
+        "icon": "🏅",
+        "statField": "legendarySetCount",
+        "thresholds": [
+          3,
+          5,
+          8
+        ],
+        "rewardPerStage": 0.1
+      },
+      {
+        "id": "enhance_13",
+        "name": "重铸大师",
+        "description": "重铸50次装备",
+        "icon": "♻",
+        "statField": "reforgeCount",
+        "thresholds": [
+          50,
+          100,
+          200
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "enhance_14",
+        "name": "金色传说",
+        "description": "拥有30个金色词条",
+        "icon": "📰",
+        "statField": "goldAffixes",
+        "thresholds": [
+          30,
+          50,
+          80
+        ],
+        "rewardPerStage": 0.1
+      },
+      {
+        "id": "enhance_15",
+        "name": "究极强化",
+        "description": "全身强化+20以上",
+        "icon": "💥",
+        "statField": "minEquippedEnhance",
+        "thresholds": [
+          20,
+          22,
+          25
+        ],
+        "rewardPerStage": 0.15
+      }
+    ],
+    "challenge": [
+      {
+        "id": "challenge_1",
+        "name": "副本征服者",
+        "description": "通关副本10次",
+        "icon": "🏰",
+        "statField": "totalDungeonClears",
+        "thresholds": [
+          10,
+          50,
+          100
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "challenge_2",
+        "name": "入侵防御者",
+        "description": "成功防御入侵5次",
+        "icon": "🛡",
+        "statField": "totalInvasionClears",
+        "thresholds": [
+          5,
+          20,
+          50
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "challenge_3",
+        "name": "日常达人",
+        "description": "连续完成每日任务7天",
+        "icon": "📋",
+        "statField": "dailyQuestStreak",
+        "thresholds": [
+          7,
+          14,
+          30
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "challenge_4",
+        "name": "无尽勇者",
+        "description": "无尽模式通关10层",
+        "icon": "♻",
+        "statField": "endlessFloor",
+        "thresholds": [
+          10,
+          30,
+          50
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "challenge_5",
+        "name": "副本达人",
+        "description": "通关副本50次",
+        "icon": "🏰",
+        "statField": "totalDungeonClears",
+        "thresholds": [
+          50,
+          200,
+          500
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "challenge_6",
+        "name": "入侵英雄",
+        "description": "防御入侵20次",
+        "icon": "🛡",
+        "statField": "totalInvasionClears",
+        "thresholds": [
+          20,
+          50,
+          100
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "challenge_7",
+        "name": "挑战王者",
+        "description": "完成10个挑战",
+        "icon": "🏆",
+        "statField": "completedChallenges",
+        "thresholds": [
+          10,
+          20,
+          30
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "challenge_8",
+        "name": "无尽主宰",
+        "description": "无尽模式通关50层",
+        "icon": "∞",
+        "statField": "endlessFloor",
+        "thresholds": [
+          50,
+          80,
+          100
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "challenge_9",
+        "name": "百次副本",
+        "description": "通关副本100次",
+        "icon": "🏆",
+        "statField": "totalDungeonClears",
+        "thresholds": [
+          100,
+          500,
+          1000
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "challenge_10",
+        "name": "入侵传奇",
+        "description": "防御入侵50次",
+        "icon": "🎖",
+        "statField": "totalInvasionClears",
+        "thresholds": [
+          50,
+          100,
+          200
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "challenge_11",
+        "name": "日常王者",
+        "description": "连续30天每日任务",
+        "icon": "🌟",
+        "statField": "dailyQuestStreak",
+        "thresholds": [
+          30,
+          60,
+          100
+        ],
+        "rewardPerStage": 0.08
+      },
+      {
+        "id": "challenge_12",
+        "name": "无尽传说",
+        "description": "无尽模式通关100层",
+        "icon": "🌆",
+        "statField": "endlessFloor",
+        "thresholds": [
+          100,
+          150,
+          200
+        ],
+        "rewardPerStage": 0.1
+      },
+      {
+        "id": "challenge_13",
+        "name": "千次挑战",
+        "description": "累计1000次副本",
+        "icon": "🏅",
+        "statField": "totalDungeonClears",
+        "thresholds": [
+          1000,
+          2000,
+          5000
+        ],
+        "rewardPerStage": 0.1
+      },
+      {
+        "id": "challenge_14",
+        "name": "全能挑战者",
+        "description": "完成所有挑战成就",
+        "icon": "🌞",
+        "statField": "completedChallenges",
+        "thresholds": [
+          20,
+          30,
+          40
+        ],
+        "rewardPerStage": 0.12
+      },
+      {
+        "id": "challenge_15",
+        "name": "修仙传奇",
+        "description": "全部成就达成",
+        "icon": "👑",
+        "statField": "completedChallenges",
+        "thresholds": [
+          30,
+          40,
+          50
+        ],
+        "rewardPerStage": 0.15
       }
     ]
   }
