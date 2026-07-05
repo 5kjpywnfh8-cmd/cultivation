@@ -53,7 +53,7 @@
       "id": "phase5-task-002",
       "title": "掉落UI面板 DropPanel.vue",
       "description": "新建 src/ui/DropPanel.vue 组件作为独立的掉落展示面板。展示最近战斗掉落物品列表，含品质颜色标记、掉落历史记录、一键收取按钮。在 App.vue 中添加 drop 路由入口。",
-      "status": "pending",
+      "status": "done",
       "priority": "P1",
       "depends_on": [],
       "max_retries": 3,
