@@ -88,7 +88,7 @@
       "id": "audit-task-004",
       "title": "创建事件配置表 event-items.json",
       "description": "EventSystem.ts 中 PREDEFINED_EVENTS 硬编码所有事件定义（星际风暴/资源潮汐/商队来访等），Design Phase 5.6.5 要求提取到 event-items.json 外部配置。当前文件不存在。需设计可序列化的事件配置格式，将事件定义提取到 JSON，EventSystem 改为 import 加载。",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "depends_on": [],
       "max_retries": 3,

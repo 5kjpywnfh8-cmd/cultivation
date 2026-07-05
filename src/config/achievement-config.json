@@ -631,6 +631,32 @@
           10000
         ],
         "rewardPerStage": 0.05
+      },
+      {
+        "id": "prod_16",
+        "name": "锻造宗师",
+        "description": "打造100件传奇装备",
+        "icon": "🔨",
+        "statField": "totalCrafts",
+        "thresholds": [
+          200,
+          500,
+          1000
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "prod_17",
+        "name": "全知全能",
+        "description": "学会40种配方",
+        "icon": "📜",
+        "statField": "learnedRecipes",
+        "thresholds": [
+          20,
+          40,
+          60
+        ],
+        "rewardPerStage": 0.03
       }
     ],
     "exploration": [
@@ -828,6 +854,32 @@
           25
         ],
         "rewardPerStage": 0.05
+      },
+      {
+        "id": "explore_16",
+        "name": "全图探索者",
+        "description": "扫清所有星球迷雾",
+        "icon": "🗺",
+        "statField": "fullMapPlanets",
+        "thresholds": [
+          14,
+          16,
+          18
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "explore_17",
+        "name": "奇遇收集者",
+        "description": "触发20次特殊天气采集",
+        "icon": "🌈",
+        "statField": "specialWeatherGathers",
+        "thresholds": [
+          20,
+          50,
+          100
+        ],
+        "rewardPerStage": 0.03
       }
     ],
     "collection": [
@@ -1025,6 +1077,32 @@
           300
         ],
         "rewardPerStage": 0.1
+      },
+      {
+        "id": "collect_16",
+        "name": "交易达人",
+        "description": "完成50次交易",
+        "icon": "🤝",
+        "statField": "completedSets",
+        "thresholds": [
+          10,
+          30,
+          50
+        ],
+        "rewardPerStage": 0.03
+      },
+      {
+        "id": "collect_17",
+        "name": "图鉴专家",
+        "description": "解锁怪物图鉴12种",
+        "icon": "📖",
+        "statField": "uniqueBossCatalogs",
+        "thresholds": [
+          5,
+          12,
+          18
+        ],
+        "rewardPerStage": 0.05
       }
     ],
     "enhance": [
@@ -1419,6 +1497,32 @@
           50
         ],
         "rewardPerStage": 0.15
+      },
+      {
+        "id": "challenge_16",
+        "name": "挑战专家",
+        "description": "完成20个挑战成就",
+        "icon": "🎯",
+        "statField": "completedChallenges",
+        "thresholds": [
+          10,
+          20,
+          30
+        ],
+        "rewardPerStage": 0.05
+      },
+      {
+        "id": "challenge_17",
+        "name": "无尽勇士",
+        "description": "无尽模式通关200层",
+        "icon": "♾",
+        "statField": "endlessFloor",
+        "thresholds": [
+          50,
+          100,
+          200
+        ],
+        "rewardPerStage": 0.08
       }
     ]
   }
