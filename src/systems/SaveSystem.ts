@@ -22,7 +22,20 @@ import type { RandomPlanetSystem } from './RandomPlanetSystem';
 
 const SAVE_KEY = 'xingyan_xiantu_save';
 const BACKUP_PREFIX = 'xingyan_backup_';
+const CHECKSUM_KEY = 'xingyan_checksum';
 const SAVE_VERSION = 1;
+
+/** 简单 CRC32 校验（用于存档完整性检查） */
+function crc32(str: string): string {
+  let hash = 0xFFFFFFFF;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    for (let j = 0; j < 8; j++) {
+      hash = (hash >>> 1) ^ (hash & 1 ? 0xEDB88320 : 0);
+    }
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
 
 /** 离线收益分类系数（设计文档 01-游戏核心设计.md §6 离线收益公式） */
 const COMBAT_OFFLINE_COEFF = 0.2;      // 自动战斗：20%
@@ -346,6 +359,10 @@ export class SaveSystem implements GameSystem {
       this.state.lastOnlineAt = Date.now();
       const serialized = JSON.stringify(this.state);
 
+      // 计算并存储 CRC32 校验和
+      const checksum = crc32(serialized);
+      localStorage.setItem(CHECKSUM_KEY, checksum);
+
       // 写入主存档
       localStorage.setItem(SAVE_KEY, serialized);
 
@@ -372,6 +389,16 @@ export class SaveSystem implements GameSystem {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
 
+      // 校验 CRC32 完整性
+      const storedChecksum = localStorage.getItem(CHECKSUM_KEY);
+      if (storedChecksum) {
+        const computedChecksum = crc32(raw);
+        if (storedChecksum !== computedChecksum) {
+          console.warn('[存档] 校验和不匹配，存档可能已损坏，尝试从备份恢复');
+          return this.loadFromBackup();
+        }
+      }
+
       const parsed = JSON.parse(raw) as Partial<PlayerState>;
       const migrated = this.migrateIfNeeded(parsed);
 
@@ -393,10 +420,18 @@ export class SaveSystem implements GameSystem {
    * 始终与默认值合并，确保新增字段有默认值
    */
   private migrateIfNeeded(data: Partial<PlayerState>): PlayerState {
-    const defaults = createNewPlayerState();
-    const merged = this.deepMerge(defaults, data) as PlayerState;
-    merged.version = SAVE_VERSION;
-    return merged;
+    try {
+      const defaults = createNewPlayerState();
+      const merged = this.deepMerge(defaults, data) as PlayerState;
+      merged.version = SAVE_VERSION;
+      return merged;
+    } catch (e) {
+      console.warn('[存档] 迁移失败，尝试从备份恢复:', e);
+      const backup = this.loadFromBackup();
+      if (backup) return backup;
+      // 备份也失败时返回全新的初始状态
+      return createNewPlayerState();
+    }
   }
 
   /**
