@@ -187,6 +187,8 @@
       "id": "shenyu",
       "name": "神域星",
       "description": "神圣领域，金光万道，秩序与审判之地",
+      "size": 14,
+      "starSystem": "仙界星系",
       "unlockCondition": { "level": 41 },
       "gatherMultiplier": 4.0,
       "resources": {
@@ -201,6 +203,8 @@
       "id": "xuming",
       "name": "虚明星",
       "description": "虚实交界，光影流转，万物本源之地",
+      "size": 14,
+      "starSystem": "仙界星系",
       "unlockCondition": { "level": 41 },
       "gatherMultiplier": 5.0,
       "resources": {

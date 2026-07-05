@@ -81,7 +81,7 @@
       "id": "phase5-task-003",
       "title": "交易物品配置表 trade-items.json",
       "description": "新建 src/config/trade-items.json 配置文件，将 TradeSystem.ts 中内联的交易物品池提取到外部 JSON。约30个条目，TradeSystem 改为 import 配置文件加载物品池。",
-      "status": "pending",
+      "status": "done",
       "priority": "P2",
       "depends_on": [],
       "max_retries": 3,
