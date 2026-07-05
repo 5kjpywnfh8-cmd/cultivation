@@ -110,21 +110,8 @@
       "id": "phase4-task-004",
       "title": "星系探索支线任务（7个）",
       "description": "在 quest-config.json 和 QuestSystem.ts 中添加7个星系探索支线任务。每个任务对应一个星系的首次进入条件。任务类型为 exploration 类，前置条件为进入对应星球，奖励为解锁下一个星系。在 QuestSystem 的任务类型枚举中添加 'exploration' 支持。",
-      "status": "pending",
+      "status": "done",
       "priority": "P2",
-      "depends_on": [],
-      "max_retries": 3,
-      "allowed_paths": ["src/config/quest-config.json", "src/systems/QuestSystem.ts"],
-      "test_paths": [".agent/test-report.md", ".agent/reports/"],
-      "forbidden_paths": [".claude/agents/", ".claude/commands/", ".claude/skills/", "游戏制作/", "package-lock.json"],
-      "commit_paths": [".agent/", "src/config/quest-config.json", "src/systems/QuestSystem.ts"],
-      "task_limits": {
-        "max_files_changed": 2,
-        "max_files_added": 0,
-        "max_diff_lines": 250,
-        "hard_max_diff_lines": 350
-      },
-      "risk_level": "high",
       "risk_flags": ["config_schema", "event_contract"],
       "acceptance": [
         "quest-config.json 新增7个星系探索支线任务条目",

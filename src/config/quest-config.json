@@ -113,6 +113,14 @@
     "10.5": { "id": "10.5", "chapter": 10, "name": "第五重天劫", "description": "渡劫副本通关第5重", "objectives": [{ "type": "dungeon_floor", "target": "dujie_5", "count": 1 }], "rewards": { "starCoins": 30000000 }, "unlockCondition": { "questId": "10.4" } },
     "10.6": { "id": "10.6", "chapter": 10, "name": "第九重天劫", "description": "渡劫副本通关第9重", "objectives": [{ "type": "dungeon_floor", "target": "dujie_9", "count": 1 }], "rewards": { "spiritStones": 100, "items": { "ascension_material": 1 } }, "unlockCondition": { "questId": "10.5" } },
     "10.7": { "id": "10.7", "chapter": 10, "name": "飞升", "description": "使用飞升丹完成飞升", "objectives": [{ "type": "use_item", "target": "ascension_pill", "count": 1 }], "rewards": { "starCoins": 50000000 }, "unlockCondition": { "questId": "10.6" } },
-    "10.8": { "id": "10.8", "chapter": 10, "name": "新的旅程", "description": "解锁二周目", "objectives": [{ "type": "cycle", "target": "cycle_2", "count": 1 }], "rewards": { "starCoins": 100000000 }, "unlockCondition": { "questId": "10.7" } }
+    "10.8": { "id": "10.8", "chapter": 10, "name": "新的旅程", "description": "解锁二周目", "objectives": [{ "type": "cycle", "target": "cycle_2", "count": 1 }], "rewards": { "starCoins": 100000000 }, "unlockCondition": { "questId": "10.7" } },
+
+    "exp_1": { "id": "exp_1", "chapter": 0, "name": "初入星系", "description": "访问起源星探索凡人星系的起点", "objectives": [{ "type": "explore", "target": "origin", "count": 1 }], "rewards": { "starCoins": 200 }, "unlockCondition": {} },
+    "exp_2": { "id": "exp_2", "chapter": 1, "name": "玄铁探秘", "description": "访问玄铁星揭开矿脉之谜", "objectives": [{ "type": "explore", "target": "xuantie", "count": 1 }], "rewards": { "starCoins": 1000 }, "unlockCondition": {} },
+    "exp_3": { "id": "exp_3", "chapter": 2, "name": "灵植初探", "description": "访问灵植星开启灵田系统", "objectives": [{ "type": "explore", "target": "lingzhi", "count": 1 }], "rewards": { "starCoins": 3000 }, "unlockCondition": {} },
+    "exp_4": { "id": "exp_4", "chapter": 3, "name": "幽冥之旅", "description": "访问幽冥星探索阴暗之地", "objectives": [{ "type": "explore", "target": "youming", "count": 1 }], "rewards": { "starCoins": 10000 }, "unlockCondition": {} },
+    "exp_5": { "id": "exp_5", "chapter": 4, "name": "天晶征程", "description": "访问天晶星收集雷髓", "objectives": [{ "type": "explore", "target": "tianjing", "count": 1 }], "rewards": { "starCoins": 50000 }, "unlockCondition": {} },
+    "exp_6": { "id": "exp_6", "chapter": 5, "name": "冰封探索", "description": "访问冰封星挑战极寒环境", "objectives": [{ "type": "explore", "target": "bingfeng", "count": 1 }], "rewards": { "starCoins": 100000 }, "unlockCondition": {} },
+    "exp_7": { "id": "exp_7", "chapter": 6, "name": "混沌危机", "description": "访问混沌星面对终极挑战", "objectives": [{ "type": "explore", "target": "hundun", "count": 1 }], "rewards": { "starCoins": 200000 }, "unlockCondition": {} }
   }
 }

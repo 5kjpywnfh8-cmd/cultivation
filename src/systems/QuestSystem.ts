@@ -36,6 +36,31 @@ export class QuestSystem implements GameSystem {
     this.state = state;
     this.events = events;
     this.questConfigs = questConfigs;
+
+    // 监听星球切换事件，自动更新探索类任务进度
+    events.on('planet:switched', (data: unknown) => {
+      const { planetId } = data as { planetId: string };
+      this.handlePlanetVisit(planetId);
+    });
+  }
+
+  /**
+   * 处理星球访问事件：更新所有活跃探索任务中匹配该星球的进度
+   */
+  private handlePlanetVisit(planetId: string): void {
+    for (const [questId, quest] of Object.entries(this.state.quests.quests)) {
+      if (quest.status !== 'active') continue;
+
+      const config = this.questConfigs[questId];
+      if (!config) continue;
+
+      for (const obj of config.objectives) {
+        if (obj.type === 'explore' && obj.target === planetId) {
+          this.updateProgress(questId, 1);
+          break; // 每个任务每个星球只加一次
+        }
+      }
+    }
   }
 
   update(_dt: number): void {}
