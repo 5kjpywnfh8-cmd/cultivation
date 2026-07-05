@@ -1,24 +1,17 @@
 #!/usr/bin/env node
 /**
- * 星渊仙途 Playwright 驱动
- * 启动 dev server → 用 Playwright 交互 → 截图 → 清理
- *
- * 用法：
- *   node driver.mjs                              # 默认截图
- *   node driver.mjs --action screenshot          # 截图到 ./screenshot.png
- *   node driver.mjs --action click --selector "text=修炼"
- *   node driver.mjs --action eval --code "document.title"
- *   node driver.mjs --action status              # 页面标题/URL/内容
+ * Cultivation Playwright driver.
+ * Starts Vite, opens the app, performs a small browser action, then cleans up.
  */
 
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import { createServer } from 'vite';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const PORT = 3999;
-const BASE_URL = `http://localhost:${PORT}`;
+const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 const args = {
   action: 'screenshot',
@@ -26,6 +19,7 @@ const args = {
   code: '',
   output: resolve(ROOT, 'screenshot.png'),
 };
+
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
   if (a === '--action') args.action = process.argv[++i];
@@ -34,27 +28,24 @@ for (let i = 2; i < process.argv.length; i++) {
   else if (a === '--output') args.output = resolve(ROOT, process.argv[++i]);
 }
 
-function startDev() {
-  return new Promise((resolvePromise, reject) => {
-    const proc = spawn('npx.cmd vite --port ' + PORT + ' --strictPort', [], {
-      cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], shell: true,
-    });
-    let resolved = false;
-    const onData = (data) => {
-      const text = data.toString();
-      if (!resolved && text.includes('Local:')) { resolved = true; resolvePromise(proc); }
-    };
-    proc.stdout.on('data', onData);
-    proc.stderr.on('data', onData);
-    proc.on('error', reject);
-    setTimeout(() => { if (!resolved) reject(new Error('Dev server timeout')); }, 30000);
+async function startDev() {
+  const server = await createServer({
+    root: ROOT,
+    logLevel: 'error',
+    server: {
+      host: '127.0.0.1',
+      port: PORT,
+      strictPort: true,
+    },
   });
+  await server.listen();
+  return server;
 }
 
 async function main() {
   console.log('Starting dev server...');
-  const devProc = await startDev();
-  await new Promise(r => setTimeout(r, 1000));
+  const devServer = await startDev();
+  await new Promise((r) => setTimeout(r, 1000));
 
   console.log('Launching Playwright...');
   const browser = await chromium.launch({ headless: true });
@@ -69,11 +60,20 @@ async function main() {
         await page.screenshot({ path: args.output });
         console.log('Screenshot: ' + args.output);
         break;
+      case 'fullpage':
+        await page.screenshot({ path: args.output, fullPage: true });
+        console.log('Full page screenshot: ' + args.output);
+        break;
       case 'click':
         await page.click(args.selector, { timeout: 5000 });
         await page.waitForTimeout(500);
         await page.screenshot({ path: args.output });
         console.log('Clicked: ' + args.selector);
+        break;
+      case 'wait':
+        await page.waitForSelector(args.selector, { timeout: 10000 });
+        await page.screenshot({ path: args.output });
+        console.log('Waited for: ' + args.selector);
         break;
       case 'eval':
         console.log(JSON.stringify(await page.evaluate(args.code), null, 2));
@@ -88,11 +88,15 @@ async function main() {
         console.error('Unknown action:', args.action);
         process.exit(1);
     }
+
     console.log('Done.');
   } finally {
     await browser.close();
-    devProc.kill();
+    await devServer.close();
   }
 }
 
-main().catch(err => { console.error('Error:', err.message); process.exit(1); });
+main().catch((err) => {
+  console.error('Error:', err.message);
+  process.exit(1);
+});
