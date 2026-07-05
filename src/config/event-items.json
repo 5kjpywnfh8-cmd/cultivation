@@ -1,0 +1,97 @@
+{
+  "_comment": "事件配置表 - 数据源：EventSystem.ts PREDEFINED_EVENTS",
+  "version": 1,
+  "events": [
+    {
+      "id": "stellar_storm", "name": "星际风暴",
+      "description": "累计击败10个Boss后触发，资源采集效率翻倍持续30分钟",
+      "type": "progress",
+      "triggerCondition": { "type": "boss_kill", "count": 10 },
+      "effects": [{ "type": "resource_multiplier", "value": 2.0, "duration": 1800000, "description": "资源采集效率x2" }],
+      "duration": 1800000, "cooldown": 3600000, "repeatable": true
+    },
+    {
+      "id": "resource_tide", "name": "资源潮汐",
+      "description": "累计采集100次后触发，所有资源产出+50%持续20分钟",
+      "type": "progress",
+      "triggerCondition": { "type": "resource_collect", "count": 100 },
+      "effects": [{ "type": "resource_multiplier", "value": 1.5, "duration": 1200000, "description": "资源产出+50%" }],
+      "duration": 1200000, "cooldown": 1800000, "repeatable": true
+    },
+    {
+      "id": "explorer_reward", "name": "探索者的馈赠",
+      "description": "累计探索5次随机星球后触发，获得探索者宝箱",
+      "type": "progress",
+      "triggerCondition": { "type": "exploration", "count": 5 },
+      "effects": [
+        { "type": "give_item", "target": "explorer_chest", "value": 1, "description": "获得探索者宝箱x1" },
+        { "type": "buff", "target": "explore_speed", "value": 0.5, "duration": 900000, "description": "探索速度+50%持续15分钟" }
+      ],
+      "cooldown": 1800000, "repeatable": true
+    },
+    {
+      "id": "forge_master", "name": "锻造大师",
+      "description": "累计成功强化10次后触发，下次强化必定成功",
+      "type": "progress",
+      "triggerCondition": { "type": "enhance_success", "count": 10 },
+      "effects": [{ "type": "special", "target": "guaranteed_enhance", "value": 1, "description": "下次强化必定成功" }],
+      "repeatable": true
+    },
+    {
+      "id": "dungeon_clear_buff", "name": "副本祝福",
+      "description": "累计通关副本5次后触发，全属性+20%持续15分钟",
+      "type": "progress",
+      "triggerCondition": { "type": "dungeon_clear", "count": 5 },
+      "effects": [{ "type": "buff", "target": "all_stats", "value": 0.2, "duration": 900000, "description": "全属性+20%持续15分钟" }],
+      "duration": 900000, "cooldown": 3600000, "repeatable": true
+    },
+    {
+      "id": "wormhole", "name": "虫洞开启",
+      "description": "使用虫洞钥匙，临时开启隐藏星球持续2小时",
+      "type": "active", "requiredItem": "wormhole_key", "requiredItemCount": 1,
+      "effects": [{ "type": "unlock_planet", "target": "hidden_wormhole", "duration": 7200000, "description": "隐藏星球已开启" }],
+      "duration": 7200000
+    },
+    {
+      "id": "storm_horn", "name": "风暴号角",
+      "description": "使用风暴号角，全星球资源翻倍持续1小时",
+      "type": "active", "requiredItem": "storm_horn", "requiredItemCount": 1,
+      "effects": [{ "type": "resource_multiplier", "value": 2.0, "duration": 3600000, "description": "全星球资源x2" }],
+      "duration": 3600000
+    },
+    {
+      "id": "merchant_call", "name": "商队召唤令",
+      "description": "使用商队召唤令，召唤商队持续30分钟",
+      "type": "active", "requiredItem": "merchant_token", "requiredItemCount": 1,
+      "effects": [{ "type": "spawn_npc", "target": "mystic_merchant", "duration": 1800000, "description": "神秘商人已抵达" }],
+      "duration": 1800000
+    },
+    {
+      "id": "treasure_map", "name": "宝藏探索",
+      "description": "使用藏宝图，发现宝藏星球",
+      "type": "active", "requiredItem": "treasure_map", "requiredItemCount": 1,
+      "effects": [{ "type": "unlock_planet", "target": "treasure_planet", "description": "宝藏星球已发现" }]
+    },
+    {
+      "id": "caravan_visit", "name": "商队来访",
+      "description": "探索时10%概率触发，限时稀有物品出售，持续30分钟",
+      "type": "random", "triggerCondition": { "type": "time_based" },
+      "effects": [{ "type": "limited_item", "target": "caravan_shop", "duration": 1800000, "description": "稀有物品限时出售" }],
+      "duration": 1800000, "cooldown": 7200000
+    },
+    {
+      "id": "monster_invasion", "name": "怪物入侵",
+      "description": "随机5%概率触发，怪物攻击基地，持续5分钟",
+      "type": "random", "triggerCondition": { "type": "time_based" },
+      "effects": [{ "type": "special", "target": "invasion_wave", "duration": 300000, "description": "怪物入侵进行中" }],
+      "duration": 300000, "cooldown": 300000
+    },
+    {
+      "id": "mysterious_event", "name": "神秘事件",
+      "description": "随机1%概率触发，特殊奖励",
+      "type": "random", "triggerCondition": { "type": "time_based" },
+      "effects": [{ "type": "give_item", "target": "mystery_chest", "value": 1, "description": "获得神秘宝箱x1" }],
+      "cooldown": 120000
+    }
+  ]
+}
