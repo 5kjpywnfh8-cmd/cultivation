@@ -251,6 +251,8 @@ export interface CombatState {
   totalCrits: number;
   totalDodges: number;
   bossKillCounts: Record<string, number>;
+  /** 最近一次掉落物品列表（用于 UI 展示） */
+  lastDropItems: { itemId: string; itemName: string; quantity: number; quality?: string }[];
 }
 
 // ==================== 离线系统 ====================
@@ -848,7 +850,7 @@ export function createNewPlayerState(): PlayerState {
         { id: 'tribulation',   dailyUsed: 0, dailyMax: 1, lastResetAt: now, weeklyUsed: 0, weeklyMax: 0, weeklyResetAt: 0, highestFloor: 0, tribulationStage: 0, ancientTrialStage: 0 },
         { id: 'ancientTrial',  dailyUsed: 0, dailyMax: 1, lastResetAt: now, weeklyUsed: 0, weeklyMax: 0, weeklyResetAt: 0, highestFloor: 0, tribulationStage: 0, ancientTrialStage: 0 },
       ],
-      totalKills: 0, totalCrits: 0, totalDodges: 0, bossKillCounts: {},
+      totalKills: 0, totalCrits: 0, totalDodges: 0, bossKillCounts: {}, lastDropItems: [],
     },
 
     shop: {

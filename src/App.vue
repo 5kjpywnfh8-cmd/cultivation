@@ -97,6 +97,8 @@ import CodexPanel from './ui/CodexPanel.vue';
 import CombatLog from './ui/CombatLog.vue';
 // 伤害飘字
 import DamageNumbers from './ui/DamageNumbers.vue';
+// 掉落面板
+import DropPanel from './ui/DropPanel.vue';
 // 设置面板
 import SettingsPanel from './ui/SettingsPanel.vue';
 // 统计面板
@@ -275,6 +277,7 @@ const routes = [
   { id: 'production', icon: '🏭', label: '生产' },
   { id: 'farm', icon: '🌱', label: '灵田' },
   { id: 'combat', icon: '⚔', label: '战斗' },
+  { id: 'drop', icon: '🎁', label: '掉落' },
   { id: 'dungeon', icon: '🏰', label: '副本' },
   { id: 'invasion', icon: '🏴', label: '入侵' },
   { id: 'quest', icon: '📜', label: '任务' },
@@ -1708,6 +1711,7 @@ onUnmounted(() => {
       <CombatLog v-if="currentRoute === 'combat'" :log="combatSystem.structuredLog" />
       <!-- 伤害飘字（仅战斗页面可见，叠加在内容区上层） -->
       <DamageNumbers v-if="currentRoute === 'combat'" :events="events" :visible="state.settings.showDamageNumbers" />
+      <DropPanel v-if="currentRoute === 'drop'" :state="state" />
       </div>
       </Transition>
     </main>

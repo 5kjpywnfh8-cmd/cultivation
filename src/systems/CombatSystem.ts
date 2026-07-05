@@ -815,6 +815,9 @@ export class CombatSystem implements GameSystem {
    * 处理掉落物
    */
   private processDrops(drops: Record<string, number>): void {
+    // 记录掉落展示
+    this.state.combat.lastDropItems = [];
+
     for (const [itemId, amount] of Object.entries(drops)) {
       if (itemId === 'starCoins') {
         this.state.currency.starCoins += amount;
@@ -839,6 +842,7 @@ export class CombatSystem implements GameSystem {
             maxStack: 999,
           };
         }
+        this.state.combat.lastDropItems.push({ itemId, itemName: getItemName(skillId) + '残页', quantity: amount, quality: 'rare' });
         // 通知技能系统
         this.events.emit('combat:skillFragmentDrop', { skillId, amount });
       } else if (itemId.startsWith('equip_')) {
@@ -847,6 +851,7 @@ export class CombatSystem implements GameSystem {
         const parts = itemId.split('_');
         const quality = parts[1] ?? 'common';
         const level = parseInt(parts[2] ?? '1', 10);
+        this.state.combat.lastDropItems.push({ itemId, itemName: `Lv${level}装备`, quantity: amount, quality });
         this.events.emit('combat:equipDrop', { quality, level, count: amount });
       } else {
         // 添加到背包（材料/道具等）
@@ -862,6 +867,7 @@ export class CombatSystem implements GameSystem {
             maxStack: 999,
           };
         }
+        this.state.combat.lastDropItems.push({ itemId, itemName: getItemName(itemId), quantity: amount, quality: 'common' });
       }
     }
   }
