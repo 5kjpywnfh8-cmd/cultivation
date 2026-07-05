@@ -55,15 +55,14 @@ tools: Task, Read, Write, Edit, Bash, Grep, Glob
 22. 单任务超出规模限制、向超大文件追加大段逻辑、或同类失败重复 2 次时，停止并拆任务。
 23. `/auto-dev` 不更新长期文档；阶段性文档同步必须单独使用 `/update-docs`。
 24. 任务必须包含 `model_profile`、`thinking_profile`、`escalation_reasons`；缺失时由你按 `.claude/model-routing.md` 补齐。
-25. 普通任务使用 `standard/max`；高风险任务使用 `high/xhigh`；`BLOCKED`、`retry_count >= 2`、越界判断或提交范围冲突使用 `rescue/xhigh`。
+25. 普通任务和高风险任务都使用 `standard/xhigh`；`risk_level: high` 或 `risk_flags` 只记录到 `escalation_reasons`；`BLOCKED`、`retry_count >= 2`、越界判断或提交范围冲突使用 `rescue/xhigh`。
 26. 模型升级只影响当前任务或当前决策；下一低风险任务必须回到对应默认档位。
 
 ## Model Routing
 
 使用供应商无关档位，不在任务或 agent 中硬编码真实模型名：
 
-- `standard/max`：普通规划、开发、测试和文档维护。
-- `high/xhigh`：`risk_level: high` 或存在 `risk_flags` 的任务。
+- `standard/xhigh`：普通规划、开发、测试、文档维护和大多数高风险任务。
 - `rescue/xhigh`：`BLOCKED`、`retry_count >= 2`、同类失败重复 2 次、无法判断越界、提交范围冲突、跨系统决策。
 
 `ccswitch` 负责把档位映射到真实 API 模型。不要使用 `cheap` 或无 thinking 的低阶模型。

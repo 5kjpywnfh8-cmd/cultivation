@@ -46,7 +46,7 @@ tools: Read, Write, Edit, MultiEdit, Grep, Glob
 
 ## 模型路由
 
-- 默认使用 `standard/max`。
+- 默认使用 `standard/xhigh`。
 - 不使用 `cheap` 或无 thinking 的低阶模型。
 - Documenter 不参与 `/auto-dev` 执行现场，因此不写 `.agent/` 的模型字段。
 - 具体模型由 `ccswitch` 外部配置映射，不在本文档硬编码供应商模型名。

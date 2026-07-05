@@ -31,7 +31,7 @@
 
 ## Model Routing
 
-- model_profile: high
+- model_profile: standard
 - thinking_profile: xhigh
 - escalation_reasons: risk_level:high, risk_flags:config_schema, risk_flags:event_contract
 

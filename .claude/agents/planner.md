@@ -43,7 +43,7 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
 16. 涉及 `GameState`、存档、配置 schema、事件名、资源 id、UI 数据绑定时，必须设置对应 `risk_flags`，并自动提升为 `high` 风险。
 17. 不把多个系统、UI、配置和文档更新塞进同一任务；文档同步交给 `/update-docs`。
 18. 每个任务必须给出 `model_profile`、`thinking_profile`、`escalation_reasons`。
-19. 普通任务默认 `standard/max`；`risk_level: high` 或 `risk_flags` 非空时使用 `high/xhigh`。
+19. 普通任务和高风险任务默认 `standard/xhigh`；`risk_level: high` 或 `risk_flags` 非空时只写入 `escalation_reasons`，不自动切换模型。
 20. 不输出 `cheap`、具体供应商模型名或无 thinking 的低阶模型。
 
 ## 规模和风险默认值
@@ -59,8 +59,7 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
 
 ## 模型路由默认值
 
-- 普通任务：`model_profile: "standard"`，`thinking_profile: "max"`。
-- 高风险任务：`model_profile: "high"`，`thinking_profile: "xhigh"`。
+- 普通任务和高风险任务：`model_profile: "standard"`，`thinking_profile: "xhigh"`。
 - 不确定、冲突或预计需要救场的任务：拆小或标记 `blocked`，不要直接规划为 `rescue` 常规执行。
 - `escalation_reasons` 记录升级原因，例如 `risk_level:high`、`risk_flags:config_schema`、`cross_system_change`。
 
@@ -94,7 +93,7 @@ Planner 只负责只读分析和输出任务队列内容，不直接写入 `.age
   "risk_level": "normal",
   "risk_flags": [],
   "model_profile": "standard",
-  "thinking_profile": "max",
+  "thinking_profile": "xhigh",
   "escalation_reasons": [],
   "acceptance": [],
   "verify_commands": [],

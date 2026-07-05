@@ -18,7 +18,7 @@
 
 ## Model Routing
 
-- model_profile: high
+- model_profile: standard
 - thinking_profile: xhigh
 - escalation_reasons: risk_level:high, risk_flags:public_state_model, risk_flags:event_contract, risk_flags:resource_id
 - routing_source: `.claude/model-routing.md`

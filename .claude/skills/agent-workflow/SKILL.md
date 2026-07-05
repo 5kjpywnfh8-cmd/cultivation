@@ -9,7 +9,7 @@ description: Ralph 风格的本地长任务执行流程。用 coordinator 调 pl
 
 `/auto-dev` 是连续循环入口，不是单任务入口。每轮只处理一个任务，但命令会连续执行多轮；Tester `PASS` 后自动提交并继续，直到触发停止条件。
 
-模型路由使用供应商无关档位，具体模型由 `ccswitch` 外部映射。仓库内只记录 `standard/max`、`high/xhigh`、`rescue/xhigh`，不硬编码真实模型名。
+模型路由使用供应商无关档位，具体模型由 `ccswitch` 外部映射。仓库内只记录 `standard/xhigh`、`rescue/xhigh`，不硬编码真实模型名。
 
 ## 固定分工
 
@@ -79,7 +79,7 @@ description: Ralph 风格的本地长任务执行流程。用 coordinator 调 pl
       "risk_level": "normal",
       "risk_flags": [],
       "model_profile": "standard",
-      "thinking_profile": "max",
+      "thinking_profile": "xhigh",
       "escalation_reasons": [],
       "acceptance": ["属性正确显示", "无数据时有空态", "移动端不重叠"],
       "verify_commands": ["npm run build"],
@@ -129,8 +129,8 @@ stop conditions：
 
 ## Model Routing
 
-- 普通任务：`standard/max`。
-- `risk_level: high` 或存在 `risk_flags`：`high/xhigh`。
+- 普通任务和高风险任务：`standard/xhigh`。
+- `risk_level: high` 或存在 `risk_flags`：只记录到 `escalation_reasons`，不自动切换模型。
 - `retry_count >= 2`、`BLOCKED`、越界判断、提交范围冲突、跨系统决策：`rescue/xhigh`。
 - 不使用 `cheap` 或无 thinking 的低阶模型。
 - 模型升级只影响当前任务或当前决策，后续低风险任务回到默认档位。

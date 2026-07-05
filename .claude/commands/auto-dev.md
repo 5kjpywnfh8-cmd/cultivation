@@ -59,8 +59,8 @@ allowed-tools: Task, Read, Write, Edit, Bash, Grep, Glob
 
 ## Model Routing
 
-- 普通任务：`standard/max`。
-- `risk_level: high` 或 `risk_flags` 非空：`high/xhigh`。
+- 普通任务和高风险任务：`standard/xhigh`。
+- `risk_level: high` 或 `risk_flags` 非空：只记录到 `escalation_reasons`，不自动切换模型。
 - `retry_count >= 2`、`BLOCKED`、越界判断、提交范围冲突或跨系统决策：`rescue/xhigh`。
 - 不使用 `cheap` 或无 thinking 的低阶模型。
 - 具体模型由 `ccswitch` 外部映射；仓库内只记录档位和升级原因。

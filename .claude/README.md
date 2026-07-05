@@ -38,7 +38,7 @@
 - `commit_paths`：Coordinator 最终允许 stage/commit 的路径。
 - `task_limits`：单任务规模限制，包括修改文件数、新增文件数、diff 行数和文件长度限制。
 - `risk_level` / `risk_flags`：高风险标记，用于存档、公共状态、配置 schema、事件契约、资源 id、UI 数据绑定等额外验证。
-- `model_profile` / `thinking_profile`：模型和 thinking 档位，使用 `standard/max`、`high/xhigh`、`rescue/xhigh`，由 `ccswitch` 映射到真实模型。
+- `model_profile` / `thinking_profile`：模型和 thinking 档位，使用 `standard/xhigh`、`rescue/xhigh`，由 `ccswitch` 映射到真实模型。
 - `escalation_reasons`：模型升级原因，只影响当前任务或当前决策。
 
 默认规模限制：
@@ -75,8 +75,8 @@
 
 模型路由使用供应商无关档位，不在 agent frontmatter 中硬编码具体模型名：
 
-- 普通任务：`standard/max`。
-- `risk_level: high` 或存在 `risk_flags`：`high/xhigh`。
+- 普通任务和高风险任务：`standard/xhigh`。
+- `risk_level: high` 或存在 `risk_flags`：只记录到 `escalation_reasons`，不自动切换模型。
 - `BLOCKED`、`retry_count >= 2`、越界判断、提交范围冲突或跨系统决策：`rescue/xhigh`。
 
 不使用 `cheap` 或无 thinking 的低阶模型。具体模型由 `ccswitch` 外部配置映射。

@@ -49,9 +49,9 @@ PASS
   - No memory leaks or stale data in computed properties (all read from props) ✅
 
 ### Model Routing
-- model_profile: Not specified in current task context
-- thinking_profile: Not specified in current task context
-- escalation_reasons: None
+- model_profile: standard
+- thinking_profile: xhigh
+- escalation_reasons: risk_flags:ui_data_binding
 
 ### Acceptance Check
 
