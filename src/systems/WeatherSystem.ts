@@ -40,7 +40,7 @@ export interface WeatherBuildingEffect {
 }
 
 /** 境界级别索引 */
-const REALM_ORDER: RealmName[] = ['练气', '筑基', '金丹', '元婴', '化神', '渡劫', '无限'];
+export const REALM_ORDER: RealmName[] = ['练气', '筑基', '金丹', '元婴', '化神', '渡劫', '无限'];
 
 /** 天气干预消耗 */
 export const INTERVENTION_COST = 100; // 星尘×100
@@ -75,7 +75,7 @@ const WEATHER_CONFIGS: WeatherConfig[] = [
  * | 天气 | 对建筑的影响 |
  * |------|------------|
  * | 小雨 | 灵田设施产出+20% |
- * | 雷暴 | 防御塔攻击+20%（产出加成体现） |
+ * | 雷暴 | 防御塔攻击+20%，建筑每分钟受损 1.5% 生命 |
  * | 空间裂缝 | 建筑每分钟受损2%生命 |
  * | 火山喷发 | 建筑每分钟受损5%生命 |
  * | 暴风雪 | 生产建筑速度-20% |
@@ -343,8 +343,9 @@ export class WeatherSystem implements GameSystem {
 
     // 检查星尘库存
     const starDust = this.state.inventory.items['star_dust'];
-    if (!starDust || starDust.quantity == null || starDust.quantity < INTERVENTION_COST) {
-      return { can: false, reason: `需要星尘×${INTERVENTION_COST}（当前：${starDust?.quantity ?? 0}）` };
+    const dustQuantity = starDust?.quantity ?? 0;
+    if (dustQuantity < INTERVENTION_COST) {
+      return { can: false, reason: `需要星尘×${INTERVENTION_COST}（当前：${dustQuantity}）` };
     }
 
     return { can: true };
@@ -359,10 +360,13 @@ export class WeatherSystem implements GameSystem {
       return { success: false, reason: check.reason };
     }
 
-    // 消耗星尘
+    // 消耗星尘（canInterveneWeather 已做校验，此处二次安全校验防止竞态）
     const starDust = this.state.inventory.items['star_dust'];
-    starDust!.quantity = Math.max(0, (starDust!.quantity ?? 0) - INTERVENTION_COST);
-    if (starDust!.quantity <= 0) {
+    if (!starDust || (starDust.quantity ?? 0) < INTERVENTION_COST) {
+      return { success: false, reason: `星尘不足，需要×${INTERVENTION_COST}，当前×${starDust?.quantity ?? 0}` };
+    }
+    starDust.quantity -= INTERVENTION_COST;
+    if (starDust.quantity <= 0) {
       delete this.state.inventory.items['star_dust'];
     }
 

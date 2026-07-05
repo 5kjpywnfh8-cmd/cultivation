@@ -1049,7 +1049,8 @@ export class MapSystem implements GameSystem {
         // 一次性采集全部储量，然后格子进入冷却再生（30分钟）
         // 设计意图：每次采集获得完整资源，冷却后全部恢复，而非分次采集。
         const amount = tile.resourceAmount ?? 50;
-        tile.resourceAmount = Math.max(0, (tile.resourceAmount ?? 0) - amount);
+        // 一次性采集全部储量，冷却结束后资源将完全再生至 maxResourceAmount
+        tile.resourceAmount = 0;
         tile.cooldownEndsAt = Date.now() + 30 * 60 * 1000; // 30分钟冷却
 
         // 添加到背包

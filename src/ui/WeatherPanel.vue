@@ -9,7 +9,7 @@
 import { computed, ref, watch } from 'vue';
 import type { PlayerState, PlanetId, WeatherType } from '../core/GameState';
 import type { WeatherSystem } from '../systems/WeatherSystem';
-import { INTERVENTION_COST, INTERVENTION_DURATION } from '../systems/WeatherSystem';
+import { INTERVENTION_COST, INTERVENTION_DURATION, REALM_ORDER } from '../systems/WeatherSystem';
 
 const props = defineProps<{
   state: PlayerState;
@@ -43,9 +43,8 @@ const isInterventionActive = computed(() => {
 
 /** 检查是否达到化神期 */
 const canAccessIntervention = computed(() => {
-  const realmOrder: string[] = ['练气', '筑基', '金丹', '元婴', '化神', '渡劫', '无限'];
-  const currentIndex = realmOrder.indexOf(props.state.realm.realm);
-  const requiredIndex = realmOrder.indexOf('化神');
+  const currentIndex = REALM_ORDER.indexOf(props.state.realm.realm);
+  const requiredIndex = REALM_ORDER.indexOf('化神');
   return currentIndex >= requiredIndex;
 });
 
