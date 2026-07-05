@@ -99,6 +99,8 @@ import CombatLog from './ui/CombatLog.vue';
 import DamageNumbers from './ui/DamageNumbers.vue';
 // 掉落面板
 import DropPanel from './ui/DropPanel.vue';
+// 事件面板
+import EventPanel from './ui/EventPanel.vue';
 // 设置面板
 import SettingsPanel from './ui/SettingsPanel.vue';
 // 统计面板
@@ -1552,63 +1554,6 @@ onUnmounted(() => {
       </div>
 
       <!-- 事件系统 -->
-      <div v-if="currentRoute === 'event'" class="panel event-panel">
-        <h3>🎲 事件系统</h3>
-        <div class="event-sections">
-          <!-- 活跃效果 -->
-          <div class="event-section">
-            <h4>活跃效果（{{ eventSystem.getActiveEffects().length }}）</h4>
-            <div v-if="eventSystem.getActiveEffects().length === 0" class="empty-hint">暂无活跃效果</div>
-            <div v-for="active in eventSystem.getActiveEffects()" :key="active.eventId + active.effect.type" class="effect-card">
-              <span class="effect-name">{{ active.eventName }}</span>
-              <span class="effect-desc">{{ active.effect.description }}</span>
-              <span class="effect-timer">{{ Math.ceil(active.remainingTime / 1000 / 60) }}分钟</span>
-            </div>
-          </div>
-
-          <!-- 进度事件 -->
-          <div class="event-section">
-            <h4>进度事件</h4>
-            <div v-for="event in eventSystem.getProgressEvents()" :key="event.id" class="progress-event-card">
-              <div class="event-header">
-                <span class="event-name">{{ event.name }}</span>
-                <span class="event-status" :class="event.status">{{ event.status === 'completed' ? '已完成' : '进行中' }}</span>
-              </div>
-              <div class="event-desc">{{ event.description }}</div>
-              <div class="progress-bar">
-                <div class="progress-fill" :style="{ width: Math.min(100, (event.progress / event.target) * 100) + '%' }"></div>
-                <span class="progress-text">{{ event.progress }}/{{ event.target }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 可主动触发事件 -->
-          <div class="event-section">
-            <h4>可主动触发事件</h4>
-            <div v-for="info in eventSystem.getActiveEventRequirements()" :key="info.eventId" class="active-event-card">
-              <div class="event-header">
-                <span class="event-name">{{ info.eventName }}</span>
-                <button
-                  class="btn-sm"
-                  @click="handleTriggerEvent(info.eventId)"
-                  :disabled="info.status === 'active' || info.cooldownRemaining > 0 || !info.hasItem"
-                >
-                  {{ info.status === 'active' ? '进行中' : info.cooldownRemaining > 0 ? '冷却中' : !info.hasItem ? '缺少道具' : '触发' }}
-                </button>
-              </div>
-              <div class="event-desc">{{ info.description }}</div>
-              <div class="event-requirement" :class="{ 'has-item': info.hasItem }">
-                <span>需要道具：{{ info.requiredItem }} x{{ info.requiredItemCount }}</span>
-                <span>持有：{{ info.currentCount }}</span>
-              </div>
-              <div v-if="info.cooldownRemaining > 0" class="event-cooldown">
-                冷却剩余：{{ Math.ceil(info.cooldownRemaining / 1000 / 60) }}分钟
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- 配置系统 -->
       <div v-if="currentRoute === 'config'" class="panel config-panel">
         <h3>⚙ 游戏配置</h3>
@@ -1709,6 +1654,7 @@ onUnmounted(() => {
       <!-- 伤害飘字（仅战斗页面可见，叠加在内容区上层） -->
       <DamageNumbers v-if="currentRoute === 'combat'" :events="events" :visible="state.settings.showDamageNumbers" />
       <DropPanel v-if="currentRoute === 'drop'" :state="state" />
+      <EventPanel v-if="currentRoute === 'event'" :eventSystem="eventSystem" @triggerEvent="handleTriggerEvent" />
       </div>
       </Transition>
     </main>
