@@ -24,6 +24,8 @@ interface AchievementConfig {
   description: string;
   icon: string;
   category: 'cultivation' | 'combat' | 'production' | 'exploration' | 'collection' | 'enhance' | 'challenge';
+  /** 星球归属：用于“完成某星球全部成就”的组合称号 */
+  planet?: string;
   /** 阶段阈值 [铜, 银, 金] */
   thresholds: [number, number, number];
   /** 每阶段奖励属性加成百分比 */
@@ -32,13 +34,20 @@ interface AchievementConfig {
   statField: string;
 }
 
+type TitleAchievementGroupCondition = {
+  type: 'planet';
+  planet: string;
+};
+
 /** 称号配置 */
 interface TitleConfig {
   id: string;
   name: string;
   description: string;
   /** 解锁条件：完成的成就ID列表 */
-  requiredAchievements: string[];
+  requiredAchievements?: string[];
+  /** 解锁条件：完成某个组合内的全部成就 */
+  requiredAchievementGroup?: TitleAchievementGroupCondition;
   /** 属性加成 */
   bonus: Record<string, number>;
 }
@@ -336,16 +345,41 @@ export class AchievementSystem implements GameSystem {
     for (const [id, title] of this.titles) {
       if (title.unlocked) continue;
 
-      const allRequired = title.config.requiredAchievements.every(aid => {
-        const achievement = this.achievements.get(aid);
-        return achievement?.completed ?? false;
-      });
-
-      if (allRequired) {
+      if (this.isTitleUnlockConditionMet(title.config)) {
         title.unlocked = true;
         this.events.emit('title:unlocked', { titleId: id });
       }
     }
+  }
+
+  private isTitleUnlockConditionMet(config: TitleConfig): boolean {
+    const requiredAchievements = config.requiredAchievements ?? [];
+    const hasDirectRequirement = requiredAchievements.length > 0;
+    const hasGroupRequirement = !!config.requiredAchievementGroup;
+
+    if (!hasDirectRequirement && !hasGroupRequirement) return false;
+
+    const directComplete = !hasDirectRequirement || requiredAchievements.every(aid => {
+      const achievement = this.achievements.get(aid);
+      return achievement?.completed ?? false;
+    });
+    const groupComplete = !config.requiredAchievementGroup
+      || this.isAchievementGroupComplete(config.requiredAchievementGroup);
+
+    return directComplete && groupComplete;
+  }
+
+  private isAchievementGroupComplete(condition: TitleAchievementGroupCondition): boolean {
+    if (condition.type === 'planet') {
+      const planetState = (this.state.planets as Record<string, { unlocked?: boolean }>)[condition.planet];
+      if (!planetState?.unlocked) return false;
+
+      const planetAchievements = Array.from(this.achievements.values())
+        .filter(achievement => achievement.config.planet === condition.planet);
+      return planetAchievements.length > 0 && planetAchievements.every(achievement => achievement.completed);
+    }
+
+    return false;
   }
 
   // ==================== 追踪管理 ====================
@@ -535,6 +569,12 @@ export class AchievementSystem implements GameSystem {
       savedTitles[id] = { unlocked: title.unlocked, equipped: title.equipped };
     }
     this.state._titles = savedTitles;
+    this.state.unlockedTitles = Array.from(new Set([
+      ...this.state.unlockedTitles,
+      ...Array.from(this.titles.entries())
+        .filter(([, title]) => title.unlocked)
+        .map(([id]) => id),
+    ]));
     this.state._equippedTitle = this.equippedTitleId;
     this.state._trackedAchievementIds = Array.from(this.trackedIds);
   }
@@ -566,6 +606,11 @@ export class AchievementSystem implements GameSystem {
       }
     }
 
+    for (const id of this.state.unlockedTitles) {
+      const existing = this.titles.get(id);
+      if (existing) existing.unlocked = true;
+    }
+
     this.equippedTitleId = this.state._equippedTitle ?? null;
 
     // 恢复追踪列表，过滤已完成或不存在的成就
@@ -581,6 +626,8 @@ export class AchievementSystem implements GameSystem {
         }
       }
     }
+
+    this.checkTitleUnlocks();
   }
 
   reset(): void {

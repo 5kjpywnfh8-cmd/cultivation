@@ -19,11 +19,12 @@ import { addToInventory } from '../utils/inventory';
 interface ShopItemConfig {
   id: string;
   name: string;
-  type: 'resource' | 'skill' | 'consumable';
+  type: 'resource' | 'material' | 'skill' | 'blueprint' | 'consumable';
   giveItems?: Record<string, number>;
   skillId?: string;
   price: { starCoins?: number; spiritStones?: number; daoYun?: number };
   unlockCondition?: { level: number };
+  description?: string;
 }
 
 /** 境界每小时收入映射表（§8.1） */
@@ -45,8 +46,46 @@ const REALM_INCOME_TABLE: Record<string, RealmIncomeEstimate> = {
 /** 商店分类配置 */
 interface ShopCategoryConfig {
   name: string;
+  currency?: 'starCoins' | 'spiritStones' | 'daoYun';
   items: Record<string, ShopItemConfig>;
 }
+
+interface DaoYunItemConfig {
+  id: string;
+  name: string;
+  price: number;
+  type: 'material' | 'skill' | 'blueprint' | 'consumable';
+  description: string;
+  amount?: number;
+  giveItems?: Record<string, number>;
+}
+
+const DAO_YUN_REWARD_NAMES: Record<string, string> = {
+  catalyst: '催化剂',
+  chaos_origin: '混沌本源',
+  dao_crystal: '道韵结晶',
+  mythic_blueprint: '神话武器图纸',
+  mythic_blueprint_fragment: '神话图纸碎片',
+  mythic_set_blueprint: '神话套装图纸',
+  tiandao_key: '天道之钥',
+};
+
+const FALLBACK_DAO_YUN_ITEMS: DaoYunItemConfig[] = [
+  { id: 'chaos_origin', name: '混沌本源×2', price: 1, type: 'material', description: '顶级装备催化剂', amount: 2, giveItems: { chaos_origin: 2 } },
+  { id: 'mythic_blueprint_fragment', name: '神话图纸碎片', price: 2, type: 'material', description: '12个可合成神话套装图纸', amount: 1, giveItems: { mythic_blueprint_fragment: 1 } },
+  { id: 'dao_crystal', name: '道韵结晶', price: 3, type: 'material', description: '渡劫期装备必备材料', amount: 1, giveItems: { dao_crystal: 1 } },
+  { id: 'tiandao_key', name: '天道之钥', price: 5, type: 'material', description: '解锁渡劫副本', amount: 1, giveItems: { tiandao_key: 1 } },
+  { id: 'skill_book_immortal_sword_array', name: '诛仙剑阵秘籍', price: 8, type: 'skill', description: '1000%伤害，破防50%' },
+  { id: 'skill_book_tian_dao_reincarnation', name: '天道轮回秘籍', price: 10, type: 'skill', description: '死亡复活' },
+  { id: 'skill_book_chaos_dao', name: '混沌大道秘籍', price: 15, type: 'skill', description: '全属性+25%，冷却-20%' },
+  { id: 'skill_book_tian_gui_xu', name: '天地归虚秘籍', price: 10, type: 'skill', description: '无敌5秒+回血20%' },
+  { id: 'skill_book_wan_fa_gui_zong', name: '万法归宗秘籍', price: 12, type: 'skill', description: '复制上一技能' },
+  { id: 'skill_book_jing_hua_zhi_guang', name: '净化之光秘籍', price: 5, type: 'skill', description: '解控+免疫3秒' },
+  { id: 'mythic_blueprint', name: '神话武器图纸', price: 10, type: 'blueprint', description: '化神/渡劫期神话武器图纸', amount: 1, giveItems: { mythic_blueprint: 1 } },
+  { id: 'mythic_set_blueprint', name: '神话套装图纸', price: 25, type: 'blueprint', description: '化神/渡劫期神话套装图纸', amount: 1, giveItems: { mythic_set_blueprint: 1 } },
+  { id: 'legendary_catalyst', name: '传说品质催化剂', price: 5, type: 'consumable', description: '打造时100%产出传说品质', amount: 1, giveItems: { catalyst: 1 } },
+  { id: 'mythic_catalyst', name: '神话品质催化剂', price: 15, type: 'consumable', description: '购买后获得催化剂×3，打造时100%产出神话品质', amount: 3, giveItems: { catalyst: 3 } },
+];
 
 export class ShopSystem implements GameSystem {
   readonly name = 'Shop';
@@ -54,6 +93,7 @@ export class ShopSystem implements GameSystem {
   private state: PlayerState;
   private events: EventBus;
   private categories: Record<string, ShopCategoryConfig>;
+  private techBonusProvider: ((effectType: string) => number) | null = null;
 
   constructor(
     state: PlayerState,
@@ -69,6 +109,28 @@ export class ShopSystem implements GameSystem {
 
   /** afterLoad 回调（GameSystem 接口） */
   afterLoad(): void {}
+
+  setTechBonusProvider(provider: (effectType: string) => number): void {
+    this.techBonusProvider = provider;
+  }
+
+  private getTechBonus(effectType: string): number {
+    return this.techBonusProvider?.(effectType) ?? 0;
+  }
+
+  private applyPriceDiscountValue(price: number): number {
+    if (price <= 0) return 0;
+    const discount = Math.min(0.8, Math.max(0, this.getTechBonus('tradeDiscount')));
+    return Math.max(1, Math.floor(price * (1 - discount)));
+  }
+
+  private applyPriceDiscount(price: { starCoins?: number; spiritStones?: number; daoYun?: number }): { starCoins: number; spiritStones: number; daoYun: number } {
+    return {
+      starCoins: this.applyPriceDiscountValue(price.starCoins ?? 0),
+      spiritStones: this.applyPriceDiscountValue(price.spiritStones ?? 0),
+      daoYun: this.applyPriceDiscountValue(price.daoYun ?? 0),
+    };
+  }
 
   /**
    * 获取境界每小时收入估算（§8.1）
@@ -106,19 +168,19 @@ export class ShopSystem implements GameSystem {
 
     // 消耗品动态定价（§7.2）
     if (item.type === 'consumable') {
-      return {
+      return this.applyPriceDiscount({
         starCoins: base.starCoins ? this.getDynamicConsumablePrice(base.starCoins) : 0,
         spiritStones: base.spiritStones ? this.getDynamicConsumablePrice(base.spiritStones) : 0,
         daoYun: base.daoYun ?? 0,
-      };
+      });
     }
 
     // 基础商品按原价
-    return {
+    return this.applyPriceDiscount({
       starCoins: base.starCoins ?? 0,
       spiritStones: base.spiritStones ?? 0,
       daoYun: base.daoYun ?? 0,
-    };
+    });
   }
 
   /**
@@ -132,19 +194,19 @@ export class ShopSystem implements GameSystem {
     switch (itemId) {
       case 'daily_spirit_pack':
         // 灵石礼包：境界每小时星币收入 × 0.5
-        return { starCoins: Math.floor(income.starCoins * 0.5) };
+        return this.applyPriceDiscount({ starCoins: Math.floor(income.starCoins * 0.5) });
       case 'daily_cultivation_pill':
         // 修炼加速丹：境界每小时灵石收入 × 0.3
-        return { spiritStones: Math.max(1, Math.floor(income.spiritStones * 0.3)) };
+        return this.applyPriceDiscount({ spiritStones: Math.max(1, Math.floor(income.spiritStones * 0.3)) });
       case 'weekly_spirit_box':
         // 稀有材料箱：略微溢价
-        return { spiritStones: Math.max(2, Math.floor(income.spiritStones * 0.15)) };
+        return this.applyPriceDiscount({ spiritStones: Math.max(2, Math.floor(income.spiritStones * 0.15)) });
       case 'weekly_device_ticket':
         // 设备升级券：略低
-        return { spiritStones: Math.max(1, Math.floor(income.spiritStones * 0.08)) };
+        return this.applyPriceDiscount({ spiritStones: Math.max(1, Math.floor(income.spiritStones * 0.08)) });
       case 'weekly_fragment':
         // 功法残页：星币购买
-        return { starCoins: Math.floor(income.starCoins * 0.005) };
+        return this.applyPriceDiscount({ starCoins: Math.floor(income.starCoins * 0.005) });
       default:
         return {};
     }
@@ -157,6 +219,8 @@ export class ShopSystem implements GameSystem {
     const result: { category: string; categoryName: string; items: ShopItemConfig[] }[] = [];
 
     for (const [catId, cat] of Object.entries(this.categories)) {
+      if (cat.currency === 'daoYun') continue;
+
       const availableItems = Object.values(cat.items).filter(item => {
         if (!item.unlockCondition) return true;
         return this.state.realm.level >= item.unlockCondition.level;
@@ -233,7 +297,7 @@ export class ShopSystem implements GameSystem {
     this.state.currency.daoYun -= totalCost.daoYun;
 
     // 发放物品
-    if ((item.type === 'resource' || item.type === 'consumable') && item.giveItems) {
+    if ((item.type === 'resource' || item.type === 'material' || item.type === 'consumable' || item.type === 'blueprint') && item.giveItems) {
       for (const [giveId, giveAmount] of Object.entries(item.giveItems)) {
         this.addToInventory(giveId, giveId, giveAmount * count);
       }
@@ -301,7 +365,8 @@ export class ShopSystem implements GameSystem {
       herb: 3,
     };
 
-    return basePrices[itemId] ?? 1;
+    const basePrice = basePrices[itemId] ?? 1;
+    return Math.max(1, Math.floor(basePrice * (1 + Math.max(0, this.getTechBonus('starCoinGain')))));
   }
 
   /**
@@ -335,26 +400,15 @@ export class ShopSystem implements GameSystem {
   /**
    * 获取道韵殿商品
    */
-  getDaoYunItems(): Array<{ id: string; name: string; price: number; type: string; description: string }> {
-    return [
-      // 顶级材料
-      { id: 'chaos_origin', name: '混沌本源', price: 2, type: 'material', description: '顶级合成材料' },
-      { id: 'mythic_blueprint_fragment', name: '神话图纸碎片', price: 3, type: 'material', description: '合成神话图纸' },
-      { id: 'dao_crystal', name: '道韵结晶', price: 5, type: 'material', description: '道韵凝结体' },
-      { id: 'tiandao_key', name: '天道之钥', price: 8, type: 'material', description: '渡劫副本钥匙' },
+  getDaoYunItems(): DaoYunItemConfig[] {
+    const configuredItems = Object.values(this.categories)
+      .filter(category => category.currency === 'daoYun')
+      .flatMap(category => Object.values(category.items))
+      .map(item => this.toDaoYunItem(item))
+      .filter((item): item is DaoYunItemConfig => !!item);
 
-      // 顶级功法
-      { id: 'skill_book_immortal_sword_array', name: '诛仙剑阵秘籍', price: 8, type: 'skill', description: '1000%伤害，破防50%' },
-      { id: 'skill_book_tian_dao_reincarnation', name: '天道轮回秘籍', price: 10, type: 'skill', description: '死亡复活' },
-      { id: 'skill_book_chaos_dao', name: '混沌大道秘籍', price: 15, type: 'skill', description: '全属性+25%，冷却-20%' },
-      { id: 'skill_book_tian_gui_xu', name: '天地归虚秘籍', price: 10, type: 'skill', description: '无敌5秒+回血20%' },
-      { id: 'skill_book_wan_fa_gui_zong', name: '万法归宗秘籍', price: 12, type: 'skill', description: '复制上一技能' },
-      { id: 'skill_book_jing_hua_zhi_guang', name: '净化之光秘籍', price: 5, type: 'skill', description: '解控+免疫3秒' },
-
-      // 终极装备
-      { id: 'mythic_blueprint', name: '神话图纸', price: 10, type: 'blueprint', description: '神话品质装备图纸' },
-      { id: 'quality_catalyst', name: '品质催化剂', price: 3, type: 'material', description: '提升打造品质概率' },
-    ];
+    const items = configuredItems.length > 0 ? configuredItems : FALLBACK_DAO_YUN_ITEMS;
+    return items.map(item => ({ ...item, price: this.applyPriceDiscountValue(item.price) }));
   }
 
   /**
@@ -364,13 +418,55 @@ export class ShopSystem implements GameSystem {
     const items = this.getDaoYunItems();
     const item = items.find(i => i.id === itemId);
     if (!item) return false;
+    const rewardItems = item.giveItems ?? { [item.id]: item.amount ?? 1 };
+
+    if (item.type === 'skill' && item.id.startsWith('skill_book_')) {
+      const skillId = item.id.replace('skill_book_', '');
+      if (this.state.skills[skillId]?.status === 'learned') return false;
+      if ((this.state.inventory.items[item.id]?.quantity ?? 0) > 0) return false;
+    }
+    if (item.type === 'blueprint' && Object.keys(rewardItems).some(id => (this.state.inventory.items[id]?.quantity ?? 0) > 0)) {
+      return false;
+    }
 
     if (this.state.currency.daoYun < item.price) return false;
 
     this.state.currency.daoYun -= item.price;
-    addToInventory(this.state, item.id, item.name, 1, item.type as any);
+    for (const [giveId, amount] of Object.entries(rewardItems)) {
+      addToInventory(this.state, giveId, this.getDaoYunRewardName(giveId, item), amount, item.type as any);
+    }
 
     return true;
+  }
+
+  private toDaoYunItem(item: ShopItemConfig): DaoYunItemConfig | null {
+    const price = item.price.daoYun ?? 0;
+    if (price <= 0) return null;
+
+    return {
+      id: item.id,
+      name: item.name,
+      price,
+      type: this.toDaoYunItemType(item.type),
+      description: item.description ?? '',
+      amount: this.getSingleGiveAmount(item),
+      giveItems: item.giveItems,
+    };
+  }
+
+  private toDaoYunItemType(type: ShopItemConfig['type']): DaoYunItemConfig['type'] {
+    if (type === 'resource') return 'material';
+    return type;
+  }
+
+  private getSingleGiveAmount(item: ShopItemConfig): number | undefined {
+    const entries = Object.entries(item.giveItems ?? {});
+    return entries.length === 1 ? entries[0]![1] : undefined;
+  }
+
+  private getDaoYunRewardName(itemId: string, item: DaoYunItemConfig): string {
+    if (itemId === item.id) return item.name;
+    return DAO_YUN_REWARD_NAMES[itemId] ?? item.name;
   }
 
   /**

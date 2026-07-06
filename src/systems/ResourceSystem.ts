@@ -28,6 +28,7 @@ interface ResourceConfig {
   maxReserve: number;
   regenRate: number;
   type: 'basic' | 'rare';
+  weatherRequired?: string;
 }
 
 /** 星球资源配置 */
@@ -49,6 +50,8 @@ export class ResourceSystem implements GameSystem {
   private realmSystem: RealmSystem;
   private planetConfigs: Record<string, PlanetResourceConfig>;
   private eventSystem: EventSystem | null = null;
+  private titleBonusProvider: ((effectType: string) => number) | null = null;
+  private techBonusProvider: ((effectType: string) => number) | null = null;
 
   /** 自动采集计时器（秒） */
   private autoCollectTimer = 0;
@@ -74,6 +77,14 @@ export class ResourceSystem implements GameSystem {
    */
   setEventSystem(eventSystem: EventSystem): void {
     this.eventSystem = eventSystem;
+  }
+
+  setTitleBonusProvider(provider: (effectType: string) => number): void {
+    this.titleBonusProvider = provider;
+  }
+
+  setTechBonusProvider(provider: (effectType: string) => number): void {
+    this.techBonusProvider = provider;
   }
 
   /**
@@ -108,6 +119,8 @@ export class ResourceSystem implements GameSystem {
 
     if (!config || !planet) return 0;
 
+    if (!this.isWeatherRequirementMet(planetId, config.weatherRequired)) return 0;
+
     // 检查储量
     const reserve = planet.resourceReserves[resourceId];
     if (!reserve || reserve.current <= 0) return 0;
@@ -116,7 +129,7 @@ export class ResourceSystem implements GameSystem {
     const baseRate = config.baseRate;
     const currentStats = this.realmSystem.getCurrentStats();
     const realmBonus = 1 + (currentStats?.level ?? 1) * 0.05;
-    const weatherBonus = this.planetSystem.getWeatherGatherMultiplier();
+    const weatherBonus = this.getWeatherGatherMultiplier(planetId, resourceId);
     const gatherSpeedBonus = this.getGatherSpeedBonus();
     const planetMultiplier = this.getPlanetGatherMultiplier(planetId);
     const eventMultiplier = this.eventSystem?.getResourceMultiplier() ?? 1.0;
@@ -144,7 +157,7 @@ export class ResourceSystem implements GameSystem {
     this.state.stats_log.totalGatherCount += 1;
 
     // 特殊天气采集统计
-    if (planet.currentWeather !== 'normal') {
+    if (planet.currentWeather !== 'normal' || planet.secondaryWeather !== 'normal') {
       this.state.weather.specialWeatherGatherCount += 1;
       this.state.stats_log.specialWeatherGatherCount += 1;
     }
@@ -171,13 +184,15 @@ export class ResourceSystem implements GameSystem {
       if (!config) continue;
 
       for (const [resourceId, resConfig] of Object.entries(config.resources)) {
+        if (!this.isWeatherRequirementMet(planetId as PlanetId, resConfig.weatherRequired)) continue;
+
         const reserve = planet.resourceReserves[resourceId];
         if (!reserve || reserve.current <= 0) continue;
 
         const rate = resConfig.autoRate;
         const realmBonus = 1 + this.state.realm.level * 0.05;
-        const weatherBonus = this.planetSystem.getWeatherGatherMultiplier();
-        const gatherSpeedBonus = this.getGatherSpeedBonus();
+        const weatherBonus = this.getWeatherGatherMultiplier(planetId as PlanetId, resourceId);
+        const gatherSpeedBonus = this.getAutoCollectSpeedBonus();
         const planetMultiplier = this.getPlanetGatherMultiplier(planetId as PlanetId);
         const eventMultiplier = this.eventSystem?.getResourceMultiplier() ?? 1.0;
 
@@ -241,8 +256,10 @@ export class ResourceSystem implements GameSystem {
       if (!config) continue;
 
       for (const [resourceId, resConfig] of Object.entries(config.resources)) {
+        if (resConfig.weatherRequired) continue;
+
         const rate = resConfig.autoRate;
-        const gatherSpeedBonus = this.getGatherSpeedBonus();
+        const gatherSpeedBonus = this.getAutoCollectSpeedBonus();
         const planetMultiplier = this.getPlanetGatherMultiplier(planetId as PlanetId);
         // 公式：自动速率 × 分钟数 × 蓝图倍率 × 采集速度 × 星球倍率 × 离线系数50%
         const amount = Math.floor(
@@ -276,7 +293,14 @@ export class ResourceSystem implements GameSystem {
       }
     }
 
-    return bonus;
+    bonus += this.titleBonusProvider?.('gatherSpeed') ?? 0;
+    bonus += this.techBonusProvider?.('gatherSpeed') ?? 0;
+
+    return Math.max(0.1, bonus);
+  }
+
+  private getAutoCollectSpeedBonus(): number {
+    return Math.max(0.1, this.getGatherSpeedBonus() + (this.techBonusProvider?.('autoCollectSpeed') ?? 0));
   }
 
   /**
@@ -292,7 +316,52 @@ export class ResourceSystem implements GameSystem {
    */
   private getPlanetGatherMultiplier(planetId: PlanetId): number {
     const config = this.planetConfigs[planetId] as { gatherMultiplier?: number } | undefined;
-    return config?.gatherMultiplier ?? 1.0;
+    const baseMultiplier = config?.gatherMultiplier ?? 1.0;
+    const planetTitleBonus = this.titleBonusProvider?.(`planetGather_${planetId}`) ?? 0;
+    const allPlanetTitleBonus = this.titleBonusProvider?.('planetGather_all') ?? 0;
+    return baseMultiplier * (1 + planetTitleBonus + allPlanetTitleBonus);
+  }
+
+  private isWeatherRequirementMet(planetId: PlanetId, weatherRequired?: string): boolean {
+    if (!weatherRequired) return true;
+    const planet = this.state.planets[planetId];
+    if (!planet) return false;
+    return planet.currentWeather === weatherRequired || planet.secondaryWeather === weatherRequired;
+  }
+
+  private getWeatherGatherMultiplier(planetId: PlanetId, resourceId?: string): number {
+    const planet = this.state.planets[planetId];
+    if (!planet) return 1.0;
+
+    const multipliers: Record<string, number> = {
+      normal: 1.0,
+      rain: 1.2,
+      thunderstorm: 1.5,
+      spatialRift: 2.0,
+      eruption: 1.5,
+      blizzard: 1.8,
+      cloudSea: 2.5,
+      voidRift: 3.0,
+      divineDescent: 3.5,
+      xumingShift: 4.0,
+    };
+
+    const primary = planet.currentWeather ?? 'normal';
+    const secondary = planet.secondaryWeather ?? 'normal';
+    let multiplier = multipliers[primary] ?? 1.0;
+    if (secondary !== 'normal') {
+      multiplier *= multipliers[secondary] ?? 1.0;
+    }
+
+    const isHundunDualWeather =
+      planetId === 'hundun' &&
+      ((primary === 'spatialRift' && secondary === 'thunderstorm') ||
+        (primary === 'thunderstorm' && secondary === 'spatialRift'));
+    if (resourceId === 'dao_fragment' && isHundunDualWeather) {
+      multiplier *= 2.0;
+    }
+
+    return multiplier;
   }
 
   /**
@@ -309,12 +378,14 @@ export class ResourceSystem implements GameSystem {
     const planetId = this.planetSystem.getCurrentPlanet();
     const config = this.planetConfigs[planetId]?.resources[resourceId];
     if (!config) return 0;
+    if (!this.isWeatherRequirementMet(planetId, config.weatherRequired)) return 0;
 
     const realmBonus = 1 + this.state.realm.level * 0.05;
-    const weatherBonus = this.planetSystem.getWeatherGatherMultiplier();
+    const weatherBonus = this.getWeatherGatherMultiplier(planetId, resourceId);
     const gatherSpeedBonus = this.getGatherSpeedBonus();
+    const planetMultiplier = this.getPlanetGatherMultiplier(planetId);
 
-    return Math.floor(config.baseRate * realmBonus * weatherBonus * gatherSpeedBonus);
+    return Math.floor(config.baseRate * realmBonus * weatherBonus * gatherSpeedBonus * planetMultiplier);
   }
 
   /**
@@ -324,9 +395,13 @@ export class ResourceSystem implements GameSystem {
     const planetId = this.planetSystem.getCurrentPlanet();
     const config = this.planetConfigs[planetId]?.resources[resourceId];
     if (!config) return 0;
+    if (!this.isWeatherRequirementMet(planetId, config.weatherRequired)) return 0;
 
     const realmBonus = 1 + this.state.realm.level * 0.05;
-    return Math.floor(config.autoRate * realmBonus);
+    const weatherBonus = this.getWeatherGatherMultiplier(planetId, resourceId);
+    const gatherSpeedBonus = this.getAutoCollectSpeedBonus();
+    const planetMultiplier = this.getPlanetGatherMultiplier(planetId);
+    return Math.floor(config.autoRate * realmBonus * weatherBonus * gatherSpeedBonus * planetMultiplier);
   }
 
   /**

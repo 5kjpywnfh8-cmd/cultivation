@@ -19,6 +19,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   buy: [itemId: string, count: number];
+  buyDaoYun: [itemId: string];
   sell: [itemId: string, count: number];
 }>();
 
@@ -71,6 +72,8 @@ const categories = computed(() => props.shopSystem.getAvailableItems());
 
 const balance = computed(() => props.shopSystem.getBalance());
 
+const daoYunItems = computed(() => props.shopSystem.getDaoYunItems());
+
 const inventoryItems = computed(() => {
   return Object.values(props.state.inventory.items)
     .filter(item => item.quantity > 0)
@@ -81,12 +84,29 @@ function handleBuy(itemId: string) {
   emit('buy', itemId, getBuyCount(itemId));
 }
 
+function handleBuyDaoYun(itemId: string) {
+  emit('buyDaoYun', itemId);
+}
+
 function isItemOwned(item: { type: string; skillId?: string; giveItems?: Record<string, number> }): boolean {
   if (item.type === 'skill' && item.skillId) {
     return props.state.skills[item.skillId]?.status === 'learned';
   }
   if (item.type === 'blueprint' && item.giveItems) {
     return Object.keys(item.giveItems).some(id => !!props.state.inventory.items[id]);
+  }
+  return false;
+}
+
+function isDaoYunItemOwned(item: { id: string; type: string; giveItems?: Record<string, number> }): boolean {
+  if (item.type === 'skill' && item.id.startsWith('skill_book_')) {
+    const skillId = item.id.replace('skill_book_', '');
+    return props.state.skills[skillId]?.status === 'learned'
+      || (props.state.inventory.items[item.id]?.quantity ?? 0) > 0;
+  }
+  if (item.type === 'blueprint') {
+    const blueprintIds = Object.keys(item.giveItems ?? { [item.id]: 1 });
+    return blueprintIds.some(id => (props.state.inventory.items[id]?.quantity ?? 0) > 0);
   }
   return false;
 }
@@ -126,6 +146,13 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
       </button>
       <button
         class="tab"
+        :class="{ active: activeTab === 'daoYun' }"
+        @click="activeTab = 'daoYun'"
+      >
+        道韵殿
+      </button>
+      <button
+        class="tab"
         :class="{ active: activeTab === 'inventory' }"
         @click="activeTab = 'inventory'"
       >
@@ -133,8 +160,39 @@ function formatPrice(price: { starCoins?: number; spiritStones?: number; daoYun?
       </button>
     </div>
 
+    <!-- 道韵殿列表 -->
+    <div class="item-list" v-if="activeTab === 'daoYun'">
+      <div
+        v-for="item in daoYunItems"
+        :key="item.id"
+        class="shop-item"
+      >
+        <div class="item-info">
+          <GameTooltip
+            :title="item.name"
+            :description="item.description"
+          >
+            <span class="item-name">
+              {{ item.name }}
+              <span v-if="isDaoYunItemOwned(item)" class="owned-badge">已拥有</span>
+            </span>
+          </GameTooltip>
+          <span class="item-price">{{ item.price }}道韵</span>
+        </div>
+        <div class="item-actions">
+          <button
+            class="btn btn-buy"
+            :disabled="balance.daoYun < item.price || isDaoYunItemOwned(item)"
+            @click="handleBuyDaoYun(item.id)"
+          >
+            {{ isDaoYunItemOwned(item) ? '已拥有' : balance.daoYun < item.price ? '道韵不足' : '购买' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- 商品列表 -->
-    <div class="item-list" v-if="activeTab !== 'inventory'">
+    <div class="item-list" v-else-if="activeTab !== 'inventory'">
       <div
         v-for="cat in categories.filter(c => c.category === activeTab)"
         :key="cat.category"

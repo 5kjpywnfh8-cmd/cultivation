@@ -14,6 +14,7 @@
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, PlanetId } from '../core/GameState';
+import type { MapInvasionTickResult, MapSystem } from './MapSystem';
 
 /** 入侵类型 */
 type InvasionType = 'normal' | 'elite' | 'boss';
@@ -36,6 +37,8 @@ interface InvasionState {
   rewards: Record<string, number>;
   spiritStones: number;
   waveCount: number;
+  source: { x: number; y: number } | null;
+  lastMapTick: MapInvasionTickResult | null;
 }
 
 /** 入侵类型配置（按设计文档 06-战斗与Boss系统.md） */
@@ -61,11 +64,17 @@ export class InvasionSystem implements GameSystem {
   private externalTypes: Record< InvasionType, InvasionConfig> | null = null;
   /** 巢穴状态（每星球3个巢穴，1~5级） */
   private nests: Record<string, { level: number; destroyed: boolean; respawnAt: number }> = {};
+  private mapSystem: MapSystem | null = null;
+  private combatTickAccumulator = 0;
 
   constructor(state: PlayerState, events: EventBus, config?: { invasionTypes?: Record<InvasionType, InvasionConfig> }) {
     this.state = state;
     this.events = events;
     if (config?.invasionTypes) this.externalTypes = config.invasionTypes;
+  }
+
+  setMapSystem(mapSystem: MapSystem): void {
+    this.mapSystem = mapSystem;
   }
 
   /**
@@ -81,7 +90,11 @@ export class InvasionSystem implements GameSystem {
 
     // 处理入侵战斗
     if (this.currentInvasion?.active) {
-      this.processInvasionCombat(dt);
+      this.combatTickAccumulator += dt;
+      while (this.currentInvasion?.active && this.combatTickAccumulator >= 1) {
+        this.processInvasionCombat(1);
+        this.combatTickAccumulator -= 1;
+      }
     }
   }
 
@@ -94,9 +107,16 @@ export class InvasionSystem implements GameSystem {
       .filter(([_, p]) => p.unlocked)
       .map(([id]) => id as PlanetId);
 
-    if (unlockedPlanets.length === 0) return;
+    const candidatePlanets = this.mapSystem
+      ? unlockedPlanets.filter(planetId => this.mapSystem!.getMapDefenseSummary(planetId).livingBuildingCount > 0)
+      : unlockedPlanets;
 
-    const planetId = unlockedPlanets[Math.floor(Math.random() * unlockedPlanets.length)];
+    if (candidatePlanets.length === 0) {
+      this.nextInvasionAt = Date.now() / 1000 + this.INVASION_INTERVAL;
+      return;
+    }
+
+    const planetId = candidatePlanets[Math.floor(Math.random() * candidatePlanets.length)];
     if (!planetId) return;
 
     // 随机入侵类型
@@ -130,7 +150,18 @@ export class InvasionSystem implements GameSystem {
       rewards: {},
       spiritStones: 0,
       waveCount: this.state.planets[planetId]?.invasion?.wave ?? 0,
+      source: this.mapSystem?.getInvasionSource(planetId) ?? null,
+      lastMapTick: null,
     };
+    this.combatTickAccumulator = 0;
+
+    const planet = this.state.planets[planetId];
+    if (planet) {
+      planet.invasion.active = true;
+      planet.invasion.startedAt = Date.now();
+      planet.invasion.totalCount = monsters.length;
+      planet.invasion.killedCount = 0;
+    }
 
     this.events.emit('invasion:started', { planetId, type });
   }
@@ -141,7 +172,37 @@ export class InvasionSystem implements GameSystem {
   private processInvasionCombat(dt: number): void {
     if (!this.currentInvasion) return;
 
-    // 玩家自动攻击
+    if (this.mapSystem && this.currentInvasion.planetId) {
+      const mapTick = this.mapSystem.resolveInvasionTick(
+        this.currentInvasion.planetId,
+        this.currentInvasion.monsters,
+        dt,
+        this.currentInvasion.type,
+        this.currentInvasion.source,
+      );
+      this.currentInvasion.lastMapTick = mapTick;
+
+      const supportDamage = Math.max(1, this.state.stats.attack * 0.15) * dt;
+      for (const monster of this.currentInvasion.monsters) {
+        if (monster.hp <= 0) continue;
+        monster.hp = Math.max(0, monster.hp - supportDamage);
+        break;
+      }
+
+      const allDead = this.currentInvasion.monsters.every(m => m.hp <= 0);
+      const planet = this.currentInvasion.planetId ? this.state.planets[this.currentInvasion.planetId] : null;
+      if (planet) {
+        planet.invasion.killedCount = this.currentInvasion.monsters.filter(m => m.hp <= 0).length;
+      }
+      if (allDead) {
+        this.onInvasionVictory();
+      } else if (mapTick.livingBuildingCount <= 0) {
+        this.onInvasionDefeat();
+      }
+      return;
+    }
+
+    // 兼容旧流程：未注入地图系统时保留玩家自动战斗
     const playerAttack = this.state.stats.attack;
 
     for (const monster of this.currentInvasion.monsters) {
@@ -193,6 +254,7 @@ export class InvasionSystem implements GameSystem {
     // 更新波次
     const planet = this.state.planets[this.currentInvasion.planetId!];
     if (planet) {
+      planet.invasion.active = false;
       planet.invasion.wave += 1;
       planet.invasion.defenseSuccessCount += 1;
     }
@@ -202,9 +264,11 @@ export class InvasionSystem implements GameSystem {
       type: this.currentInvasion.type,
       rewards,
       spiritStones,
+      map: this.currentInvasion.lastMapTick,
     });
 
     this.currentInvasion = null;
+    this.combatTickAccumulator = 0;
     this.nextInvasionAt = Date.now() / 1000 + this.INVASION_INTERVAL;
   }
 
@@ -218,6 +282,12 @@ export class InvasionSystem implements GameSystem {
     const penalty = Math.floor(this.state.currency.starCoins * 0.3);
     this.state.currency.starCoins = Math.max(0, this.state.currency.starCoins - penalty);
 
+    const planet = this.currentInvasion.planetId ? this.state.planets[this.currentInvasion.planetId] : null;
+    if (planet) {
+      planet.invasion.active = false;
+      planet.invasion.defenseSuccessCount = 0;
+    }
+
     // 失败后下次入侵缩短到15分钟（加速报复）
     this.nextInvasionAt = Date.now() / 1000 + 900;
 
@@ -225,9 +295,11 @@ export class InvasionSystem implements GameSystem {
       planetId: this.currentInvasion.planetId,
       type: this.currentInvasion.type,
       penalty,
+      map: this.currentInvasion.lastMapTick,
     });
 
     this.currentInvasion = null;
+    this.combatTickAccumulator = 0;
   }
 
   /**
@@ -251,10 +323,21 @@ export class InvasionSystem implements GameSystem {
     monsterCount: number;
     monsterHpPercent: number;
     nextInvasionIn: number;
+    source: { x: number; y: number } | null;
+    target: { x: number; y: number; type: string; name: string } | null;
+    defenseTowerCount: number;
+    livingBuildingCount: number;
+    towerDamage: number;
+    buildingDamage: number;
+    buildingHpPercent: number;
   } {
     if (this.currentInvasion) {
       const totalHp = this.currentInvasion.monsters.reduce((sum, m) => sum + m.maxHp, 0);
       const currentHp = this.currentInvasion.monsters.reduce((sum, m) => sum + m.hp, 0);
+      const mapTick = this.currentInvasion.lastMapTick;
+      const defenseSummary = this.currentInvasion.planetId && this.mapSystem
+        ? this.mapSystem.getMapDefenseSummary(this.currentInvasion.planetId)
+        : null;
       return {
         active: true,
         planetId: this.currentInvasion.planetId,
@@ -262,6 +345,13 @@ export class InvasionSystem implements GameSystem {
         monsterCount: this.currentInvasion.monsters.length,
         monsterHpPercent: totalHp > 0 ? currentHp / totalHp : 0,
         nextInvasionIn: 0,
+        source: this.currentInvasion.source,
+        target: mapTick?.target ?? null,
+        defenseTowerCount: mapTick?.defenseTowerCount ?? defenseSummary?.defenseTowerCount ?? 0,
+        livingBuildingCount: mapTick?.livingBuildingCount ?? defenseSummary?.livingBuildingCount ?? 0,
+        towerDamage: mapTick?.towerDamage ?? 0,
+        buildingDamage: mapTick?.buildingDamage ?? 0,
+        buildingHpPercent: mapTick?.buildingHpPercent ?? defenseSummary?.buildingHpPercent ?? 0,
       };
     }
 
@@ -272,6 +362,13 @@ export class InvasionSystem implements GameSystem {
       monsterCount: 0,
       monsterHpPercent: 0,
       nextInvasionIn: Math.max(0, this.nextInvasionAt - Date.now() / 1000),
+      source: null,
+      target: null,
+      defenseTowerCount: 0,
+      livingBuildingCount: 0,
+      towerDamage: 0,
+      buildingDamage: 0,
+      buildingHpPercent: 0,
     };
   }
 

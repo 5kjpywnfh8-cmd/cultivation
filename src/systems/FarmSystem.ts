@@ -32,7 +32,7 @@ const SEED_CONFIGS: Record<string, SeedConfig> = {
     growTime: 600,  // 10分钟
     output: { id: 'herb', name: '灵草', minAmount: 3, maxAmount: 5 },
     cost: { starCoins: 100 },
-    requiredPlotLevel: 0,
+    requiredPlotLevel: 1,
   },
   centennial_grass_seed: {
     id: 'centennial_grass_seed',
@@ -74,6 +74,31 @@ const SEED_CONFIGS: Record<string, SeedConfig> = {
     cost: { starCoins: 200000 },
     requiredPlotLevel: 10,
   },
+};
+
+const FARM_YIELD_MULTIPLIERS: Record<number, number> = {
+  1: 1.0,
+  2: 1.2,
+  3: 1.4,
+  4: 1.6,
+  5: 1.8,
+  6: 2.0,
+  7: 2.3,
+  8: 2.6,
+  9: 3.0,
+  10: 3.5,
+};
+
+const FARM_UPGRADE_COSTS: Record<number, { items: Record<string, number>; starCoins: number }> = {
+  2: { items: { wood_crystal: 50, spirit_liquid: 30 }, starCoins: 2000 },
+  3: { items: { wood_crystal: 100, spirit_liquid: 60 }, starCoins: 5000 },
+  4: { items: { wood_crystal: 200, spirit_liquid: 120 }, starCoins: 15000 },
+  5: { items: { wood_crystal: 400, spirit_liquid: 240 }, starCoins: 40000 },
+  6: { items: { spore: 100, life_dew: 20 }, starCoins: 100000 },
+  7: { items: { spore: 200, life_dew: 50 }, starCoins: 250000 },
+  8: { items: { soul_stone: 100, dark_moss: 200 }, starCoins: 600000 },
+  9: { items: { sky_crystal: 100, thunder_marrow: 50 }, starCoins: 1500000 },
+  10: { items: { chaos_stone: 50, void_vine: 100 }, starCoins: 5000000 },
 };
 
 export class FarmSystem implements GameSystem {
@@ -119,10 +144,11 @@ export class FarmSystem implements GameSystem {
     if (!seedConfig) return false;
 
     // 检查灵田等级
-    if (plot.level < seedConfig.requiredPlotLevel) return false;
+    if (this.getNormalizedPlotLevel(plot.level) < seedConfig.requiredPlotLevel) return false;
 
-    // 检查并扣除种子
-    if (!removeFromInventory(this.state, seedId, 1)) return false;
+    // 种植时直接购买并播种。项目中没有独立种子产出链路，配置中的 cost 即播种成本。
+    if (this.state.currency.starCoins < seedConfig.cost.starCoins) return false;
+    this.state.currency.starCoins -= seedConfig.cost.starCoins;
 
     // 种植
     const now = Date.now();
@@ -163,8 +189,8 @@ export class FarmSystem implements GameSystem {
     const seedConfig = SEED_CONFIGS[plot.seedId];
     if (!seedConfig) return null;
 
-    // 计算产量（随机范围 + 灵田等级加成：每级+10%）
-    const levelBonus = 1 + plot.level * 0.1;
+    // 计算产量（随机范围 + 灵田等级倍率）
+    const levelBonus = this.getPlotYieldMultiplier(plot.level);
     const baseAmount = seedConfig.output.minAmount + Math.floor(Math.random() * (seedConfig.output.maxAmount - seedConfig.output.minAmount + 1));
     const amount = Math.floor(baseAmount * levelBonus);
 
@@ -201,7 +227,7 @@ export class FarmSystem implements GameSystem {
       seedId: null,
       plantedAt: 0,
       harvestAt: 0,
-      level: 0,
+      level: 1,
       autoReplant: false,
     });
 
@@ -221,52 +247,28 @@ export class FarmSystem implements GameSystem {
     if (!lingzhi?.unlocked) return false;
 
     const plot = lingzhi.farmPlots.find(p => p.plotId === plotId);
-    if (!plot || plot.level >= 10) return false;
+    const currentLevel = plot ? this.getNormalizedPlotLevel(plot.level) : 1;
+    if (!plot || currentLevel >= 10) return false;
 
-    const nextLevel = plot.level + 1;
+    const nextLevel = currentLevel + 1;
+    const baseCost = FARM_UPGRADE_COSTS[nextLevel];
+    if (!baseCost) return false;
+    const plotMultiplier = 1 + Math.max(0, plot.plotId - 1) * 0.5;
+    const itemCosts = Object.fromEntries(
+      Object.entries(baseCost.items).map(([id, amount]) => [id, Math.ceil(amount * plotMultiplier)]),
+    );
+    const coinCost = Math.ceil(baseCost.starCoins * plotMultiplier);
 
-    // 基础消耗（所有等级通用）
-    const woodCost = 50 * nextLevel;
-    const liquidCost = 30 * nextLevel;
-    const coinCost = 2000 * nextLevel;
-
-    // 检查基础物资
-    const woodItem = this.state.inventory.items['wood_crystal'];
-    const liquidItem = this.state.inventory.items['spirit_liquid'];
-
-    if (!woodItem || woodItem.quantity < woodCost) return false;
-    if (!liquidItem || liquidItem.quantity < liquidCost) return false;
     if (this.state.currency.starCoins < coinCost) return false;
-
-    // Lv6+ 额外消耗星尘
-    if (nextLevel >= 6) {
-      const dustCost = 20 * nextLevel;
-      const dustItem = this.state.inventory.items['star_dust'];
-      if (!dustItem || dustItem.quantity < dustCost) return false;
-    }
-
-    // Lv8+ 额外消耗虚空晶石
-    if (nextLevel >= 8) {
-      const crystalCost = 5 * nextLevel;
-      const crystalItem = this.state.inventory.items['void_crystal'];
-      if (!crystalItem || crystalItem.quantity < crystalCost) return false;
+    for (const [itemId, amount] of Object.entries(itemCosts)) {
+      const item = this.state.inventory.items[itemId];
+      if (!item || item.quantity < amount) return false;
     }
 
     // 扣除消耗
-    woodItem.quantity -= woodCost;
-    liquidItem.quantity -= liquidCost;
     this.state.currency.starCoins -= coinCost;
-
-    if (nextLevel >= 6) {
-      const dustCost = 20 * nextLevel;
-      const dustItem = this.state.inventory.items['star_dust'];
-      if (dustItem) dustItem.quantity -= dustCost;
-    }
-
-    if (nextLevel >= 8) {
-      const crystalCost = 5 * nextLevel;
-      const crystalItem = this.state.inventory.items['void_crystal'];
-      if (crystalItem) crystalItem.quantity -= crystalCost;
+    for (const [itemId, amount] of Object.entries(itemCosts)) {
+      removeFromInventory(this.state, itemId, amount);
     }
 
     plot.level = nextLevel;
@@ -286,6 +288,14 @@ export class FarmSystem implements GameSystem {
    */
   getSeedConfigs(): SeedConfig[] {
     return Object.values(SEED_CONFIGS);
+  }
+
+  getNormalizedPlotLevel(level: number): number {
+    return Math.min(10, Math.max(1, level || 1));
+  }
+
+  getPlotYieldMultiplier(level: number): number {
+    return FARM_YIELD_MULTIPLIERS[this.getNormalizedPlotLevel(level)] ?? 1.0;
   }
 
 }

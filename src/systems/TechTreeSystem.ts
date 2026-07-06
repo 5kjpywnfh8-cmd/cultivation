@@ -12,11 +12,19 @@ import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState } from '../core/GameState';
 
+type TechBranch = 'gather' | 'produce' | 'explore' | 'combat' | 'building' | 'economy' | 'linkage';
+
+const TECH_EFFECT_ALIASES: Record<string, string[]> = {
+  allStatsPct: ['allStats'],
+  prodSpeed: ['produceSpeed'],
+  produceSpeed: ['prodSpeed'],
+};
+
 /** 科技节点配置 */
 interface TechNodeConfig {
   id: string;
   name: string;
-  branch: 'gather' | 'produce' | 'explore';
+  branch: TechBranch;
   tier: number;
   cost: number;
   prerequisites: string[];
@@ -97,11 +105,16 @@ export class TechTreeSystem implements GameSystem {
    */
   getTechBonus(effectType: string): number {
     let bonus = 0;
+    const effectTypes = [effectType, ...(TECH_EFFECT_ALIASES[effectType] ?? [])];
     for (const [nodeId, node] of Object.entries(this.state.techTree.nodes)) {
       if (!node.researched) continue;
       const config = this.nodeConfigs[nodeId];
-      if (config?.effects[effectType]) {
-        bonus += config.effects[effectType];
+      if (!config) continue;
+      for (const key of effectTypes) {
+        const effectValue = config.effects[key];
+        if (typeof effectValue === 'number') {
+          bonus += effectValue;
+        }
       }
     }
     return bonus;

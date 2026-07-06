@@ -58,7 +58,7 @@
       "name": "强化材料区",
       "items": {
         "protection_charm": { "id": "protection_charm", "name": "保护符", "type": "consumable", "giveItems": { "protection_charm": 1 }, "price": { "starCoins": 50000 }, "unlockCondition": { "level": 31 } },
-        "quality_catalyst": { "id": "quality_catalyst", "name": "品质催化剂", "type": "consumable", "giveItems": { "quality_catalyst": 1 }, "price": { "starCoins": 100000 }, "unlockCondition": { "level": 41 } },
+        "quality_catalyst": { "id": "quality_catalyst", "name": "品质催化剂", "type": "consumable", "giveItems": { "catalyst": 1 }, "price": { "starCoins": 100000 }, "unlockCondition": { "level": 41 } },
         "evolution_essence": { "id": "evolution_essence", "name": "进化精华", "type": "consumable", "giveItems": { "evolution_essence": 1 }, "price": { "starCoins": 200000 }, "unlockCondition": { "level": 51 } }
       }
     },
@@ -73,6 +73,26 @@
         "dao_fragment_pack": { "id": "dao_fragment_pack", "name": "道韵碎片×3", "type": "resource", "giveItems": { "dao_fragment": 3 }, "price": { "spiritStones": 10 }, "unlockCondition": { "level": 41 } },
         "chaos_origin_spirit": { "id": "chaos_origin_spirit", "name": "混沌本源×1", "type": "resource", "giveItems": { "chaos_origin": 1 }, "price": { "spiritStones": 50 }, "unlockCondition": { "level": 51 } },
         "void_essence_spirit": { "id": "void_essence_spirit", "name": "虚空精华×1", "type": "resource", "giveItems": { "void_essence": 1 }, "price": { "spiritStones": 30 }, "unlockCondition": { "level": 51 } }
+      }
+    },
+    "dao_yun": {
+      "name": "道韵殿",
+      "currency": "daoYun",
+      "items": {
+        "chaos_origin": { "id": "chaos_origin", "name": "混沌本源×2", "type": "material", "giveItems": { "chaos_origin": 2 }, "price": { "daoYun": 1 }, "description": "顶级装备催化剂" },
+        "mythic_blueprint_fragment": { "id": "mythic_blueprint_fragment", "name": "神话图纸碎片", "type": "material", "giveItems": { "mythic_blueprint_fragment": 1 }, "price": { "daoYun": 2 }, "description": "12个可合成神话套装图纸，碎片路线总价24道韵" },
+        "dao_crystal": { "id": "dao_crystal", "name": "道韵结晶", "type": "material", "giveItems": { "dao_crystal": 1 }, "price": { "daoYun": 3 }, "description": "渡劫期装备必备材料" },
+        "tiandao_key": { "id": "tiandao_key", "name": "天道之钥", "type": "material", "giveItems": { "tiandao_key": 1 }, "price": { "daoYun": 5 }, "description": "解锁渡劫副本" },
+        "skill_book_immortal_sword_array": { "id": "skill_book_immortal_sword_array", "name": "诛仙剑阵秘籍", "type": "skill", "price": { "daoYun": 8 }, "description": "1000%伤害，破防50%" },
+        "skill_book_tian_dao_reincarnation": { "id": "skill_book_tian_dao_reincarnation", "name": "天道轮回秘籍", "type": "skill", "price": { "daoYun": 10 }, "description": "死亡复活" },
+        "skill_book_chaos_dao": { "id": "skill_book_chaos_dao", "name": "混沌大道秘籍", "type": "skill", "price": { "daoYun": 15 }, "description": "全属性+25%，冷却-20%" },
+        "skill_book_tian_gui_xu": { "id": "skill_book_tian_gui_xu", "name": "天地归虚秘籍", "type": "skill", "price": { "daoYun": 10 }, "description": "无敌5秒+回血20%" },
+        "skill_book_wan_fa_gui_zong": { "id": "skill_book_wan_fa_gui_zong", "name": "万法归宗秘籍", "type": "skill", "price": { "daoYun": 12 }, "description": "复制上一技能" },
+        "skill_book_jing_hua_zhi_guang": { "id": "skill_book_jing_hua_zhi_guang", "name": "净化之光秘籍", "type": "skill", "price": { "daoYun": 5 }, "description": "解控+免疫3秒" },
+        "mythic_blueprint": { "id": "mythic_blueprint", "name": "神话武器图纸", "type": "blueprint", "giveItems": { "mythic_blueprint": 1 }, "price": { "daoYun": 10 }, "description": "化神/渡劫期神话武器图纸" },
+        "mythic_set_blueprint": { "id": "mythic_set_blueprint", "name": "神话套装图纸", "type": "blueprint", "giveItems": { "mythic_set_blueprint": 1 }, "price": { "daoYun": 25 }, "description": "化神/渡劫期神话套装图纸" },
+        "legendary_catalyst": { "id": "legendary_catalyst", "name": "传说品质催化剂", "type": "consumable", "giveItems": { "catalyst": 1 }, "price": { "daoYun": 5 }, "description": "打造时100%产出传说品质" },
+        "mythic_catalyst": { "id": "mythic_catalyst", "name": "神话品质催化剂", "type": "consumable", "giveItems": { "catalyst": 3 }, "price": { "daoYun": 15 }, "description": "获得催化剂×3，匹配神话催化打造消耗" }
       }
     }
   }

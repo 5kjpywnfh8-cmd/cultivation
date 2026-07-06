@@ -19,7 +19,7 @@
 
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
-import type { PlayerState, PlanetId } from '../core/GameState';
+import type { PlayerState, PlanetId, PlayerStats } from '../core/GameState';
 import { getItemName } from '../utils/names';
 import { displayValue } from '../utils/ScientificNumber';
 import dropTablesRaw from '../config/drop-tables.json';
@@ -46,9 +46,14 @@ interface MonsterSkill {
   damageMultiplier?: number;
   defenseMultiplier?: number;
   attackMultiplier?: number;
+  healPercent?: number;
+  lifesteal?: number;
+  effectType?: string;
+  effectDuration?: number;
   duration?: number;
   cooldown: number;
   triggerHpPercent?: number;
+  priority?: number;
   type?: string;
 }
 
@@ -122,6 +127,7 @@ export class CombatSystem implements GameSystem {
   private monsterTemplates: Record<string, MonsterTemplate>;
   private bossTemplates: Record<string, MonsterTemplate>;
   private dropTables: typeof dropTablesRaw.dropTables;
+  private techBonusProvider: ((effectType: string) => number) | null = null;
 
   /** 当前战斗实例 */
   private currentCombat: CombatInstance | null = null;
@@ -157,6 +163,45 @@ export class CombatSystem implements GameSystem {
     this.monsterTemplates = monsterTemplates;
     this.bossTemplates = bossTemplates;
     this.dropTables = dropTablesRaw.dropTables as unknown as typeof dropTablesRaw.dropTables;
+  }
+
+  setTechBonusProvider(provider: (effectType: string) => number): void {
+    this.techBonusProvider = provider;
+  }
+
+  private getTechBonus(effectType: string): number {
+    return this.techBonusProvider?.(effectType) ?? 0;
+  }
+
+  private getEffectivePlayerStats(): PlayerStats {
+    const stats = this.state.stats;
+    const allStatsBonus = Math.max(0, this.getTechBonus('allStatsPct'));
+    const attackBonus = Math.max(0, this.getTechBonus('attackPct'));
+    const hpMultiplier = 1 + allStatsBonus;
+
+    return {
+      ...stats,
+      attack: Math.floor(stats.attack * (1 + attackBonus + allStatsBonus)),
+      defense: Math.floor(stats.defense * (1 + allStatsBonus)),
+      hp: Math.floor(stats.hp * hpMultiplier),
+      currentHp: Math.floor(Math.min(stats.currentHp, stats.hp) * hpMultiplier),
+      critRate: stats.critRate + this.getTechBonus('critRate'),
+      critDamage: stats.critDamage + this.getTechBonus('critDmg'),
+      penetration: stats.penetration + this.getTechBonus('penetration'),
+    };
+  }
+
+  private applyCurrencyGainBonus(itemId: string, amount: number): number {
+    if (amount <= 0) return amount;
+
+    const bonus =
+      itemId === 'starCoins'
+        ? this.getTechBonus('starCoinGain')
+        : itemId === 'spiritStones'
+          ? this.getTechBonus('spiritStoneGain')
+          : 0;
+
+    return bonus > 0 ? Math.max(1, Math.floor(amount * (1 + bonus))) : amount;
   }
 
   /**
@@ -215,7 +260,7 @@ export class CombatSystem implements GameSystem {
    * 执行战斗
    */
   executeCombat(monster: MonsterTemplate): CombatResult {
-    const playerStats = this.state.stats;
+    const playerStats = this.getEffectivePlayerStats();
     const monsterStats = monster.stats;
 
     let playerHp = playerStats.currentHp;
@@ -223,83 +268,126 @@ export class CombatSystem implements GameSystem {
     let totalDamageDealt = 0;
     let totalDamageTaken = 0;
     const startTime = Date.now();
+    const skillCooldowns: Record<string, number> = {};
+    let monsterAttackMultiplier = 1;
+    let monsterDefenseMultiplier = 1;
+    let playerControlRounds = 0;
 
     // 战斗循环（最多100回合）
     for (let round = 0; round < 100; round++) {
-      // 玩家攻击
-      let playerAttack = playerStats.attack;
+      // 玩家攻击。控制类Boss技能会让玩家跳过若干回合。
+      if (playerControlRounds > 0) {
+        playerControlRounds -= 1;
+        this.addLog('受到控制，跳过本回合行动', 'status', { source: monster.name, target: 'player' });
+      } else {
+        let playerAttack = playerStats.attack;
 
-      // 幽冥6件套：对亡灵伤害+20%
-      if (monster.race === 'undead') {
-        const youmingBonus = this.getYoumingSetBonus();
-        if (youmingBonus > 0) {
-          playerAttack = Math.floor(playerAttack * (1 + youmingBonus));
+        // 幽冥6件套：对亡灵伤害+20%
+        if (monster.race === 'undead') {
+          const youmingBonus = this.getYoumingSetBonus();
+          if (youmingBonus > 0) {
+            playerAttack = Math.floor(playerAttack * (1 + youmingBonus));
+          }
+        }
+
+        const playerDamage = this.calculateDamage(
+          playerAttack,
+          playerStats.critRate,
+          playerStats.critDamage,
+          playerStats.penetration,
+          Math.floor(monsterStats.defense * monsterDefenseMultiplier),
+          this.state.realm.level,
+          1 + Math.max(0, this.getTechBonus('skillDmg')),
+        );
+
+        monsterHp -= playerDamage.damage;
+        totalDamageDealt += playerDamage.damage;
+
+        // 战斗日志：玩家攻击
+        const playerLogType: CombatLogType = playerDamage.isCrit ? 'crit' : 'damage';
+        this.addLog(
+          playerDamage.isCrit
+            ? `暴击！对 ${monster.name} 造成 ${displayValue(playerDamage.damage)} 伤害`
+            : `攻击 ${monster.name}，造成 ${displayValue(playerDamage.damage)} 伤害`,
+          playerLogType,
+          { source: 'player', target: monster.name, value: playerDamage.damage },
+        );
+        this.events.emit('combat:damage', {
+          damage: playerDamage.damage,
+          isCrit: playerDamage.isCrit,
+          target: monster.name,
+          source: 'player',
+        });
+
+        if (monsterHp <= 0) {
+          // 玩家胜利 - Boss优先使用自身配置掉落表，普通怪继续使用通用掉落表
+          const drops = monster.type === 'boss'
+            ? this.rollConfiguredDrops(monster)
+            : this.rollDropTable(monster.type, monster.planet, monster.level);
+          this.state.combat.totalKills += 1;
+          if (playerDamage.isCrit) this.state.combat.totalCrits += 1;
+
+          // 战斗胜利后恢复生命（简化处理）
+          this.state.stats.currentHp = this.state.stats.hp;
+
+          this.addLog(`击败 ${monster.name}！`, 'victory', { source: 'player', target: monster.name });
+          this.events.emit('combat:victory', {
+            targetId: monster.id,
+            targetName: monster.name,
+            isBoss: monster.type === 'boss',
+            drops,
+          });
+
+          return {
+            victory: true,
+            damageDealt: totalDamageDealt,
+            damageTaken: totalDamageTaken,
+            isCrit: playerDamage.isCrit,
+            drops,
+            duration: (Date.now() - startTime) / 1000,
+          };
         }
       }
 
-      const playerDamage = this.calculateDamage(
-        playerAttack,
-        playerStats.critRate,
-        playerStats.critDamage,
-        playerStats.penetration,
-        monsterStats.defense,
-        this.state.realm.level,
-      );
+      // 怪物攻击 / Boss技能
+      const skill = this.selectMonsterSkill(monster, skillCooldowns, round, monsterHp / monsterStats.hp);
+      let monsterAttack = Math.floor(monsterStats.attack * monsterAttackMultiplier);
+      let monsterSkillMultiplier = 1.0;
+      let monsterAction = `${monster.name} 攻击你`;
 
-      monsterHp -= playerDamage.damage;
-      totalDamageDealt += playerDamage.damage;
+      if (skill) {
+        skillCooldowns[skill.id] = round + Math.max(1, Math.ceil(skill.cooldown));
+        monsterAction = `${monster.name} 释放【${skill.name}】`;
 
-      // 战斗日志：玩家攻击
-      const playerLogType: CombatLogType = playerDamage.isCrit ? 'crit' : 'damage';
-      this.addLog(
-        playerDamage.isCrit
-          ? `暴击！对 ${monster.name} 造成 ${displayValue(playerDamage.damage)} 伤害`
-          : `攻击 ${monster.name}，造成 ${displayValue(playerDamage.damage)} 伤害`,
-        playerLogType,
-        { source: 'player', target: monster.name, value: playerDamage.damage },
-      );
-      this.events.emit('combat:damage', {
-        damage: playerDamage.damage,
-        isCrit: playerDamage.isCrit,
-        target: monster.name,
-        source: 'player',
-      });
-
-      if (monsterHp <= 0) {
-        // 玩家胜利 - 使用掉落表配置判定掉落
-        const drops = this.rollDropTable(monster.type, monster.planet, monster.level);
-        this.state.combat.totalKills += 1;
-        if (playerDamage.isCrit) this.state.combat.totalCrits += 1;
-
-        // 战斗胜利后恢复生命（简化处理）
-        this.state.stats.currentHp = this.state.stats.hp;
-
-        this.addLog(`击败 ${monster.name}！`, 'victory', { source: 'player', target: monster.name });
-        this.events.emit('combat:victory', {
-          targetId: monster.id,
-          targetName: monster.name,
-          isBoss: monster.type === 'boss',
-          drops,
-        });
-
-        return {
-          victory: true,
-          damageDealt: totalDamageDealt,
-          damageTaken: totalDamageTaken,
-          isCrit: playerDamage.isCrit,
-          drops,
-          duration: (Date.now() - startTime) / 1000,
-        };
+        if (skill.attackMultiplier) {
+          monsterAttackMultiplier = Math.max(monsterAttackMultiplier, skill.attackMultiplier);
+          monsterAttack = Math.floor(monsterStats.attack * monsterAttackMultiplier);
+        }
+        if (skill.defenseMultiplier) {
+          monsterDefenseMultiplier = Math.max(monsterDefenseMultiplier, skill.defenseMultiplier);
+        }
+        if (skill.damageMultiplier) {
+          monsterSkillMultiplier = skill.damageMultiplier;
+        }
+        if (skill.healPercent) {
+          const heal = Math.floor(monsterStats.hp * skill.healPercent);
+          monsterHp = Math.min(monsterStats.hp, monsterHp + heal);
+          this.addLog(`${monster.name} 恢复 ${displayValue(heal)} 生命`, 'heal', { source: monster.name, target: monster.name, value: heal, effectName: skill.name });
+        }
+        if (skill.effectType && this.isControlEffect(skill.effectType)) {
+          playerControlRounds = Math.max(playerControlRounds, Math.max(1, Math.ceil(skill.effectDuration ?? 1)));
+          this.addLog(`${monster.name} 施加 ${skill.effectType}`, 'status', { source: monster.name, target: 'player', effectName: skill.effectType });
+        }
       }
 
-      // 怪物攻击
       const monsterDamage = this.calculateDamage(
-        monsterStats.attack,
+        monsterAttack,
         0.1, // 怪物暴击率10%
         0.3, // 怪物暴击伤害30%
         0,   // 怪物无穿透
         playerStats.defense,
         monster.level,
+        monsterSkillMultiplier,
       );
 
       // 闪避判定（软上限25%、硬上限50%）
@@ -313,10 +401,15 @@ export class CombatSystem implements GameSystem {
 
       playerHp -= monsterDamage.damage;
       totalDamageTaken += monsterDamage.damage;
+      if (skill?.lifesteal && monsterDamage.damage > 0) {
+        const heal = Math.floor(monsterDamage.damage * skill.lifesteal);
+        monsterHp = Math.min(monsterStats.hp, monsterHp + heal);
+        this.addLog(`${monster.name} 汲取 ${displayValue(heal)} 生命`, 'heal', { source: monster.name, target: monster.name, value: heal, effectName: skill.name });
+      }
 
       // 战斗日志：怪物攻击
       this.addLog(
-        `${monster.name} 攻击你，造成 ${displayValue(monsterDamage.damage)} 伤害`,
+        `${monsterAction}，造成 ${displayValue(monsterDamage.damage)} 伤害`,
         monsterDamage.isCrit ? 'crit' : 'damage',
         { source: monster.name, target: 'player', value: monsterDamage.damage },
       );
@@ -421,6 +514,51 @@ export class CombatSystem implements GameSystem {
     if (value <= softCap) return value;
     const afterSoftCap = softCap + (value - softCap) * 0.5;
     return Math.min(afterSoftCap, hardCap);
+  }
+
+  private selectMonsterSkill(
+    monster: MonsterTemplate,
+    cooldowns: Record<string, number>,
+    round: number,
+    hpPercent: number,
+  ): MonsterSkill | null {
+    if (!monster.skills?.length) return null;
+
+    const available = monster.skills
+      .filter(skill => (cooldowns[skill.id] ?? -1) <= round)
+      .filter(skill => !skill.triggerHpPercent || hpPercent <= skill.triggerHpPercent)
+      .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+
+    return available[0] ?? null;
+  }
+
+  private isControlEffect(effectType: string): boolean {
+    return ['stun', 'paralyze', 'freeze', 'frozen', 'bind', 'fear', 'silence'].includes(effectType);
+  }
+
+  private rollConfiguredDrops(monster: MonsterTemplate): Record<string, number> {
+    const result: Record<string, number> = {};
+    const drops = monster.drops;
+
+    if (Array.isArray(drops)) {
+      for (const drop of drops) {
+        if (Math.random() >= (drop.chance ?? 1)) continue;
+        result[drop.id] = (result[drop.id] ?? 0) + this.rollAmount(drop.min, drop.max);
+      }
+      return result;
+    }
+
+    for (const [itemId, drop] of Object.entries(drops)) {
+      if (Math.random() >= (drop.chance ?? 1)) continue;
+      result[itemId] = (result[itemId] ?? 0) + this.rollAmount(drop.min, drop.max);
+    }
+    return result;
+  }
+
+  private rollAmount(min = 1, max = 1): number {
+    const low = Math.min(min, max);
+    const high = Math.max(min, max);
+    return low + Math.floor(Math.random() * (high - low + 1));
   }
 
   /**
@@ -806,7 +944,8 @@ export class CombatSystem implements GameSystem {
     const endlessDropBonus = (dropTalentLevel * 2) / 100; // 2% per level, convert to decimal
 
     // 总加成系数
-    const bonusFactor = 1 + equipDropBonus + endlessDropBonus;
+    const techDropBonus = this.getTechBonus('dropRate');
+    const bonusFactor = 1 + equipDropBonus + endlessDropBonus + techDropBonus;
 
     return monsterMul * cycleMul * Math.max(0.1, bonusFactor);
   }
@@ -819,55 +958,58 @@ export class CombatSystem implements GameSystem {
     this.state.combat.lastDropItems = [];
 
     for (const [itemId, amount] of Object.entries(drops)) {
+      const finalAmount = this.applyCurrencyGainBonus(itemId, amount);
+      drops[itemId] = finalAmount;
+
       if (itemId === 'starCoins') {
-        this.state.currency.starCoins += amount;
-        this.state.stats_log.totalStarCoinsEarned += amount;
+        this.state.currency.starCoins += finalAmount;
+        this.state.stats_log.totalStarCoinsEarned += finalAmount;
       } else if (itemId === 'spiritStones') {
-        this.state.currency.spiritStones += amount;
-        this.state.stats_log.totalSpiritStonesEarned += amount;
+        this.state.currency.spiritStones += finalAmount;
+        this.state.stats_log.totalSpiritStonesEarned += finalAmount;
       } else if (itemId === 'daoYun') {
-        this.state.currency.daoYun += amount;
+        this.state.currency.daoYun += finalAmount;
       } else if (itemId.startsWith('skill_fragment_')) {
         // 功法残页掉落：格式 skill_fragment_{skillId}
         const skillId = itemId.replace('skill_fragment_', '');
         const existing = this.state.inventory.items[itemId];
         if (existing) {
-          existing.quantity += amount;
+          existing.quantity += finalAmount;
         } else {
           this.state.inventory.items[itemId] = {
             id: itemId,
             name: `${getItemName(skillId)}残页`,
             type: 'resource',
-            quantity: amount,
+            quantity: finalAmount,
             maxStack: 999,
           };
         }
-        this.state.combat.lastDropItems.push({ itemId, itemName: getItemName(skillId) + '残页', quantity: amount, quality: 'rare' });
+        this.state.combat.lastDropItems.push({ itemId, itemName: getItemName(skillId) + '残页', quantity: finalAmount, quality: 'rare' });
         // 通知技能系统
-        this.events.emit('combat:skillFragmentDrop', { skillId, amount });
+        this.events.emit('combat:skillFragmentDrop', { skillId, amount: finalAmount });
       } else if (itemId.startsWith('equip_')) {
         // 装备掉落：解析品质和等级，触发装备生成事件
         // 格式：equip_{quality}_{level}
         const parts = itemId.split('_');
         const quality = parts[1] ?? 'common';
         const level = parseInt(parts[2] ?? '1', 10);
-        this.state.combat.lastDropItems.push({ itemId, itemName: `Lv${level}装备`, quantity: amount, quality });
-        this.events.emit('combat:equipDrop', { quality, level, count: amount });
+        this.state.combat.lastDropItems.push({ itemId, itemName: `Lv${level}装备`, quantity: finalAmount, quality });
+        this.events.emit('combat:equipDrop', { quality, level, count: finalAmount });
       } else {
         // 添加到背包（材料/道具等）
         const existing = this.state.inventory.items[itemId];
         if (existing) {
-          existing.quantity += amount;
+          existing.quantity += finalAmount;
         } else {
           this.state.inventory.items[itemId] = {
             id: itemId,
             name: getItemName(itemId),
             type: 'resource',
-            quantity: amount,
+            quantity: finalAmount,
             maxStack: 999,
           };
         }
-        this.state.combat.lastDropItems.push({ itemId, itemName: getItemName(itemId), quantity: amount, quality: 'common' });
+        this.state.combat.lastDropItems.push({ itemId, itemName: getItemName(itemId), quantity: finalAmount, quality: 'common' });
       }
     }
   }
@@ -891,8 +1033,19 @@ export class CombatSystem implements GameSystem {
       return null; // 还在冷却中
     }
 
+    this.lastCombatMonster = {
+      name: boss.name,
+      maxHp: boss.stats.hp,
+      currentHp: boss.stats.hp,
+      isBoss: true,
+    };
+    this.events.emit('combat:bossStart', { bossId, bossName: boss.name });
+
     // 执行Boss战（事件已在 executeCombat 内发射）
     const result = this.executeCombat(boss);
+    if (this.lastCombatMonster?.name === boss.name) {
+      this.lastCombatMonster.currentHp = result.victory ? 0 : Math.floor(boss.stats.hp * 0.5);
+    }
 
     if (result.victory) {
       // 处理掉落
@@ -905,6 +1058,8 @@ export class CombatSystem implements GameSystem {
       // 更新统计
       this.state.combat.bossKillCounts[bossId] =
         (this.state.combat.bossKillCounts[bossId] ?? 0) + 1;
+      this.events.emit('boss:killed', { bossId, bossName: boss.name });
+      this.events.emit('combat:bossDefeated', { bossId, bossName: boss.name, planet: boss.planet });
 
       // 道韵掉落（混沌星Boss 60%概率1~2道韵）
       if (bossId.includes('hundun') && Math.random() < 0.6) {

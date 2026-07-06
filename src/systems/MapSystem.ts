@@ -223,6 +223,24 @@ export interface BuildingConfig {
   consumePerMin: Record<string, number>;
 }
 
+export interface InvasionMonsterTarget {
+  id: string;
+  hp: number;
+  maxHp: number;
+  attack: number;
+}
+
+export interface MapInvasionTickResult {
+  source: { x: number; y: number } | null;
+  target: { x: number; y: number; type: BuildingType; name: string } | null;
+  defenseTowerCount: number;
+  livingBuildingCount: number;
+  towerDamage: number;
+  buildingDamage: number;
+  buildingHpPercent: number;
+  destroyedBuildings: number;
+}
+
 /** 相邻加成规则 */
 interface AdjacencyRule {
   /** 触发加成的建筑类型组合 [A, B] */
@@ -533,6 +551,8 @@ export class MapSystem implements GameSystem {
   /** 数据版本号（Vue响应式用） */
   public version = 0;
 
+  private techBonusProvider: ((effectType: string) => number) | null = null;
+
   /**
    * 获取确定性随机数生成器（基于星球+坐标+上下文的种子哈希）
    *
@@ -559,6 +579,14 @@ export class MapSystem implements GameSystem {
     this.setupDamageListeners();
   }
 
+  setTechBonusProvider(provider: (effectType: string) => number): void {
+    this.techBonusProvider = provider;
+  }
+
+  private getTechBonus(effectType: string): number {
+    return this.techBonusProvider?.(effectType) ?? 0;
+  }
+
   /**
    * 注册建筑受损来源事件监听
    *
@@ -570,17 +598,8 @@ export class MapSystem implements GameSystem {
   private setupDamageListeners(): void {
     // 1. 怪物入侵：入侵开始时对入侵星球的建筑造成伤害
     this.events.on('invasion:started', (data: unknown) => {
-      const { planetId, type } = data as { planetId: PlanetId; type: string };
-      const buildings = this.getBuildingsOnPlanet(planetId);
-      const damageMultiplier = type === 'boss' ? 3 : type === 'elite' ? 2 : 1;
-
-      for (const building of buildings) {
-        // 防御塔保护：检查是否有防御塔保护此建筑
-        const protection = this.getProtectionBonus(building);
-        const baseDamage = 20 * damageMultiplier;
-        const finalDamage = Math.floor(baseDamage / protection);
-        this.damageBuilding(planetId, building.x, building.y, finalDamage);
-      }
+      const { planetId } = data as { planetId: PlanetId; type: string };
+      this.getBuildingsOnPlanet(planetId).forEach(building => this.syncBuildingTechStats(building));
       this.version++;
     });
 
@@ -625,6 +644,13 @@ export class MapSystem implements GameSystem {
       }
       this.version++;
     });
+
+    this.events.on('tech:unlocked', () => {
+      for (const building of Object.values(this.buildings)) {
+        this.syncBuildingTechStats(building);
+      }
+      this.version++;
+    });
   }
 
   /**
@@ -656,6 +682,46 @@ export class MapSystem implements GameSystem {
     return 1 / (1 - reduction); // 返回伤害倍率（1.0=无减免，2.0=50%减免，4.0=75%减免）
   }
 
+  private getBuildDurationMs(): number {
+    const buildSpeed = Math.max(0, this.getTechBonus('buildSpeed'));
+    return Math.max(5000, Math.floor(BUILD_TIME_LV1 / (1 + buildSpeed)));
+  }
+
+  private getProductionTechMultiplier(): number {
+    return Math.max(0.1, 1 + Math.max(0, this.getTechBonus('produceSpeed')));
+  }
+
+  private getExploreSpeedMultiplier(): number {
+    return Math.max(0.1, 1 + Math.max(0, this.getTechBonus('exploreSpeed')));
+  }
+
+  private getEffectiveBuildingMaxHp(buildingType: BuildingType): number {
+    const config = BUILDING_CONFIGS[buildingType];
+    const hpBonus = Math.max(0, this.getTechBonus('buildingHp'));
+    return Math.max(1, Math.floor(config.maxHp * (1 + hpBonus)));
+  }
+
+  private syncBuildingTechStats(building: Building): void {
+    const nextMaxHp = this.getEffectiveBuildingMaxHp(building.type);
+    if (building.maxHp === nextMaxHp) return;
+
+    const hpRatio = building.maxHp > 0 ? building.hp / building.maxHp : 1;
+    building.maxHp = nextMaxHp;
+    building.hp = Math.min(nextMaxHp, Math.max(1, Math.floor(nextMaxHp * hpRatio)));
+  }
+
+  getBuildingLimit(planetId: PlanetId): { used: number; limit: number } {
+    const tiles = this.maps[planetId] ?? this.getMap(planetId);
+    const baseLimit = Math.floor(((tiles[0]?.length ?? 0) * tiles.length) * 0.3);
+    const techLimit = Math.max(0, Math.floor(this.getTechBonus('buildingLimit')));
+    const exemptTypes: BuildingType[] = ['defense_tower', 'teleport_pad'];
+    const used = this.getBuildingsOnPlanet(planetId)
+      .filter(building => !exemptTypes.includes(building.type))
+      .length;
+
+    return { used, limit: baseLimit + techLimit };
+  }
+
   /**
    * 获取建筑单个资源的暂存上限
    * - 基础：30分钟产出量
@@ -679,14 +745,15 @@ export class MapSystem implements GameSystem {
 
     // 恢复行动力
     const elapsed = (now - this.lastActionRegen) / 60000;
-    if (elapsed >= 1) {
-      const regen = Math.floor(elapsed);
+    const regenRate = ACTION_POINTS_CONFIG.regenRate * this.getExploreSpeedMultiplier();
+    if (elapsed * regenRate >= 1) {
+      const regen = Math.floor(elapsed * regenRate);
       const newAp = Math.min(ACTION_POINTS_CONFIG.maxPoints, this.actionPoints + regen);
       if (newAp !== this.actionPoints) {
         this.actionPoints = newAp;
         this.version++;
       }
-      this.lastActionRegen = now;
+      this.lastActionRegen += (regen / regenRate) * 60000;
     }
 
     // 资源再生：冷却结束的矿脉/灵田恢复资源量
@@ -1013,6 +1080,23 @@ export class MapSystem implements GameSystem {
     return { success: true, message: '障碍物已破坏' };
   }
 
+  private rollRareResourceBonus(
+    planetId: PlanetId,
+    x: number,
+    y: number,
+    itemId: string,
+    amount: number,
+    context: string,
+  ): number {
+    const chance = Math.max(0, this.getTechBonus('rareResourceChance'));
+    if (chance <= 0 || amount <= 0) return 0;
+
+    const rng = this.getDeterministicRng(planetId, x, y, `${context}_${itemId}_rare_bonus`);
+    if (rng.next() >= Math.min(chance, 0.95)) return 0;
+
+    return Math.max(1, Math.ceil(amount * 0.1));
+  }
+
   /**
    * 采集格子资源
    */
@@ -1056,11 +1140,16 @@ export class MapSystem implements GameSystem {
         // 添加到背包
         const itemId = tile.resourceId ?? 'iron_ore';
         this.addToInventory(itemId, amount);
+        const rareBonus = this.rollRareResourceBonus(planetId, x, y, itemId, amount, 'mine');
+        if (rareBonus > 0) {
+          this.addToInventory(itemId, rareBonus);
+        }
 
         this.version++;
-        this.events.emit('map:collected', { planetId, x, y, type: 'mine', itemId, amount });
+        this.events.emit('map:collected', { planetId, x, y, type: 'mine', itemId, amount: amount + rareBonus });
 
-        return { success: true, message: `采集 ${amount} 个矿石`, rewards: { [itemId]: amount } };
+        const bonusText = rareBonus > 0 ? `，稀有勘探额外 +${rareBonus}` : '';
+        return { success: true, message: `采集 ${amount + rareBonus} 个矿石${bonusText}`, rewards: { [itemId]: amount + rareBonus } };
       }
 
       case 'farm': {
@@ -1070,11 +1159,16 @@ export class MapSystem implements GameSystem {
 
         const itemId = tile.resourceId ?? 'herb';
         this.addToInventory(itemId, amount);
+        const rareBonus = this.rollRareResourceBonus(planetId, x, y, itemId, amount, 'farm');
+        if (rareBonus > 0) {
+          this.addToInventory(itemId, rareBonus);
+        }
 
         this.version++;
-        this.events.emit('map:collected', { planetId, x, y, type: 'farm', itemId, amount });
+        this.events.emit('map:collected', { planetId, x, y, type: 'farm', itemId, amount: amount + rareBonus });
 
-        return { success: true, message: `采集 ${amount} 个灵草`, rewards: { [itemId]: amount } };
+        const bonusText = rareBonus > 0 ? `，稀有勘探额外 +${rareBonus}` : '';
+        return { success: true, message: `采集 ${amount + rareBonus} 个灵草${bonusText}`, rewards: { [itemId]: amount + rareBonus } };
       }
 
       case 'nest': {
@@ -1181,6 +1275,14 @@ export class MapSystem implements GameSystem {
     }
 
     const config = BUILDING_CONFIGS[buildingType];
+    if (!config) return { success: false, message: '建筑配置不存在' };
+
+    if (buildingType !== 'defense_tower' && buildingType !== 'teleport_pad') {
+      const { used, limit } = this.getBuildingLimit(planetId);
+      if (used >= limit) {
+        return { success: false, message: `建筑上限已满（${used}/${limit}）` };
+      }
+    }
 
     // 检查材料
     for (const [matId, needed] of Object.entries(config.cost)) {
@@ -1207,7 +1309,9 @@ export class MapSystem implements GameSystem {
     // 创建建筑数据
     const buildingKey = `${planetId}:${x}:${y}`;
     const isInstant = this.totalBuildsCompleted < INSTANT_BUILD_LIMIT;
-    const constructionEndsAt = isInstant ? undefined : Date.now() + BUILD_TIME_LV1;
+    const buildDurationMs = this.getBuildDurationMs();
+    const constructionEndsAt = isInstant ? undefined : Date.now() + buildDurationMs;
+    const maxHp = this.getEffectiveBuildingMaxHp(buildingType);
 
     this.buildings[buildingKey] = {
       id: buildingKey,
@@ -1215,8 +1319,8 @@ export class MapSystem implements GameSystem {
       x, y,
       level: 1,
       planetId,
-      hp: config.maxHp,
-      maxHp: config.maxHp,
+      hp: maxHp,
+      maxHp,
       storedResources: {},
       lastProducedAt: Date.now(),
       paused: false,
@@ -1231,7 +1335,7 @@ export class MapSystem implements GameSystem {
     if (isInstant) {
       return { success: true, message: `建造${config.name}成功` };
     } else {
-      const remainingSec = Math.ceil(BUILD_TIME_LV1 / 1000);
+      const remainingSec = Math.ceil(buildDurationMs / 1000);
       return { success: true, message: `${config.name}建造中，预计${remainingSec}秒后完成` };
     }
   }
@@ -1409,6 +1513,7 @@ export class MapSystem implements GameSystem {
     const buildingKey = `${planetId}:${x}:${y}`;
     const building = this.buildings[buildingKey];
     if (!building) return { success: false, message: '该位置没有建筑' };
+    this.syncBuildingTechStats(building);
 
     if (building.hp >= building.maxHp) {
       return { success: false, message: '建筑无需修复' };
@@ -1493,7 +1598,11 @@ export class MapSystem implements GameSystem {
     const building = this.buildings[buildingKey];
     if (!building) return;
 
-    building.hp = Math.max(0, building.hp - damage);
+    this.syncBuildingTechStats(building);
+    const finalDamage = Math.max(0, Math.floor(damage));
+    if (finalDamage <= 0) return;
+
+    building.hp = Math.max(0, building.hp - finalDamage);
     this.version++;
 
     if (building.hp <= 0) {
@@ -1525,6 +1634,8 @@ export class MapSystem implements GameSystem {
   private processAutoProduction(minutes: number): void {
     for (const [, building] of Object.entries(this.buildings)) {
       if (building.hp <= 0) continue; // 损坏建筑不生产
+      if (building.constructionEndsAt && Date.now() < building.constructionEndsAt) continue;
+      this.syncBuildingTechStats(building);
 
       const config = BUILDING_CONFIGS[building.type];
       if (!config || Object.keys(config.productionPerMin).length === 0) continue;
@@ -1548,6 +1659,7 @@ export class MapSystem implements GameSystem {
 
       // 相邻加成倍率
       const adjacencyMultiplier = this.getAdjacencyMultiplier(building);
+      const techMultiplier = this.getProductionTechMultiplier();
 
       // 产出
       for (const [itemId, perMin] of Object.entries(config.productionPerMin)) {
@@ -1555,7 +1667,7 @@ export class MapSystem implements GameSystem {
         const remainingCap = this.getResourceStorageCap(building, itemId) - currentStored;
         if (remainingCap <= 0) continue;
 
-        const rawProduced = perMin * effectiveMinutes * hpEfficiency * adjacencyMultiplier * this.getWeatherProductionMultiplier(building);
+        const rawProduced = perMin * effectiveMinutes * hpEfficiency * adjacencyMultiplier * techMultiplier * this.getWeatherProductionMultiplier(building);
         const produced = Math.min(Math.floor(rawProduced), remainingCap);
 
         if (produced > 0) {
@@ -1600,6 +1712,7 @@ export class MapSystem implements GameSystem {
     const hpRatio = building.hp / building.maxHp;
     const hpEfficiency = hpRatio >= 0.5 ? 1.0 : hpRatio * 2;
     const adjacencyMultiplier = this.getAdjacencyMultiplier(building);
+    const techMultiplier = this.getProductionTechMultiplier();
 
     for (const [itemId, perMin] of Object.entries(config.productionPerMin)) {
       if (perMin <= 0) continue;
@@ -1608,7 +1721,7 @@ export class MapSystem implements GameSystem {
       if (remainingCap <= 0) continue;
 
       hasAnyStorageCapacity = true;
-      const effectivePerMin = perMin * hpEfficiency * adjacencyMultiplier * this.getWeatherProductionMultiplier(building);
+      const effectivePerMin = perMin * hpEfficiency * adjacencyMultiplier * techMultiplier * this.getWeatherProductionMultiplier(building);
       if (effectivePerMin <= 0) continue;
       const storageMinutes = Math.floor(remainingCap / effectivePerMin);
       effectiveMinutes = Math.min(effectiveMinutes, storageMinutes);
@@ -1652,6 +1765,7 @@ export class MapSystem implements GameSystem {
   getAdjacencyMultiplier(building: Building): number {
     let multiplier = 1.0;
     const neighbors = this.getNeighborBuildings(building.planetId, building.x, building.y);
+    const adjacencyBonus = Math.max(0, this.getTechBonus('adjacentBonus'));
 
     for (const neighbor of neighbors) {
       // 找到这对建筑中匹配的最高倍率规则
@@ -1662,13 +1776,16 @@ export class MapSystem implements GameSystem {
           (building.type === a && neighbor.type === b) ||
           (building.type === b && neighbor.type === a)
         ) {
-          bestMultiplier = Math.max(bestMultiplier, rule.productionMultiplier);
+          const boostedMultiplier = rule.productionMultiplier > 1
+            ? rule.productionMultiplier + adjacencyBonus
+            : rule.productionMultiplier;
+          bestMultiplier = Math.max(bestMultiplier, boostedMultiplier);
         }
       }
       multiplier *= bestMultiplier;
     }
 
-    return multiplier;
+    return Math.min(multiplier, 3);
   }
 
   /**
@@ -1686,6 +1803,160 @@ export class MapSystem implements GameSystem {
     }
 
     return neighbors;
+  }
+
+  getInvasionSource(planetId: PlanetId): { x: number; y: number } | null {
+    const tiles = this.maps[planetId] ?? this.getMap(planetId);
+    for (const row of tiles) {
+      for (const tile of row) {
+        if (tile.type === 'nest') {
+          return { x: tile.x, y: tile.y };
+        }
+      }
+    }
+    return null;
+  }
+
+  getMapDefenseSummary(planetId: PlanetId): {
+    buildingCount: number;
+    livingBuildingCount: number;
+    defenseTowerCount: number;
+    totalTowerDps: number;
+    buildingHpPercent: number;
+    buildingLimit: { used: number; limit: number };
+  } {
+    const buildings = this.getBuildingsOnPlanet(planetId);
+    const livingBuildings = buildings.filter(building => this.isBuildingOperational(building));
+    const totalHp = livingBuildings.reduce((sum, building) => sum + building.maxHp, 0);
+    const currentHp = livingBuildings.reduce((sum, building) => sum + building.hp, 0);
+    const towers = livingBuildings.filter(building => building.type === 'defense_tower');
+
+    return {
+      buildingCount: buildings.length,
+      livingBuildingCount: livingBuildings.length,
+      defenseTowerCount: towers.length,
+      totalTowerDps: Math.round(towers.reduce((sum, tower) => sum + this.getDefenseTowerDps(tower), 0)),
+      buildingHpPercent: totalHp > 0 ? currentHp / totalHp : 0,
+      buildingLimit: this.getBuildingLimit(planetId),
+    };
+  }
+
+  resolveInvasionTick(
+    planetId: PlanetId,
+    monsters: InvasionMonsterTarget[],
+    dt: number,
+    invasionType: string,
+    source: { x: number; y: number } | null,
+  ): MapInvasionTickResult {
+    const beforeCount = this.getBuildingsOnPlanet(planetId).length;
+    const livingBuildings = this.getBuildingsOnPlanet(planetId).filter(building => this.isBuildingOperational(building));
+    const towers = livingBuildings.filter(building => building.type === 'defense_tower');
+
+    let towerDamage = 0;
+    for (const tower of towers) {
+      towerDamage += this.applyTowerDamage(monsters, this.getDefenseTowerDps(tower) * dt);
+    }
+
+    let buildingDamage = 0;
+    let lastTarget: Building | null = null;
+    for (const monster of monsters) {
+      if (monster.hp <= 0) continue;
+
+      const target = this.selectInvasionTarget(planetId, source);
+      if (!target) break;
+
+      lastTarget = target;
+      const typeMultiplier = invasionType === 'boss' ? 1.5 : invasionType === 'elite' ? 1.2 : 1;
+      const rawDamage = monster.attack * typeMultiplier * dt;
+      const damage = Math.max(1, Math.floor(rawDamage / this.getProtectionBonus(target)));
+      buildingDamage += damage;
+      this.damageBuilding(planetId, target.x, target.y, damage);
+    }
+
+    const afterBuildings = this.getBuildingsOnPlanet(planetId);
+    const afterLiving = afterBuildings.filter(building => this.isBuildingOperational(building));
+    const totalHp = afterLiving.reduce((sum, building) => sum + building.maxHp, 0);
+    const currentHp = afterLiving.reduce((sum, building) => sum + building.hp, 0);
+    const targetConfig = lastTarget ? BUILDING_CONFIGS[lastTarget.type] : null;
+
+    if (towerDamage > 0 || buildingDamage > 0) this.version++;
+
+    return {
+      source,
+      target: lastTarget ? {
+        x: lastTarget.x,
+        y: lastTarget.y,
+        type: lastTarget.type,
+        name: targetConfig?.name ?? lastTarget.type,
+      } : null,
+      defenseTowerCount: towers.length,
+      livingBuildingCount: afterLiving.length,
+      towerDamage: Math.round(towerDamage),
+      buildingDamage: Math.round(buildingDamage),
+      buildingHpPercent: totalHp > 0 ? currentHp / totalHp : 0,
+      destroyedBuildings: Math.max(0, beforeCount - afterBuildings.length),
+    };
+  }
+
+  private isBuildingOperational(building: Building): boolean {
+    return building.hp > 0 && (!building.constructionEndsAt || Date.now() >= building.constructionEndsAt);
+  }
+
+  private getDefenseTowerDps(tower: Building): number {
+    this.syncBuildingTechStats(tower);
+    const hpRatio = tower.hp / tower.maxHp;
+    const hpEfficiency = hpRatio >= 0.5 ? 1.0 : hpRatio * 2;
+    const levelMultiplier = 1 + (tower.level - 1) * 0.25;
+    const techMultiplier = 1 + Math.max(0, this.getTechBonus('defenseTowerDmg'));
+    const baseDps = Math.max(10, this.state.stats.attack * 0.5 + 50 * tower.level);
+
+    return baseDps
+      * levelMultiplier
+      * techMultiplier
+      * this.getAdjacencyMultiplier(tower)
+      * this.getWeatherProductionMultiplier(tower)
+      * hpEfficiency;
+  }
+
+  private applyTowerDamage(monsters: InvasionMonsterTarget[], damage: number): number {
+    let remainingDamage = Math.max(0, damage);
+    let appliedDamage = 0;
+
+    for (const monster of monsters) {
+      if (remainingDamage <= 0) break;
+      if (monster.hp <= 0) continue;
+
+      const dealt = Math.min(monster.hp, remainingDamage);
+      monster.hp = Math.max(0, monster.hp - dealt);
+      remainingDamage -= dealt;
+      appliedDamage += dealt;
+    }
+
+    return appliedDamage;
+  }
+
+  private selectInvasionTarget(planetId: PlanetId, source: { x: number; y: number } | null): Building | null {
+    const targets = this.getBuildingsOnPlanet(planetId).filter(building => this.isBuildingOperational(building));
+    if (targets.length === 0) return null;
+
+    return targets.sort((a, b) => {
+      const priorityDiff = this.getInvasionTargetPriority(a.type) - this.getInvasionTargetPriority(b.type);
+      if (priorityDiff !== 0) return priorityDiff;
+
+      const aDist = source ? Math.abs(a.x - source.x) + Math.abs(a.y - source.y) : 0;
+      const bDist = source ? Math.abs(b.x - source.x) + Math.abs(b.y - source.y) : 0;
+      if (aDist !== bDist) return aDist - bDist;
+
+      return (a.hp / a.maxHp) - (b.hp / b.maxHp);
+    })[0] ?? null;
+  }
+
+  private getInvasionTargetPriority(type: BuildingType): number {
+    if (type === 'defense_tower') return 0;
+    if (['miner', 'farm_building', 'smelter', 'distiller', 'extractor', 'alchemy_furnace', 'refining_station', 'forging_station'].includes(type)) {
+      return 1;
+    }
+    return 2;
   }
 
   /**
@@ -1830,14 +2101,18 @@ export class MapSystem implements GameSystem {
    * 获取建筑信息（含HP和暂存）
    */
   getBuilding(planetId: PlanetId, x: number, y: number): Building | null {
-    return this.buildings[`${planetId}:${x}:${y}`] ?? null;
+    const building = this.buildings[`${planetId}:${x}:${y}`];
+    if (building) this.syncBuildingTechStats(building);
+    return building ?? null;
   }
 
   /**
    * 获取星球所有建筑
    */
   getBuildingsOnPlanet(planetId: PlanetId): Building[] {
-    return Object.values(this.buildings).filter(b => b.planetId === planetId);
+    const buildings = Object.values(this.buildings).filter(b => b.planetId === planetId);
+    buildings.forEach(building => this.syncBuildingTechStats(building));
+    return buildings;
   }
 
   /**
@@ -1875,7 +2150,7 @@ export class MapSystem implements GameSystem {
     return {
       current: this.actionPoints,
       max: ACTION_POINTS_CONFIG.maxPoints,
-      regenRate: ACTION_POINTS_CONFIG.regenRate,
+      regenRate: ACTION_POINTS_CONFIG.regenRate * this.getExploreSpeedMultiplier(),
     };
   }
 
@@ -2097,7 +2372,7 @@ export class MapSystem implements GameSystem {
     return {
       path,
       actionCost: totalCost,
-      totalTime: path.length * PATHFINDING_CONFIG.secondsPerGrid,
+      totalTime: path.length * PATHFINDING_CONFIG.secondsPerGrid / this.getExploreSpeedMultiplier(),
       distance: path.length,
     };
   }

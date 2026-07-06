@@ -67,6 +67,22 @@ function getSeedGrowTime(seedId: string) {
   return m >= 60 ? `${Math.floor(m / 60)}时${m % 60}分` : `${m}分钟`;
 }
 
+function getSeedRequirement(seedId: string) {
+  const config = seedConfigs.value.find(s => s.id === seedId);
+  return config ? `Lv.${config.requiredPlotLevel}` : '';
+}
+
+function getPlotLevel(level: number) {
+  return props.farmSystem.getNormalizedPlotLevel(level);
+}
+
+function canPlant(plot: { level: number }) {
+  const config = seedConfigs.value.find(s => s.id === selectedSeed.value);
+  if (!config) return false;
+  return getPlotLevel(plot.level) >= config.requiredPlotLevel
+    && props.state.currency.starCoins >= config.cost.starCoins;
+}
+
 const unlockCost = computed(() => {
   const count = plots.value.length;
   return count >= 12 ? 0 : 1000 * Math.pow(2, count);
@@ -91,10 +107,10 @@ const canUnlock = computed(() => {
         <label>选择种子：</label>
         <select v-model="selectedSeed">
           <option v-for="seed in seedConfigs" :key="seed.id" :value="seed.id">
-            {{ seed.name }}（{{ getSeedGrowTime(seed.id) }}，{{ seed.cost.starCoins }}星币）
+            {{ seed.name }}（{{ getSeedGrowTime(seed.id) }}，{{ seed.cost.starCoins }}星币，{{ getSeedRequirement(seed.id) }}）
           </option>
         </select>
-        <span class="seed-cost">费用：{{ getSeedCost(selectedSeed) }} 星币</span>
+        <span class="seed-cost">播种：{{ getSeedCost(selectedSeed) }} 星币</span>
       </div>
 
       <!-- 灵田格子 -->
@@ -123,15 +139,16 @@ const canUnlock = computed(() => {
           <div v-else class="plot-empty">
             <button
               class="btn btn-plant"
+              :disabled="!canPlant(plot)"
               @click="emit('plant', plot.plotId, selectedSeed)"
             >
               🌱 种植
             </button>
           </div>
           <div class="plot-level">
-            Lv.{{ plot.level }}
+            Lv.{{ getPlotLevel(plot.level) }}
             <button
-              v-if="plot.level < 5"
+              v-if="getPlotLevel(plot.level) < 10"
               class="btn btn-upgrade-plot"
               @click="emit('upgradePlot', plot.plotId)"
             >
@@ -174,6 +191,7 @@ const canUnlock = computed(() => {
 .btn-upgrade-plot { padding: 2px 6px; background: var(--btn-primary); color: #fff; border: none; border-radius: 3px; cursor: pointer; font-size: 10px; }
 .btn-upgrade-plot:hover { background: var(--btn-primary-hover); }
 .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-plant { background: var(--btn-green); color: #fff; }
 .btn-plant:hover { background: var(--btn-green-hover); }
 .btn-harvest { background: var(--color-gold-warm); color: var(--bg-body); font-weight: 600; }

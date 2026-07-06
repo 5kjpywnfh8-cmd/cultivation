@@ -47,12 +47,22 @@ export const REALM_ORDER: RealmName[] = ['练气', '筑基', '金丹', '元婴',
 export const INTERVENTION_COST = 100; // 星尘×100
 export const INTERVENTION_DURATION = 600; // 10分钟（秒）
 
+const WEATHER_CYCLE_SECONDS = 60 * 60;
+const WEATHER_CYCLE_MS = WEATHER_CYCLE_SECONDS * 1000;
+const LEGACY_INITIAL_WEATHER_DELAY_MS = 5 * 60 * 1000;
+const LEGACY_TIMER_TOLERANCE_MS = 30 * 1000;
+
 /** 天气配置 */
 interface WeatherConfig {
   type: WeatherType;
   name: string;
   gatherMultiplier: number;
   icon: string;
+}
+
+interface WeatherDurationRange {
+  min: number;
+  max: number;
 }
 
 /** 天气定义 */
@@ -112,6 +122,36 @@ const PLANET_WEATHERS: Record<PlanetId, WeatherType[]> = {
   xuming:   ['normal', 'voidRift', 'cloudSea'],
 };
 
+const PLANET_SPECIAL_WEATHER_CHANCES: Record<PlanetId, number> = {
+  origin: 0.2,
+  xuantie: 0.3,
+  lingzhi: 0.3,
+  youming: 0.15,
+  tianjing: 0.2,
+  huoshan: 0.15,
+  bingfeng: 0.2,
+  hundun: 0.3,
+  fukong: 0.25,
+  shenyuan: 0.1,
+  shenyu: 0.2,
+  xuming: 0.25,
+};
+
+const WEATHER_DURATION_RANGES: Partial<Record<WeatherType, WeatherDurationRange>> = {
+  rain: { min: 30 * 60, max: 50 * 60 },
+  thunderstorm: { min: 15 * 60, max: 30 * 60 },
+  spatialRift: { min: 10 * 60, max: 20 * 60 },
+  eruption: { min: 10 * 60, max: 20 * 60 },
+  blizzard: { min: 20 * 60, max: 40 * 60 },
+  cloudSea: { min: 15 * 60, max: 30 * 60 },
+  voidRift: { min: 5 * 60, max: 15 * 60 },
+};
+
+const DEFAULT_SPECIAL_WEATHER_DURATION: WeatherDurationRange = {
+  min: 10 * 60,
+  max: 20 * 60,
+};
+
 export class WeatherSystem implements GameSystem {
   readonly name = 'Weather';
 
@@ -129,6 +169,29 @@ export class WeatherSystem implements GameSystem {
   constructor(state: PlayerState, events: EventBus) {
     this.state = state;
     this.events = events;
+    this.normalizeInitialWeatherSchedule();
+  }
+
+  private normalizeInitialWeatherSchedule(): void {
+    const weather = this.state.weather;
+    const nextEventAt = weather.nextWeatherEventAt;
+
+    if (!Number.isFinite(nextEventAt) || nextEventAt <= 0) {
+      this.scheduleNextWeatherCycle(Date.now());
+      return;
+    }
+
+    const legacyInitialEventAt = this.state.createdAt + LEGACY_INITIAL_WEATHER_DELAY_MS;
+    const isLegacyInitialTimer = Math.abs(nextEventAt - legacyInitialEventAt) <= LEGACY_TIMER_TOLERANCE_MS;
+    if (!isLegacyInitialTimer) return;
+
+    const now = Date.now();
+    const firstCycleAt = this.state.createdAt + WEATHER_CYCLE_MS;
+    weather.nextWeatherEventAt = firstCycleAt > now ? firstCycleAt : now + WEATHER_CYCLE_MS;
+  }
+
+  private scheduleNextWeatherCycle(now: number): void {
+    this.state.weather.nextWeatherEventAt = now + WEATHER_CYCLE_MS;
   }
 
   /**
@@ -198,25 +261,22 @@ export class WeatherSystem implements GameSystem {
     // 检查是否到了天气事件触发时间
     if (now < weather.nextWeatherEventAt) return;
 
-    // 设置下次天气事件时间（5-10分钟后）
-    weather.nextWeatherEventAt = now + (300 + Math.random() * 300) * 1000;
+    // 设置下次天气事件时间（60分钟后）
+    this.scheduleNextWeatherCycle(now);
 
-    // 随机选择一个已解锁星球触发天气（排除干预中的星球）
+    // 每个已解锁星球独立判定本周期天气（排除干预中的星球）
     const unlockedPlanets = (Object.keys(this.state.planets) as PlanetId[])
       .filter(id => this.state.planets[id].unlocked && !this.interventionPlanets.has(id));
 
-    if (unlockedPlanets.length === 0) return;
+    for (const planetId of unlockedPlanets) {
+      const weatherType = this.rollWeather(planetId);
 
-    const planetId = unlockedPlanets[Math.floor(Math.random() * unlockedPlanets.length)];
-    if (!planetId) return;
+      if (weatherType === 'normal') {
+        this.clearWeather(planetId);
+        continue;
+      }
 
-    // 获取该星球可能出现的天气
-    const possibleWeathers = PLANET_WEATHERS[planetId] ?? ['normal'];
-    const weatherType = this.rollWeather(possibleWeathers);
-
-    if (weatherType !== 'normal') {
-      // 持续时间 2-5 分钟
-      const duration = 120 + Math.random() * 180;
+      const duration = this.getNaturalWeatherDuration(weatherType);
       this.setWeather(planetId, weatherType, duration);
 
       // 混沌星有 30% 概率触发双天气（space_rift + thunderstorm 叠加）
@@ -235,13 +295,41 @@ export class WeatherSystem implements GameSystem {
   /**
    * 随机选择天气
    */
-  private rollWeather(possibleWeathers: WeatherType[]): WeatherType {
-    // 70% 概率保持晴朗
-    if (Math.random() < 0.7) return 'normal';
+  private rollWeather(planetId: PlanetId): WeatherType {
+    const possibleWeathers = (PLANET_WEATHERS[planetId] ?? ['normal'])
+      .filter(weatherType => weatherType !== 'normal');
+    if (possibleWeathers.length === 0) return 'normal';
 
-    // 从可能的天气中随机选择
+    const specialChance = PLANET_SPECIAL_WEATHER_CHANCES[planetId] ?? 0;
+    if (Math.random() >= specialChance) return 'normal';
+
     const index = Math.floor(Math.random() * possibleWeathers.length);
     return possibleWeathers[index] ?? 'normal';
+  }
+
+  private getNaturalWeatherDuration(weatherType: WeatherType): number {
+    const range = WEATHER_DURATION_RANGES[weatherType] ?? DEFAULT_SPECIAL_WEATHER_DURATION;
+    return range.min + Math.random() * (range.max - range.min);
+  }
+
+  private clearWeather(planetId: PlanetId): void {
+    const weather = this.state.weather;
+    const planet = this.state.planets[planetId];
+    const hasPrimaryWeather = this.getCurrentWeather(planetId) !== 'normal' ||
+      (weather.weatherRemaining[planetId] ?? 0) > 0;
+    const hasSecondaryWeather = this.getSecondaryWeather(planetId) !== 'normal' ||
+      (weather.secondaryWeatherRemaining[planetId] ?? 0) > 0;
+
+    if (hasPrimaryWeather) {
+      this.setWeather(planetId, 'normal', 0);
+    } else {
+      weather.weatherRemaining[planetId] = 0;
+      if (planet) planet.weatherRemaining = 0;
+    }
+
+    if (hasSecondaryWeather) {
+      this.clearSecondaryWeather(planetId);
+    }
   }
 
   /**

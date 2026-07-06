@@ -23,6 +23,20 @@
           <div class="hp-fill" :style="{ width: (status.monsterHpPercent * 100) + '%' }"></div>
         </div>
       </div>
+      <div class="map-defense-info">
+        <span v-if="status.source">巢穴：({{ status.source.x }}, {{ status.source.y }})</span>
+        <span>防御塔：{{ status.defenseTowerCount }}</span>
+        <span>建筑：{{ status.livingBuildingCount }}</span>
+        <span v-if="status.target">目标：{{ status.target.name }} ({{ status.target.x }}, {{ status.target.y }})</span>
+        <span>塔伤：{{ Math.round(status.towerDamage) }}/秒</span>
+        <span>建筑受损：{{ Math.round(status.buildingDamage) }}/秒</span>
+      </div>
+      <div class="building-hp-bar">
+        <span>建筑血线</span>
+        <div class="hp-bar">
+          <div class="building-hp-fill" :style="{ width: (status.buildingHpPercent * 100) + '%' }"></div>
+        </div>
+      </div>
     </div>
 
     <!-- 连续防御奖励 -->
@@ -52,6 +66,13 @@ defineProps<{
     monsterCount: number;
     monsterHpPercent: number;
     nextInvasionIn: number;
+    source: { x: number; y: number } | null;
+    target: { x: number; y: number; type: string; name: string } | null;
+    defenseTowerCount: number;
+    livingBuildingCount: number;
+    towerDamage: number;
+    buildingDamage: number;
+    buildingHpPercent: number;
   };
   streak: number;
   isAdmin: boolean;
@@ -124,6 +145,33 @@ function formatTime(seconds: number): string {
 .hp-fill {
   height: 100%;
   background: linear-gradient(90deg, var(--quality-mythic), var(--color-danger-light));
+  transition: width 0.3s;
+}
+
+.map-defense-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.map-defense-info span {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--bg-card);
+}
+
+.building-hp-bar {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.building-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-primary), var(--color-success-light));
   transition: width 0.3s;
 }
 

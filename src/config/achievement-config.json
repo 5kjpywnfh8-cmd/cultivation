@@ -311,6 +311,7 @@
         "description": "击杀100个亡灵生物",
         "icon": "🧟",
         "statField": "undeadKills",
+        "planet": "youming",
         "thresholds": [
           100,
           500,
@@ -324,6 +325,7 @@
         "description": "击杀50个雷兽",
         "icon": "💦",
         "statField": "thunderBeastKills",
+        "planet": "tianjing",
         "thresholds": [
           50,
           200,
@@ -337,6 +339,7 @@
         "description": "击杀100个混沌生物",
         "icon": "☢",
         "statField": "chaosKills",
+        "planet": "hundun",
         "thresholds": [
           100,
           500,
@@ -376,6 +379,7 @@
         "description": "击败玄铁巨兽",
         "icon": "⛏",
         "statField": "bossKill_xuantie",
+        "planet": "xuantie",
         "thresholds": [
           1,
           1,
@@ -389,6 +393,7 @@
         "description": "击败灵植古树",
         "icon": "🌳",
         "statField": "bossKill_lingzhi",
+        "planet": "lingzhi",
         "thresholds": [
           1,
           1,
@@ -402,6 +407,7 @@
         "description": "击败幽冥守护者",
         "icon": "💀",
         "statField": "bossKill_youming",
+        "planet": "youming",
         "thresholds": [
           1,
           1,
@@ -415,6 +421,7 @@
         "description": "击败天晶雷兽",
         "icon": "⚡",
         "statField": "bossKill_tianjing",
+        "planet": "tianjing",
         "thresholds": [
           1,
           1,
@@ -428,6 +435,7 @@
         "description": "击败混沌之主",
         "icon": "🌀",
         "statField": "bossKill_hundun",
+        "planet": "hundun",
         "thresholds": [
           1,
           1,
@@ -443,6 +451,7 @@
         "description": "打造10件装备",
         "icon": "🔨",
         "statField": "totalCrafts",
+        "planet": "xuantie",
         "thresholds": [
           10,
           50,
@@ -534,6 +543,7 @@
         "description": "拥有5块灵田",
         "icon": "🌾",
         "statField": "farmPlotCount",
+        "planet": "lingzhi",
         "thresholds": [
           5,
           8,
@@ -547,6 +557,7 @@
         "description": "灵田累计产出10万",
         "icon": "🌼",
         "statField": "farmTotalOutput",
+        "planet": "lingzhi",
         "thresholds": [
           100000,
           500000,

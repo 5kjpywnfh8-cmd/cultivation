@@ -2,10 +2,10 @@
 
 ## Task
 
-- id: phase4-task-004
-- title: 星系探索支线任务（7个）
+- id: audit-task-001
+- title: 修复词条槽分配机制（品质决定槽数）
 - status: in_progress
-- priority: P2
+- priority: P0
 - depends_on: []
 
 ## Retry
@@ -15,36 +15,26 @@
 
 ## Task Limits
 
-- max_files_changed: 2
+- max_files_changed: 3
 - max_files_added: 0
-- max_diff_lines: 250
-- hard_max_diff_lines: 350
+- max_diff_lines: 200
+- hard_max_diff_lines: 300
 
 ## Risk
 
 - risk_level: high
 - risk_flags:
   - config_schema
-  - event_contract
-
-## Model Routing
-
-- model_profile: standard
-- thinking_profile: xhigh
-- escalation_reasons:
-  - risk_level:high
-  - risk_flags:config_schema
-  - risk_flags:event_contract
-- routing_source: `.claude/model-routing.md`
 
 ## Goal
 
-在 quest-config.json 和 QuestSystem.ts 中添加7个星系探索支线任务。
+重构 AffixSystem 词条槽分配逻辑，从"每+5强化等级解锁1槽"改为"品质决定词条槽数"（白1/绿2/蓝3/紫4/橙红金5）。
 
 ## Allowed Paths
 
-- `src/config/quest-config.json`
-- `src/systems/QuestSystem.ts`
+- `src/systems/AffixSystem.ts`
+- `src/systems/EnhanceSystem.ts`
+- `src/systems/EquipmentSystem.ts`
 
 ## Forbidden Paths
 
@@ -53,10 +43,26 @@
 - `.claude/skills/`
 - `游戏制作/`
 - `package-lock.json`
+- `src/ui/`
+
+## Commit Paths
+
+- `.agent/`
+- `src/systems/AffixSystem.ts`
+- `src/systems/EnhanceSystem.ts`
+- `src/systems/EquipmentSystem.ts`
 
 ## Dirty Worktree
 
 ```text
+ M .agent/tasks.json
+?? .agent/reports/compliance-audit-phase1-5-2026-07-06.md
+?? AI_AGENT_WORKFLOW_GUIDE.md
 ```
 
-已提交。
+## Acceptance
+
+1. 词条槽数由装备品质决定（白1/绿2/蓝3/紫4/橙红金5）
+2. EnhanceSystem 不再管理词条槽数（移除槽数增长代码）
+3. 现有装备升级时按品质自动分配槽数
+4. npm run build 通过

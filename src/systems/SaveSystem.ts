@@ -229,8 +229,8 @@ export class SaveSystem implements GameSystem {
           const cyclesCompleted = Math.floor(elapsedMs / growMs);
           if (cyclesCompleted <= 0) continue;
 
-          // 灵田等级加成（每级 +10% 产量）
-          const levelBonus = 1 + plot.level * 0.1;
+          // 灵田等级加成（与 FarmSystem 的设计倍率表保持一致）
+          const levelBonus = this.farmSystem.getPlotYieldMultiplier(plot.level);
           // 使用随机产量平均值
           const avgAmount =
             (seedConfig.output.minAmount + seedConfig.output.maxAmount) / 2;
@@ -518,10 +518,11 @@ export class SaveSystem implements GameSystem {
       try {
         const raw = localStorage.getItem(backup.key);
         if (!raw) continue;
-        const parsed = JSON.parse(raw);
-        if (this.validate(parsed)) {
+        const parsed = JSON.parse(raw) as Partial<PlayerState>;
+        const migrated = this.migrateIfNeeded(parsed);
+        if (this.validate(migrated)) {
           console.warn(`[存档] 从备份 ${backup.key} 恢复成功`);
-          return this.migrateIfNeeded(parsed);
+          return migrated;
         }
       } catch {
         // skip invalid backup
@@ -559,6 +560,7 @@ export class SaveSystem implements GameSystem {
    */
   deleteSave(): void {
     localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(CHECKSUM_KEY);
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -611,6 +613,7 @@ export class SaveSystem implements GameSystem {
    */
   clearAll(): void {
     localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(CHECKSUM_KEY);
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);

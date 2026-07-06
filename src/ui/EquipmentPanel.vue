@@ -7,15 +7,25 @@
  */
 import { computed, ref } from 'vue';
 import type { PlayerState, EquipmentSlot, Equipment, EquipmentQuality, Affix } from '../core/GameState';
-import type { EquipmentSystem } from '../systems/EquipmentSystem';
+import type { CraftQualityMode, EquipmentSystem } from '../systems/EquipmentSystem';
 import { getItemName } from '../utils/names';
 import { displayValue } from '../utils/ScientificNumber';
+
+interface EquipmentTemplateForPanel {
+  id: string;
+  name: string;
+  slot: string;
+  realm: string;
+  requiredMaterials: Record<string, number>;
+  requiredStarCoins: number;
+  requiredBlueprint?: string;
+}
 
 const props = defineProps<{
   state: PlayerState;
   equipmentSystem: EquipmentSystem;
   /** 装备模板配置 */
-  equipmentTemplates?: Record<string, { id: string; name: string; slot: string; realm: string; requiredMaterials: Record<string, number>; requiredStarCoins: number }>;
+  equipmentTemplates?: Record<string, EquipmentTemplateForPanel>;
 }>();
 
 const emit = defineEmits<{
@@ -71,6 +81,8 @@ const QUALITY_LABELS: Record<EquipmentQuality, string> = {
 
 const activeTab = ref<'equipped' | 'craft' | 'inventory'>('equipped');
 const selectedForCompare = ref<string | null>(null);
+const craftNotice = ref<{ type: 'success' | 'error'; text: string } | null>(null);
+const qualityUpgradeNotice = ref<{ type: 'success' | 'error'; text: string } | null>(null);
 
 /** 对比装备 vs 当前穿戴（增强版：含评分、品质、词条差异） */
 const comparison = computed(() => {
@@ -194,26 +206,45 @@ const craftableItems = computed(() => {
   return Object.values(props.equipmentTemplates)
     .filter(template => {
       // 无蓝图要求的装备（如玄铁套装）始终显示
-      if (!(template as Record<string, unknown>).requiredBlueprint) return true;
+      if (!template.requiredBlueprint) return true;
       // 有蓝图要求的装备，检查玩家是否拥有该蓝图
-      const blueprintId = (template as Record<string, unknown>).requiredBlueprint as string;
-      return (props.state.inventory.items[blueprintId]?.quantity ?? 0) > 0;
+      const hasBaseBlueprint = (props.state.inventory.items[template.requiredBlueprint]?.quantity ?? 0) > 0;
+      const hasPartMythicBlueprint = props.equipmentSystem.canUseMythicBlueprint(template.id);
+      const hasSetMythicBlueprint = props.equipmentSystem.canUseMythicSetBlueprint(template.id);
+      return hasBaseBlueprint || hasPartMythicBlueprint || hasSetMythicBlueprint;
     })
     .map(template => {
-      const canCraft = checkCanCraft(template);
-      return { ...template, canCraft };
+      const canCraft = props.equipmentSystem.canCraft(template.id);
+      const canLegendaryCatalyst = props.equipmentSystem.canCraft(template.id, { qualityMode: 'legendaryCatalyst' });
+      const canMythicCatalyst = props.equipmentSystem.canCraft(template.id, { qualityMode: 'mythicCatalyst' });
+      const canMythicBlueprint = props.equipmentSystem.canCraft(template.id, { qualityMode: 'mythicBlueprint' });
+      const canMythicSetBlueprint = props.equipmentSystem.canCraft(template.id, { qualityMode: 'mythicSetBlueprint' });
+      return {
+        ...template,
+        canCraft,
+        canLegendaryCatalyst,
+        canMythicCatalyst,
+        canMythicBlueprint,
+        canMythicSetBlueprint,
+        craftReason: getCraftReason(template.id),
+        legendaryReason: getCraftReason(template.id, 'legendaryCatalyst'),
+        mythicCatalystReason: getCraftReason(template.id, 'mythicCatalyst'),
+        mythicBlueprintReason: getCraftReason(template.id, 'mythicBlueprint'),
+        mythicSetReason: getCraftReason(template.id, 'mythicSetBlueprint'),
+        showMythicBlueprint: props.equipmentSystem.canUseMythicBlueprint(template.id),
+        showMythicSetBlueprint: props.equipmentSystem.canUseMythicSetBlueprint(template.id),
+      };
     });
 });
 
-/** 检查是否可以打造 */
-function checkCanCraft(template: { requiredMaterials: Record<string, number>; requiredStarCoins: number }): boolean {
-  // 检查材料
-  for (const [matId, amount] of Object.entries(template.requiredMaterials)) {
-    const item = props.state.inventory.items[matId];
-    if (!item || item.quantity < amount) return false;
-  }
-  // 检查星币
-  return props.state.currency.starCoins >= template.requiredStarCoins;
+const mythicBlueprintStatus = computed(() => props.equipmentSystem.getMythicBlueprintStatus());
+const catalystCount = computed(() => mythicBlueprintStatus.value.catalystCount);
+
+function getCraftReason(templateId: string, mode?: CraftQualityMode): string {
+  return props.equipmentSystem.getCraftFailureReason(
+    templateId,
+    mode ? { qualityMode: mode } : false,
+  ) ?? '';
 }
 
 function getQualityColor(quality: EquipmentQuality): string {
@@ -222,6 +253,47 @@ function getQualityColor(quality: EquipmentQuality): string {
 
 function getQualityLabel(quality: EquipmentQuality): string {
   return QUALITY_LABELS[quality] ?? quality;
+}
+
+function isInfiniteEquipment(eq: Equipment): boolean {
+  return eq.quality === 'infinite';
+}
+
+function getInfiniteQualityLevel(eq: Equipment): number {
+  return props.equipmentSystem.getInfiniteQualityLevel(eq.id) ?? 1;
+}
+
+function getEquipmentQualityLabel(eq: Equipment): string {
+  const label = getQualityLabel(eq.quality);
+  return isInfiniteEquipment(eq) ? `${label} Lv.${getInfiniteQualityLevel(eq)}` : label;
+}
+
+function getMaterialQuantity(itemId: string): number {
+  if (itemId === 'daoYun') return props.state.currency.daoYun ?? 0;
+  return props.state.inventory.items[itemId]?.quantity ?? 0;
+}
+
+function getUpgradeMaterialName(itemId: string): string {
+  if (itemId === 'mythic_blueprint_fragment') return '神话图纸碎片';
+  return getItemName(itemId);
+}
+
+function getInfiniteUpgradeCostText(eq: Equipment): string {
+  const cost = props.equipmentSystem.getInfiniteQualityUpgradeCost(eq.id);
+  if (!cost) return '无';
+  return Object.entries(cost)
+    .map(([itemId, amount]) => `${getUpgradeMaterialName(itemId)} ${displayValue(getMaterialQuantity(itemId))}/${displayValue(amount)}`)
+    .join(' · ');
+}
+
+function getInfiniteUpgradeHint(eq: Equipment): string {
+  const reason = props.equipmentSystem.getInfiniteQualityUpgradeFailureReason(eq.id);
+  if (reason) return reason;
+  return `升级至 Lv.${getInfiniteQualityLevel(eq) + 1}，消耗 ${getInfiniteUpgradeCostText(eq)}`;
+}
+
+function canUpgradeInfiniteQuality(eq: Equipment): boolean {
+  return props.equipmentSystem.canUpgradeInfiniteQuality(eq.id);
 }
 
 function handleEquip(equipmentId: string) {
@@ -265,6 +337,31 @@ function formatAffix(affix: Affix): string {
 function handleCraft(templateId: string) {
   emit('craft', templateId);
 }
+
+function handleCraftWithMode(templateId: string, mode: CraftQualityMode) {
+  const result = props.equipmentSystem.craft(templateId, { qualityMode: mode });
+  if (result) {
+    craftNotice.value = { type: 'success', text: `打造成功：${result.name}（${getQualityLabel(result.quality)}）` };
+  } else {
+    craftNotice.value = { type: 'error', text: props.equipmentSystem.getCraftFailureReason(templateId, { qualityMode: mode }) ?? '打造失败' };
+  }
+}
+
+function handleComposeMythicSetBlueprint() {
+  const success = props.equipmentSystem.composeMythicSetBlueprint();
+  craftNotice.value = success
+    ? { type: 'success', text: '已合成神话套装图纸' }
+    : { type: 'error', text: `神话图纸碎片不足（${mythicBlueprintStatus.value.fragments}/${mythicBlueprintStatus.value.fragmentCost}）` };
+}
+
+function handleUpgradeInfiniteQuality(equipmentId: string) {
+  const result = props.equipmentSystem.upgradeInfiniteQuality(equipmentId);
+  if (result.success) {
+    qualityUpgradeNotice.value = { type: 'success', text: `无限品质已提升至 Lv.${result.newLevel}` };
+  } else {
+    qualityUpgradeNotice.value = { type: 'error', text: result.reason ?? '无限品质升级失败' };
+  }
+}
 </script>
 
 <template>
@@ -278,6 +375,9 @@ function handleCraft(templateId: string) {
 
     <!-- 已穿戴 -->
     <div v-if="activeTab === 'equipped'" class="slots-section">
+      <div v-if="qualityUpgradeNotice" class="craft-notice" :class="qualityUpgradeNotice.type">
+        {{ qualityUpgradeNotice.text }}
+      </div>
       <div class="slots-grid">
         <div
           v-for="(item, slot) in equippedItems"
@@ -292,12 +392,24 @@ function handleCraft(templateId: string) {
             <span class="slot-equip-name" :style="{ color: getQualityColor(item.quality) }">
               {{ item.name }}<span v-if="item.enhanceLevel > 0">+{{ item.enhanceLevel }}</span>
             </span>
+            <span v-if="isInfiniteEquipment(item)" class="infinite-quality-line">
+              无限品质 Lv.{{ getInfiniteQualityLevel(item) }}
+            </span>
             <span class="equip-score">评分 {{ getEquipmentScore(item) }}</span>
             <span class="slot-equip-stats">
               <span v-if="getEquipStat(item, 'attack') > 0">攻+{{ displayValue(getEquipStat(item, 'attack')) }}</span>
               <span v-if="getEquipStat(item, 'defense') > 0">防+{{ displayValue(getEquipStat(item, 'defense')) }}</span>
               <span v-if="getEquipStat(item, 'hp') > 0">命+{{ displayValue(getEquipStat(item, 'hp')) }}</span>
             </span>
+            <button
+              v-if="isInfiniteEquipment(item)"
+              class="btn btn-sm btn-infinite-upgrade"
+              :disabled="!canUpgradeInfiniteQuality(item)"
+              :title="getInfiniteUpgradeHint(item)"
+              @click.stop="handleUpgradeInfiniteQuality(item.id)"
+            >
+              品质+1
+            </button>
             <div v-if="item.affixes.length > 0" class="slot-equip-affixes">
               <span v-for="(affix, idx) in item.affixes" :key="idx" class="affix-tag" :class="{ negative: affix.isNegative }">
                 {{ formatAffix(affix) }}
@@ -315,6 +427,27 @@ function handleCraft(templateId: string) {
 
     <!-- 锻造台 -->
     <div v-if="activeTab === 'craft'" class="craft-section">
+      <div class="mythic-tools">
+        <div class="mythic-tool-info">
+          <span class="mythic-tool-title">神话图纸</span>
+          <span class="mythic-tool-detail">
+            碎片 {{ mythicBlueprintStatus.fragments }}/{{ mythicBlueprintStatus.fragmentCost }}
+            · 套装图纸 {{ mythicBlueprintStatus.setBlueprints }}
+            · 催化剂 {{ catalystCount }}
+          </span>
+        </div>
+        <button
+          class="btn btn-mythic"
+          :disabled="!mythicBlueprintStatus.canCompose"
+          :title="mythicBlueprintStatus.canCompose ? '消耗碎片合成神话套装图纸' : '神话图纸碎片不足'"
+          @click="handleComposeMythicSetBlueprint"
+        >
+          合成套装图纸
+        </button>
+      </div>
+      <div v-if="craftNotice" class="craft-notice" :class="craftNotice.type">
+        {{ craftNotice.text }}
+      </div>
       <div class="craft-list">
         <div
           v-for="template in craftableItems"
@@ -325,6 +458,9 @@ function handleCraft(templateId: string) {
           <div class="craft-info">
             <span class="craft-name">{{ template.name }}</span>
             <span class="craft-slot">{{ SLOT_LABELS[template.slot as EquipmentSlot] }}</span>
+            <span v-if="template.requiredBlueprint" class="blueprint-state">
+              图纸：{{ getItemName(template.requiredBlueprint) }}
+            </span>
           </div>
           <div class="craft-cost">
             <span v-for="(amount, matId) in template.requiredMaterials" :key="matId" class="cost-item">
@@ -332,19 +468,62 @@ function handleCraft(templateId: string) {
             </span>
             <span class="cost-item">💰 {{ displayValue(template.requiredStarCoins) }}</span>
           </div>
-          <button
-            class="btn btn-craft"
-            :disabled="!template.canCraft"
-            @click="handleCraft(template.id)"
-          >
-            打造
-          </button>
+          <div class="craft-actions">
+            <button
+              class="btn btn-craft"
+              :disabled="!template.canCraft"
+              :title="template.craftReason || '随机品质打造'"
+              @click="handleCraft(template.id)"
+            >
+              随机打造
+            </button>
+            <button
+              class="btn btn-craft btn-legendary"
+              :disabled="!template.canLegendaryCatalyst"
+              :title="template.legendaryReason || '消耗1个催化剂，100%传说品质'"
+              @click="handleCraftWithMode(template.id, 'legendaryCatalyst')"
+            >
+              传说催化
+            </button>
+            <button
+              class="btn btn-craft btn-mythic-catalyst"
+              :disabled="!template.canMythicCatalyst"
+              :title="template.mythicCatalystReason || '消耗3个催化剂，100%神话品质'"
+              @click="handleCraftWithMode(template.id, 'mythicCatalyst')"
+            >
+              神话催化
+            </button>
+            <button
+              v-if="template.showMythicBlueprint"
+              class="btn btn-craft btn-mythic"
+              :disabled="!template.canMythicBlueprint"
+              :title="template.mythicBlueprintReason || '使用对应部位神话图纸，100%神话品质'"
+              @click="handleCraftWithMode(template.id, 'mythicBlueprint')"
+            >
+              神话图纸
+            </button>
+            <button
+              v-if="template.showMythicSetBlueprint"
+              class="btn btn-craft btn-mythic"
+              :disabled="!template.canMythicSetBlueprint"
+              :title="template.mythicSetReason || '使用神话套装图纸，100%神话品质'"
+              @click="handleCraftWithMode(template.id, 'mythicSetBlueprint')"
+            >
+              神话套装
+            </button>
+          </div>
+        </div>
+        <div v-if="craftableItems.length === 0" class="empty-state">
+          暂无可用图纸
         </div>
       </div>
     </div>
 
     <!-- 背包装备列表 -->
     <div v-if="activeTab === 'inventory'" class="inventory-section">
+      <div v-if="qualityUpgradeNotice" class="craft-notice" :class="qualityUpgradeNotice.type">
+        {{ qualityUpgradeNotice.text }}
+      </div>
       <div class="equip-list">
         <div
           v-for="eq in inventoryEquipments"
@@ -356,7 +535,10 @@ function handleCraft(templateId: string) {
               {{ eq.name }}
               <span v-if="eq.enhanceLevel > 0">+{{ eq.enhanceLevel }}</span>
             </span>
-            <span class="equip-quality">{{ getQualityLabel(eq.quality) }}</span>
+            <span class="equip-quality">{{ getEquipmentQualityLabel(eq) }}</span>
+            <span v-if="isInfiniteEquipment(eq)" class="infinite-cost">
+              下级消耗：{{ getInfiniteUpgradeCostText(eq) }}
+            </span>
             <span class="equip-score">评分 {{ getEquipmentScore(eq) }}</span>
             <span class="equip-slot">{{ SLOT_LABELS[eq.slot] }}</span>
             <span
@@ -370,6 +552,15 @@ function handleCraft(templateId: string) {
             </span>
           </div>
           <div class="equip-actions">
+            <button
+              v-if="isInfiniteEquipment(eq)"
+              class="btn btn-sm btn-infinite-upgrade"
+              :disabled="!canUpgradeInfiniteQuality(eq)"
+              :title="getInfiniteUpgradeHint(eq)"
+              @click="handleUpgradeInfiniteQuality(eq.id)"
+            >
+              品质+1
+            </button>
             <button class="btn btn-sm btn-compare" :class="{ active: selectedForCompare === eq.id }" @click="selectForCompare(eq.id)">对比</button>
             <button class="btn btn-sm btn-equip" @click="handleEquip(eq.id)">穿戴</button>
             <button class="btn btn-sm btn-sell" @click="handleSell(eq.id)">出售</button>
@@ -397,7 +588,7 @@ function handleCraft(templateId: string) {
               {{ comparison.oldEq?.name ?? '无' }}
             </span>
             <span v-if="comparison.oldEq" class="compare-sub-info">
-              {{ getQualityLabel(comparison.oldEq.quality) }}
+              {{ getEquipmentQualityLabel(comparison.oldEq) }}
               <span v-if="comparison.oldEq.enhanceLevel > 0">+{{ comparison.oldEq.enhanceLevel }}</span>
             </span>
           </div>
@@ -408,7 +599,7 @@ function handleCraft(templateId: string) {
               {{ comparison.newEq.name }}
             </span>
             <span class="compare-sub-info">
-              {{ getQualityLabel(comparison.newEq.quality) }}
+              {{ getEquipmentQualityLabel(comparison.newEq) }}
               <span v-if="comparison.newEq.enhanceLevel > 0">+{{ comparison.newEq.enhanceLevel }}</span>
             </span>
           </div>
@@ -565,9 +756,18 @@ function handleCraft(templateId: string) {
 
 .slot-equip-stats {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   font-size: 11px;
   color: var(--accent-cyan);
+}
+
+.infinite-quality-line,
+.infinite-cost {
+  font-size: 11px;
+  color: var(--quality-infinite);
+  line-height: 1.45;
 }
 
 .slot-equip-affixes {
@@ -593,6 +793,54 @@ function handleCraft(templateId: string) {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.mythic-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: var(--bg-card);
+  border: 1px solid rgba(255, 68, 68, 0.35);
+  border-radius: 8px;
+}
+
+.mythic-tool-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mythic-tool-title {
+  color: var(--quality-mythic);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mythic-tool-detail {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.craft-notice {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.craft-notice.success {
+  color: var(--color-success);
+  background: var(--bg-success);
+}
+
+.craft-notice.error {
+  color: var(--color-danger);
+  background: var(--bg-danger);
 }
 
 .craft-item {
@@ -627,6 +875,11 @@ function handleCraft(templateId: string) {
   color: var(--text-secondary);
 }
 
+.blueprint-state {
+  font-size: 11px;
+  color: var(--accent-gold);
+}
+
 .craft-cost {
   display: flex;
   flex-wrap: wrap;
@@ -659,6 +912,32 @@ function handleCraft(templateId: string) {
 .btn-craft:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.craft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 210px;
+}
+
+.craft-actions .btn-craft {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.btn-legendary {
+  border-color: var(--quality-legendary);
+  color: var(--quality-legendary);
+  background: rgba(255, 152, 0, 0.12);
+}
+
+.btn-mythic,
+.btn-mythic-catalyst {
+  border-color: var(--quality-mythic);
+  color: var(--quality-mythic);
+  background: rgba(255, 68, 68, 0.12);
 }
 
 .equip-list {
@@ -712,6 +991,8 @@ function handleCraft(templateId: string) {
 
 .equip-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 
@@ -736,6 +1017,17 @@ function handleCraft(templateId: string) {
 .btn-dismantle {
   background: var(--bg-danger-strong);
   color: var(--color-danger);
+}
+
+.btn-infinite-upgrade {
+  background: rgba(0, 255, 255, 0.12);
+  border: 1px solid var(--quality-infinite);
+  color: var(--quality-infinite);
+}
+
+.btn-infinite-upgrade:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .empty-state {
@@ -1013,6 +1305,17 @@ function handleCraft(templateId: string) {
   .craft-item {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .mythic-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .craft-actions {
+    justify-content: flex-start;
+    min-width: 0;
+    width: 100%;
   }
 
   .equip-item {

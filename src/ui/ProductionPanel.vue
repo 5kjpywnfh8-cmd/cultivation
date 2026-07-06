@@ -65,7 +65,7 @@ const totalStoredCount = computed(() => {
   return Object.values(totalStoredResources.value).reduce((s, v) => s + v, 0);
 });
 
-// ==================== 配方手动生产（快速通道） ====================
+// ==================== 地图建筑配方入口 ====================
 
 const selectedDevice = ref<DeviceType>('smelter');
 
@@ -100,6 +100,18 @@ function getDeviceBuildingCount(deviceType: DeviceType): number {
 
   const buildings = props.mapSystem.getBuildingsOnPlanet(selectedPlanet.value);
   return buildings.filter(b => b.type === buildingType && b.hp > 0).length;
+}
+
+function hasDeviceBuilding(deviceType: DeviceType): boolean {
+  return getDeviceBuildingCount(deviceType) > 0;
+}
+
+function getDeviceBuildingName(deviceType: DeviceType): string {
+  const map = props.productionSystem.getDeviceToBuildingMap();
+  const buildingType = map[deviceType];
+  if (!buildingType) return '地图建筑';
+
+  return props.mapSystem.getBuildingConfig(buildingType)?.name ?? buildingType;
 }
 
 // ==================== 事件处理 ====================
@@ -255,11 +267,11 @@ function hpPercent(building: ProductionBuildingSummary): number {
       </div>
     </section>
 
-    <!-- 配方快速生产 -->
+    <!-- 地图建筑配方入口 -->
     <section class="section">
-      <h3>快速生产</h3>
+      <h3>建筑配方入口</h3>
       <p class="section-desc">
-        建筑已自动生产。此处可手动消耗材料快速产出。
+        配方由地图上的对应建筑自动执行；这里仅用于查看需求和收取建筑暂存产物。
       </p>
 
       <!-- 设备选择 -->
@@ -281,6 +293,12 @@ function hpPercent(building: ProductionBuildingSummary): number {
             class="building-count"
           >
             {{ getDeviceBuildingCount(device.type) }}建
+          </span>
+          <span
+            v-else-if="device.unlocked"
+            class="building-count missing"
+          >
+            缺建筑
           </span>
         </button>
       </div>
@@ -307,7 +325,7 @@ function hpPercent(building: ProductionBuildingSummary): number {
           <div class="recipe-info">
             <span class="recipe-name">{{ recipe.name }} ×{{ getActualOutput(recipe) }}</span>
             <span class="recipe-time">
-              {{ getActualTime(recipe) }}秒
+              {{ getDeviceBuildingName(recipe.device) }} · 约{{ getActualTime(recipe) }}秒/轮
             </span>
           </div>
           <div class="recipe-inputs">
@@ -322,9 +340,10 @@ function hpPercent(building: ProductionBuildingSummary): number {
           </div>
           <button
             class="btn-produce"
+            :disabled="!hasDeviceBuilding(recipe.device)"
             @click="handleProduce(recipe.id)"
           >
-            生产
+            {{ hasDeviceBuilding(recipe.device) ? '同步建筑' : '需先建造' }}
           </button>
         </div>
         <div v-if="availableRecipes.length === 0" class="empty-hint">

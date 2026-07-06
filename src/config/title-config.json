@@ -6,43 +6,48 @@
       "id": "title_1",
       "name": "矿脉征服者",
       "description": "完成玄铁星全部成就",
-      "requiredAchievements": ["explore_1", "boss_1"],
-      "bonus": { "attackPct": 0.05 }
+      "requiredAchievements": [],
+      "requiredAchievementGroup": { "type": "planet", "planet": "xuantie" },
+      "bonus": { "planetGather_xuantie": 0.30 }
     },
     {
       "id": "title_2",
       "name": "灵植大师",
-      "description": "种植100次",
-      "requiredAchievements": ["prod_5"],
-      "bonus": { "hpPct": 0.05 }
+      "description": "完成灵植星全部成就",
+      "requiredAchievements": [],
+      "requiredAchievementGroup": { "type": "planet", "planet": "lingzhi" },
+      "bonus": { "planetGather_lingzhi": 0.30 }
     },
     {
       "id": "title_3",
-      "name": "星际旅者",
-      "description": "解锁所有星球",
-      "requiredAchievements": ["explore_1"],
-      "bonus": { "gatherSpeed": 0.10 }
+      "name": "幽冥行者",
+      "description": "完成幽冥星全部成就",
+      "requiredAchievements": [],
+      "requiredAchievementGroup": { "type": "planet", "planet": "youming" },
+      "bonus": { "planetGather_youming": 0.30 }
     },
     {
       "id": "title_4",
-      "name": "装备大师",
-      "description": "打造200件装备",
-      "requiredAchievements": ["prod_1"],
-      "bonus": { "defensePct": 0.05 }
+      "name": "雷域战神",
+      "description": "完成天晶星全部成就",
+      "requiredAchievements": [],
+      "requiredAchievementGroup": { "type": "planet", "planet": "tianjing" },
+      "bonus": { "planetGather_tianjing": 0.30 }
     },
     {
       "id": "title_5",
-      "name": "功法宗师",
-      "description": "学会16个技能",
-      "requiredAchievements": ["collect_2"],
-      "bonus": { "attackPct": 0.08 }
+      "name": "混沌主宰",
+      "description": "完成混沌星全部成就",
+      "requiredAchievements": [],
+      "requiredAchievementGroup": { "type": "planet", "planet": "hundun" },
+      "bonus": { "planetGather_hundun": 0.30 }
     },
     {
       "id": "title_6",
-      "name": "挑战之王",
-      "description": "通关渡劫副本",
-      "requiredAchievements": ["challenge_5"],
-      "bonus": { "allStatsPct": 0.10 }
+      "name": "星际旅者",
+      "description": "完成全部探索成就",
+      "requiredAchievements": ["explore_10"],
+      "bonus": { "planetGather_all": 0.20 }
     },
     {
       "id": "title_7",
@@ -62,7 +67,8 @@
       "id": "title_9",
       "name": "混沌主宰",
       "description": "完成混沌星全部成就",
-      "requiredAchievements": ["explore_1", "boss_5"],
+      "requiredAchievements": [],
+      "requiredAchievementGroup": { "type": "planet", "planet": "hundun" },
       "bonus": { "allStatsPct": 0.12 }
     },
     {

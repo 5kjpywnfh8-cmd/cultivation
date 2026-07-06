@@ -106,6 +106,18 @@ export class ProductionSystem implements GameSystem {
     this.mapSystem = mapSystem;
   }
 
+  private getTechBonus(effectType: string): number {
+    return this.techTreeSystem?.getTechBonus(effectType) ?? 0;
+  }
+
+  private getProductionSpeedMultiplier(): number {
+    return Math.max(0.1, 1 + this.getTechBonus('produceSpeed'));
+  }
+
+  private getProductionOutputMultiplier(): number {
+    return Math.max(0.1, 1 + this.getTechBonus('produceOutput') + this.getTechBonus('outputBonus'));
+  }
+
   /**
    * 每帧更新：不再维护独立队列，委托给 MapSystem 的 processAutoProduction
    */
@@ -140,11 +152,12 @@ export class ProductionSystem implements GameSystem {
     const adjacencyMultiplier = this.mapSystem!.getAdjacencyMultiplier(building);
     const hpRatio = building.hp / building.maxHp;
     const hpEfficiency = hpRatio >= 0.5 ? 1.0 : hpRatio * 2;
+    const techMultiplier = this.getProductionSpeedMultiplier() * this.getProductionOutputMultiplier();
 
     const effectiveRate: Record<string, number> = {};
     if (config) {
       for (const [itemId, perMin] of Object.entries(config.productionPerMin)) {
-        effectiveRate[itemId] = Math.round(perMin * hpEfficiency * adjacencyMultiplier * 100) / 100;
+        effectiveRate[itemId] = Math.round(perMin * hpEfficiency * adjacencyMultiplier * techMultiplier * 100) / 100;
       }
     }
 
@@ -174,6 +187,19 @@ export class ProductionSystem implements GameSystem {
     return DEVICE_TO_BUILDING;
   }
 
+  hasUsableBuildingForDevice(deviceType: DeviceType, planetId: string = this.state.combat.currentPlanet): boolean {
+    if (!this.mapSystem) return false;
+    const buildingType = DEVICE_TO_BUILDING[deviceType];
+    if (!buildingType) return false;
+
+    return this.mapSystem.getBuildingsOnPlanet(planetId as any)
+      .some(building =>
+        building.type === buildingType &&
+        building.hp > 0 &&
+        (!building.constructionEndsAt || Date.now() >= building.constructionEndsAt),
+      );
+  }
+
   /**
    * 计算生产时间（秒）—— 基于新架构公式
    *
@@ -187,11 +213,9 @@ export class ProductionSystem implements GameSystem {
     const buildingSpeed = 1 + (deviceConfig.speedBonusPerLevel > 0 ? 0.5 * deviceConfig.speedBonusPerLevel * 5 : 0);
 
     // 科技树生产速度加成
-    const techSpeedBonus = this.techTreeSystem?.getTechBonus('produceSpeed') ?? 0;
-    const techMultiplier = 1 + techSpeedBonus;
+    const techMultiplier = this.getProductionSpeedMultiplier();
 
-    // 相邻加成默认 +20%（如果有 MapSystem，用实际值）
-    let adjacencyBonus = 1.2;
+    let adjacencyBonus = 1;
     if (this.mapSystem) {
       // 检查当前星球是否有对应建筑类型的建筑
       const buildings = this.mapSystem.getBuildingsOnPlanet(this.state.combat.currentPlanet);
@@ -214,17 +238,20 @@ export class ProductionSystem implements GameSystem {
     const baseQuantity = Object.values(recipe.output)[0] ?? 1;
     const device = this.state.devices[recipe.device];
     const deviceConfig = this.deviceConfigs[recipe.device];
-    if (!device || !deviceConfig || !deviceConfig.outputBonusPerLevel) return baseQuantity;
+    const techOutputMultiplier = this.getProductionOutputMultiplier();
+    if (!device || !deviceConfig || !deviceConfig.outputBonusPerLevel) {
+      return Math.max(1, Math.floor(baseQuantity * techOutputMultiplier));
+    }
 
     const outputMultiplier = 1 + device.level * deviceConfig.outputBonusPerLevel;
-    return Math.floor(baseQuantity * outputMultiplier);
+    return Math.max(1, Math.floor(baseQuantity * outputMultiplier * techOutputMultiplier));
   }
 
   /**
    * 开始生产（兼容层，委托到 MapSystem 建筑）
    *
-   * 在新架构中，建筑自动生产。此方法保留用于 UI 触发的"手动额外生产"
-   * 实际上是直接消耗材料并产出到背包。
+   * 在新架构中，建筑自动生产。此方法只保留兼容入口：
+   * 有可用地图建筑时触发对应建筑收取，不再凭空即时生产。
    */
   startProduction(recipeId: string): boolean {
     const recipe = this.recipes[recipeId];
@@ -233,46 +260,13 @@ export class ProductionSystem implements GameSystem {
     // 检查解锁条件
     if (recipe.unlockCondition && this.state.realm.level < recipe.unlockCondition.level) return false;
 
-    // 检查材料
-    for (const [matId, amount] of Object.entries(recipe.inputs)) {
-      const item = this.state.inventory.items[matId];
-      if (!item || item.quantity < amount) return false;
-    }
+    if (!this.hasUsableBuildingForDevice(recipe.device)) return false;
 
-    // 扣除材料
-    for (const [matId, amount] of Object.entries(recipe.inputs)) {
-      const item = this.state.inventory.items[matId];
-      if (item) {
-        item.quantity -= amount;
-        if (item.quantity <= 0) {
-          delete this.state.inventory.items[matId];
-        }
-      }
-    }
-
-    // 生产产物
-    const outputAmount = this.calculateOutputQuantity(recipe);
-    const outputId = Object.keys(recipe.output)[0];
-    if (outputId) {
-      const existing = this.state.inventory.items[outputId];
-      if (existing) {
-        existing.quantity += outputAmount;
-      } else {
-        this.state.inventory.items[outputId] = {
-          id: outputId,
-          name: recipe.name,
-          type: 'material',
-          quantity: outputAmount,
-          maxStack: 0,
-        };
-      }
-    }
-
-    this.state.stats_log.totalProduceCount += 1;
-    this.events.emit('production:completed', {
+    const collected = this.collectProduct(recipe.device).collected;
+    this.events.emit('production:buildingRequested', {
+      recipeId,
       deviceType: recipe.device,
-      outputId,
-      quantity: outputAmount,
+      collected,
     });
 
     return true;
@@ -387,7 +381,8 @@ export class ProductionSystem implements GameSystem {
   getForgeQualityBonus(): number {
     const device = this.state.devices['forge'];
     const config = this.deviceConfigs['forge'];
-    if (!device || !config || !config.qualityBonusPerLevel) return 0;
-    return device.level * config.qualityBonusPerLevel;
+    const techQualityBonus = this.getTechBonus('qualityBonus');
+    if (!device || !config || !config.qualityBonusPerLevel) return techQualityBonus;
+    return device.level * config.qualityBonusPerLevel + techQualityBonus;
   }
 }
