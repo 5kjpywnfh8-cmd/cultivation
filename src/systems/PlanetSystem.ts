@@ -65,6 +65,7 @@ export const PLANET_GALAXY: Record<PlanetId, GalaxyKey> = {
 };
 
 const INITIAL_UNLOCKED_GALAXIES: GalaxyKey[] = ['mortal', 'xuantie', 'lingzhi'];
+const DEVELOPMENT_RESERVED_PLANETS = new Set<PlanetId>(['shenyu', 'xuming']);
 
 const LEGACY_GALAXY_MIGRATIONS: Record<LegacyGalaxyKey, GalaxyKey[]> = {
   mortal: ['mortal', 'xuantie', 'lingzhi'],
@@ -95,7 +96,11 @@ export class PlanetSystem implements GameSystem {
 
   private hasUnlockedPlanetInGalaxy(galaxy: GalaxyKey): boolean {
     return (Object.entries(PLANET_GALAXY) as [PlanetId, GalaxyKey][])
-      .some(([planetId, planetGalaxy]) => planetGalaxy === galaxy && this.state.planets[planetId]?.unlocked);
+      .some(([planetId, planetGalaxy]) => planetGalaxy === galaxy && !this.isDevelopmentReservedPlanet(planetId) && this.state.planets[planetId]?.unlocked);
+  }
+
+  private isDevelopmentReservedPlanet(planetId: PlanetId): boolean {
+    return DEVELOPMENT_RESERVED_PLANETS.has(planetId);
   }
 
   /**
@@ -156,6 +161,11 @@ export class PlanetSystem implements GameSystem {
    * 切换星球
    */
   switchPlanet(planetId: PlanetId): boolean {
+    if (this.isDevelopmentReservedPlanet(planetId)) {
+      this.events.emit('planet:reserved', { planetId, reason: '后续扩展开发预留，当前阶段未开放' });
+      return false;
+    }
+
     const planet = this.state.planets[planetId];
     if (!planet || !planet.unlocked) return false;
 
@@ -176,6 +186,11 @@ export class PlanetSystem implements GameSystem {
    * 解锁星球
    */
   unlockPlanet(planetId: PlanetId): boolean {
+    if (this.isDevelopmentReservedPlanet(planetId)) {
+      this.events.emit('planet:reserved', { planetId, reason: '后续扩展开发预留，当前阶段未开放' });
+      return false;
+    }
+
     const planet = this.state.planets[planetId];
     if (!planet || planet.unlocked) return false;
 
@@ -298,6 +313,8 @@ export class PlanetSystem implements GameSystem {
    * 检查星球解锁条件
    */
   checkUnlockCondition(planetId: PlanetId): boolean {
+    if (this.isDevelopmentReservedPlanet(planetId)) return false;
+
     const conditions: Record<string, { level: number }> = {
       origin: { level: 1 },
       xuantie: { level: 1 },
@@ -326,7 +343,7 @@ export class PlanetSystem implements GameSystem {
    */
   getUnlockedPlanets(): PlanetId[] {
     return (Object.keys(this.state.planets) as PlanetId[])
-      .filter(id => this.state.planets[id].unlocked && this.isPlanetGalaxyUnlocked(id));
+      .filter(id => !this.isDevelopmentReservedPlanet(id) && this.state.planets[id].unlocked && this.isPlanetGalaxyUnlocked(id));
   }
 
   /**
@@ -347,6 +364,9 @@ export class PlanetSystem implements GameSystem {
     // 加载后自动检查星系解锁
     this.ensureGalaxyUnlockState();
     this.updateGalaxyUnlocks();
+    if (this.isDevelopmentReservedPlanet(this.state.combat.currentPlanet)) {
+      this.state.combat.currentPlanet = this.state.planets.shenyuan?.unlocked ? 'shenyuan' : 'xuantie';
+    }
   }
   reset(): void {
     const galaxies = {

@@ -1,27 +1,27 @@
 /**
- * 星渊仙途 - 生产链系统（地图建筑驱动模式）
+ * Map-building driven production facade.
  *
- * 职责：
- * - 桥接 MapSystem 的建筑自动生产逻辑
- * - 提供配方查询、生产速度计算
- * - 星球生产总览数据聚合
- * - 旧 DeviceType API 兼容层（委托到 MapSystem 建筑）
+ * Design source:
+ * - 游戏制作/设计方案/核心系统/03-生产链系统.md
+ * - 游戏制作/设计方案/玩法系统/13-建筑系统设计.md
  *
- * 设计参考：03-生产链系统.md
- *
- * 架构说明：
- * - 所有生产通过地图建筑完成（MapSystem.processAutoProduction）
- * - 本系统不再维护独立的生产队列，仅提供查询和辅助计算
- * - ProductionPanel 改为"星球生产总览"，显示当前星球所有生产建筑
+ * Production state lives in MapSystem buildings. This system only exposes
+ * query/collection helpers and legacy-compatible read APIs.
  */
 
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
-import type { PlayerState, DeviceType } from '../core/GameState';
+import type { DeviceType, PlanetId, PlayerState } from '../core/GameState';
 import type { TechTreeSystem } from './TechTreeSystem';
-import type { MapSystem, BuildingType, Building } from './MapSystem';
+import type { CraftQualityMode, EquipmentSystem } from './EquipmentSystem';
+import type { Building, BuildingType, MapSystem } from './MapSystem';
+import { addToInventory } from '../utils/inventory';
+import { getItemName } from '../utils/names';
 
-/** 配方配置 */
+const MANUAL_EQUIPMENT_CRAFT_SECONDS = 10;
+const FORGE_EQUIPMENT_CRAFT_SECONDS = 20;
+const MANUAL_CRAFT_QUEUE_LIMIT = 10;
+
 export interface RecipeConfig {
   id: string;
   name: string;
@@ -32,7 +32,6 @@ export interface RecipeConfig {
   unlockCondition: { level: number } | null;
 }
 
-/** 设备配置 */
 export interface DeviceConfig {
   id: string;
   name: string;
@@ -44,9 +43,7 @@ export interface DeviceConfig {
   qualityBonusPerLevel?: number;
 }
 
-/** 生产建筑汇总信息（UI用） */
 export interface ProductionBuildingSummary {
-  /** 建筑key（planetId:x:y） */
   key: string;
   type: BuildingType;
   name: string;
@@ -55,6 +52,7 @@ export interface ProductionBuildingSummary {
   level: number;
   hp: number;
   maxHp: number;
+  operational: boolean;
   paused: boolean;
   storedResources: Record<string, number>;
   productionPerMin: Record<string, number>;
@@ -64,7 +62,27 @@ export interface ProductionBuildingSummary {
   effectiveRate: Record<string, number>;
 }
 
-/** 设备类型 → 建筑类型映射 */
+export interface ProductionDeviceSummary {
+  type: DeviceType;
+  name: string;
+  unlocked: boolean;
+  buildingType: BuildingType | null;
+  buildingName: string;
+  buildingCount: number;
+  operationalBuildingCount: number;
+}
+
+export interface ProductionActionResult {
+  success: boolean;
+  message: string;
+  collected: Record<string, number>;
+}
+
+export interface CraftActionResult {
+  success: boolean;
+  message: string;
+}
+
 const DEVICE_TO_BUILDING: Partial<Record<DeviceType, BuildingType>> = {
   smelter: 'smelter',
   distiller: 'distiller',
@@ -73,6 +91,17 @@ const DEVICE_TO_BUILDING: Partial<Record<DeviceType, BuildingType>> = {
   refiner: 'refining_station',
   forge: 'forging_station',
 };
+
+const PRODUCTION_BUILDING_TYPES: BuildingType[] = [
+  'miner',
+  'farm_building',
+  'smelter',
+  'distiller',
+  'extractor',
+  'alchemy_furnace',
+  'refining_station',
+  'forging_station',
+];
 
 export class ProductionSystem implements GameSystem {
   readonly name = 'Production';
@@ -83,6 +112,8 @@ export class ProductionSystem implements GameSystem {
   private deviceConfigs: Record<string, DeviceConfig>;
   private techTreeSystem: TechTreeSystem | null = null;
   private mapSystem: MapSystem | null = null;
+  private equipmentSystem: EquipmentSystem | null = null;
+  private craftJobCounter = 0;
 
   constructor(
     state: PlayerState,
@@ -96,248 +127,152 @@ export class ProductionSystem implements GameSystem {
     this.deviceConfigs = deviceConfigs;
   }
 
-  /** 设置科技树系统引用（用于生产速度加成） */
   setTechTreeSystem(techTreeSystem: TechTreeSystem): void {
     this.techTreeSystem = techTreeSystem;
   }
 
-  /** 设置地图系统引用（核心依赖，任务4.4.7迁移后必需） */
   setMapSystem(mapSystem: MapSystem): void {
     this.mapSystem = mapSystem;
   }
 
-  private getTechBonus(effectType: string): number {
-    return this.techTreeSystem?.getTechBonus(effectType) ?? 0;
+  setEquipmentSystem(equipmentSystem: EquipmentSystem): void {
+    this.equipmentSystem = equipmentSystem;
   }
 
-  private getProductionSpeedMultiplier(): number {
-    return Math.max(0.1, 1 + this.getTechBonus('produceSpeed'));
+  update(dt: number): void {
+    this.ensureCraftState();
+    this.processManualCraftQueue(dt);
+    this.processForgeCraftJobs(dt);
   }
 
-  private getProductionOutputMultiplier(): number {
-    return Math.max(0.1, 1 + this.getTechBonus('produceOutput') + this.getTechBonus('outputBonus'));
-  }
-
-  /**
-   * 每帧更新：不再维护独立队列，委托给 MapSystem 的 processAutoProduction
-   */
-  update(_dt: number): void {
-    // MapSystem 已在 GameLoop 中独立注册并处理自动生产
-    // 本系统作为查询/聚合层，不需要 update 逻辑
-  }
-
-  /**
-   * 获取当前星球所有生产建筑的汇总信息
-   *
-   * 生产建筑类型：矿机、灵田设施、熔炼炉、蒸馏器、萃取机、炼丹炉、精炼台、锻造台
-   * 非生产建筑（防御塔、传送阵、仓库、瞭望塔）不显示在生产总览中
-   */
   getProductionBuildings(planetId: string): ProductionBuildingSummary[] {
     if (!this.mapSystem) return [];
-
-    const buildings = this.mapSystem.getBuildingsOnPlanet(planetId as any);
-    const productionTypes: BuildingType[] = [
-      'miner', 'farm_building', 'smelter', 'distiller',
-      'extractor', 'alchemy_furnace', 'refining_station', 'forging_station',
-    ];
-
-    return buildings
-      .filter(b => productionTypes.includes(b.type))
-      .map(b => this.buildSummary(b));
+    return this.mapSystem
+      .getBuildingsOnPlanet(planetId as PlanetId)
+      .filter(building => PRODUCTION_BUILDING_TYPES.includes(building.type))
+      .map(building => this.buildSummary(building));
   }
 
-  /** 构建单个建筑的汇总信息 */
-  private buildSummary(building: Building): ProductionBuildingSummary {
-    const config = this.mapSystem!.getBuildingConfig(building.type);
-    const adjacencyMultiplier = this.mapSystem!.getAdjacencyMultiplier(building);
-    const hpRatio = building.hp / building.maxHp;
-    const hpEfficiency = hpRatio >= 0.5 ? 1.0 : hpRatio * 2;
-    const techMultiplier = this.getProductionSpeedMultiplier() * this.getProductionOutputMultiplier();
-
-    const effectiveRate: Record<string, number> = {};
-    if (config) {
-      for (const [itemId, perMin] of Object.entries(config.productionPerMin)) {
-        effectiveRate[itemId] = Math.round(perMin * hpEfficiency * adjacencyMultiplier * techMultiplier * 100) / 100;
-      }
-    }
-
-    return {
-      key: building.id,
-      type: building.type,
-      name: config?.name ?? building.type,
-      x: building.x,
-      y: building.y,
-      level: building.level,
-      hp: building.hp,
-      maxHp: building.maxHp,
-      paused: building.paused,
-      storedResources: { ...building.storedResources },
-      productionPerMin: config?.productionPerMin ?? {},
-      consumePerMin: config?.consumePerMin ?? {},
-      adjacencyMultiplier,
-      hpEfficiency,
-      effectiveRate,
-    };
+  getDeviceSummaries(planetId: string): ProductionDeviceSummary[] {
+    return Object.keys(this.state.devices).map(type => {
+      const deviceType = type as DeviceType;
+      const info = this.getDeviceInfo(deviceType);
+      const buildingType = DEVICE_TO_BUILDING[deviceType] ?? null;
+      return {
+        type: deviceType,
+        name: info?.name ?? deviceType,
+        unlocked: info?.unlocked ?? false,
+        buildingType,
+        buildingName: buildingType ? this.getBuildingName(buildingType) : '地图建筑',
+        buildingCount: this.getDeviceBuildingCount(deviceType, planetId),
+        operationalBuildingCount: this.getDeviceBuildingCount(deviceType, planetId, true),
+      };
+    });
   }
 
-  /**
-   * 获取设备→建筑类型映射（UI 兼容用）
-   */
   getDeviceToBuildingMap(): Partial<Record<DeviceType, BuildingType>> {
     return DEVICE_TO_BUILDING;
   }
 
-  hasUsableBuildingForDevice(deviceType: DeviceType, planetId: string = this.state.combat.currentPlanet): boolean {
-    if (!this.mapSystem) return false;
+  getDeviceBuildingCount(deviceType: DeviceType, planetId: string = this.state.combat.currentPlanet, operationalOnly = false): number {
+    if (!this.mapSystem) return 0;
     const buildingType = DEVICE_TO_BUILDING[deviceType];
-    if (!buildingType) return false;
-
-    return this.mapSystem.getBuildingsOnPlanet(planetId as any)
-      .some(building =>
-        building.type === buildingType &&
-        building.hp > 0 &&
-        (!building.constructionEndsAt || Date.now() >= building.constructionEndsAt),
-      );
+    if (!buildingType) return 0;
+    return this.mapSystem
+      .getBuildingsOnPlanet(planetId as PlanetId)
+      .filter(building => building.type === buildingType)
+      .filter(building => !operationalOnly || this.isBuildingOperational(building))
+      .length;
   }
 
-  /**
-   * 计算生产时间（秒）—— 基于新架构公式
-   *
-   * 公式：baseTime / (1 + 相邻加成) / (1 + 建筑等级加成) / (1 + 科技加成)
-   */
-  calculateProductionTime(recipe: RecipeConfig): number {
-    const deviceConfig = this.deviceConfigs[recipe.device];
-    if (!deviceConfig) return recipe.baseTime;
-
-    // 建筑等级加成（Lv1=0, Lv2=+25%, Lv3=+50%, ...，使用设备配置中的 speedBonusPerLevel）
-    const buildingSpeed = 1 + (deviceConfig.speedBonusPerLevel > 0 ? 0.5 * deviceConfig.speedBonusPerLevel * 5 : 0);
-
-    // 科技树生产速度加成
-    const techMultiplier = this.getProductionSpeedMultiplier();
-
-    let adjacencyBonus = 1;
-    if (this.mapSystem) {
-      // 检查当前星球是否有对应建筑类型的建筑
-      const buildings = this.mapSystem.getBuildingsOnPlanet(this.state.combat.currentPlanet);
-      const matchingBuilding = buildings.find(b => {
-        const mappedType = DEVICE_TO_BUILDING[recipe.device];
-        return b.type === mappedType;
-      });
-      if (matchingBuilding) {
-        adjacencyBonus = this.mapSystem.getAdjacencyMultiplier(matchingBuilding);
-      }
-    }
-
-    return recipe.baseTime / adjacencyBonus / buildingSpeed / techMultiplier;
+  hasUsableBuildingForDevice(deviceType: DeviceType, planetId: string = this.state.combat.currentPlanet): boolean {
+    return this.getDeviceBuildingCount(deviceType, planetId, true) > 0;
   }
 
-  /**
-   * 计算产出数量（含设备产量加成）
-   */
+  calculateProductionTime(recipe: RecipeConfig, planetId: string = this.state.combat.currentPlanet): number {
+    const matchingBuilding = this.getFirstOperationalBuilding(recipe.device, planetId);
+    const adjacencyMultiplier = matchingBuilding && this.mapSystem
+      ? this.mapSystem.getAdjacencyMultiplier(matchingBuilding)
+      : 1;
+    return recipe.baseTime / adjacencyMultiplier / this.getProductionSpeedMultiplier();
+  }
+
   calculateOutputQuantity(recipe: RecipeConfig): number {
     const baseQuantity = Object.values(recipe.output)[0] ?? 1;
-    const device = this.state.devices[recipe.device];
-    const deviceConfig = this.deviceConfigs[recipe.device];
-    const techOutputMultiplier = this.getProductionOutputMultiplier();
-    if (!device || !deviceConfig || !deviceConfig.outputBonusPerLevel) {
-      return Math.max(1, Math.floor(baseQuantity * techOutputMultiplier));
-    }
-
-    const outputMultiplier = 1 + device.level * deviceConfig.outputBonusPerLevel;
-    return Math.max(1, Math.floor(baseQuantity * outputMultiplier * techOutputMultiplier));
+    return Math.max(1, Math.floor(baseQuantity * this.getProductionOutputMultiplier()));
   }
 
-  /**
-   * 开始生产（兼容层，委托到 MapSystem 建筑）
-   *
-   * 在新架构中，建筑自动生产。此方法只保留兼容入口：
-   * 有可用地图建筑时触发对应建筑收取，不再凭空即时生产。
-   */
-  startProduction(recipeId: string): boolean {
+  startProduction(recipeId: string, planetId: string = this.state.combat.currentPlanet): boolean {
+    return this.requestBuildingProduction(recipeId, planetId).success;
+  }
+
+  requestBuildingProduction(recipeId: string, planetId: string = this.state.combat.currentPlanet): ProductionActionResult {
     const recipe = this.recipes[recipeId];
-    if (!recipe) return false;
+    if (!recipe) return { success: false, message: '配方不存在', collected: {} };
+    if (recipe.unlockCondition && this.state.realm.level < recipe.unlockCondition.level) {
+      return { success: false, message: '配方尚未解锁', collected: {} };
+    }
+    if (!this.hasUsableBuildingForDevice(recipe.device, planetId)) {
+      return { success: false, message: '需要先建造并修复对应地图生产建筑', collected: {} };
+    }
 
-    // 检查解锁条件
-    if (recipe.unlockCondition && this.state.realm.level < recipe.unlockCondition.level) return false;
-
-    if (!this.hasUsableBuildingForDevice(recipe.device)) return false;
-
-    const collected = this.collectProduct(recipe.device).collected;
+    const result = this.collectProduct(recipe.device, planetId);
     this.events.emit('production:buildingRequested', {
       recipeId,
       deviceType: recipe.device,
-      collected,
+      planetId,
+      collected: result.collected,
     });
 
-    return true;
+    return {
+      success: true,
+      message: Object.keys(result.collected).length > 0 ? '已收取对应建筑产物' : '对应建筑正在自动生产',
+      collected: result.collected,
+    };
   }
 
-  /**
-   * 收取产物（兼容层，委托到 MapSystem 建筑）
-   *
-   * 在新架构中，通过 MapSystem.collectAllResources 或 collectBuildingResources 收取。
-   * 此处查找所有对应类型建筑的暂存资源并收集。
-   */
-  collectProduct(deviceType: DeviceType): { collected: Record<string, number> } {
+  collectProduct(deviceType: DeviceType, planetId: string = this.state.combat.currentPlanet): ProductionActionResult {
     const collected: Record<string, number> = {};
-    if (!this.mapSystem) return { collected };
+    if (!this.mapSystem) return { success: false, message: '地图系统未就绪', collected };
 
     const buildingType = DEVICE_TO_BUILDING[deviceType];
-    if (!buildingType) return { collected };
+    if (!buildingType) return { success: false, message: '该设备没有对应地图建筑', collected };
 
-    const currentPlanet = this.state.combat.currentPlanet;
-    const buildings = this.mapSystem.getBuildingsOnPlanet(currentPlanet);
-
-    for (const building of buildings) {
+    let matched = 0;
+    for (const building of this.mapSystem.getBuildingsOnPlanet(planetId as PlanetId)) {
       if (building.type !== buildingType) continue;
-
-      const result = this.mapSystem.collectBuildingResources(
-        currentPlanet,
-        building.x,
-        building.y,
-      );
-      if (result.success && result.collected) {
-        for (const [itemId, amount] of Object.entries(result.collected)) {
-          collected[itemId] = (collected[itemId] ?? 0) + amount;
-        }
+      matched += 1;
+      const result = this.mapSystem.collectBuildingResources(planetId as PlanetId, building.x, building.y);
+      if (!result.success || !result.collected) continue;
+      for (const [itemId, amount] of Object.entries(result.collected)) {
+        collected[itemId] = (collected[itemId] ?? 0) + amount;
       }
     }
 
-    return { collected };
+    if (matched === 0) return { success: false, message: '当前星球没有对应地图建筑', collected };
+    return {
+      success: Object.keys(collected).length > 0,
+      message: Object.keys(collected).length > 0 ? '收取成功' : '对应建筑暂无可收取产物',
+      collected,
+    };
   }
 
-  /**
-   * 一键收取当前星球所有生产建筑的产物
-   */
-  collectAllFromBuildings(): { collected: Record<string, number> } {
-    if (!this.mapSystem) return { collected: {} };
-
-    const result = this.mapSystem.collectAllResources(this.state.combat.currentPlanet);
-    return { collected: result.collected };
+  collectAllFromBuildings(planetId: string = this.state.combat.currentPlanet): ProductionActionResult {
+    if (!this.mapSystem) return { success: false, message: '地图系统未就绪', collected: {} };
+    const result = this.mapSystem.collectAllResources(planetId as PlanetId);
+    return {
+      success: result.success,
+      message: result.message,
+      collected: result.collected,
+    };
   }
 
-  /**
-   * 升级设备（兼容层，标记在设备状态中）
-   *
-   * 在新架构中，建筑升级通过 MapSystem 处理。此处维护 device.level 作为兼容。
-   */
-  upgradeDevice(deviceType: DeviceType): boolean {
-    const device = this.state.devices[deviceType];
-    const config = this.deviceConfigs[deviceType];
-    if (!device || !config || !device.unlocked) return false;
-    if (device.level >= config.maxLevel) return false;
-
-    const cost = 1000 * Math.pow(2, device.level);
-    if (this.state.currency.starCoins < cost) return false;
-
-    this.state.currency.starCoins -= cost;
-    device.level += 1;
-    return true;
+  upgradeDevice(_deviceType: DeviceType): boolean {
+    // Legacy device upgrades are no longer a formal production path.
+    // Building upgrades must be implemented through MapSystem/building state.
+    return false;
   }
 
-  /**
-   * 获取可用配方
-   */
   getAvailableRecipes(deviceType: DeviceType): RecipeConfig[] {
     return Object.values(this.recipes).filter(recipe => {
       if (recipe.device !== deviceType) return false;
@@ -346,9 +281,6 @@ export class ProductionSystem implements GameSystem {
     });
   }
 
-  /**
-   * 获取设备信息
-   */
   getDeviceInfo(deviceType: DeviceType): {
     name: string;
     level: number;
@@ -368,21 +300,351 @@ export class ProductionSystem implements GameSystem {
       level: device.level,
       maxLevel: config.maxLevel,
       unlocked: device.unlocked,
-      queueCount: device.queue.length,
-      queueCapacity: device.queueCapacity,
-      speedBonus: device.level * config.speedBonusPerLevel,
-      outputBonus: device.level * (config.outputBonusPerLevel ?? 0),
+      queueCount: 0,
+      queueCapacity: 0,
+      speedBonus: 0,
+      outputBonus: 0,
     };
   }
 
-  /**
-   * 获取锻造品质加成
-   */
   getForgeQualityBonus(): number {
-    const device = this.state.devices['forge'];
-    const config = this.deviceConfigs['forge'];
-    const techQualityBonus = this.getTechBonus('qualityBonus');
-    if (!device || !config || !config.qualityBonusPerLevel) return techQualityBonus;
-    return device.level * config.qualityBonusPerLevel + techQualityBonus;
+    return this.getTechBonus('qualityBonus');
+  }
+
+  getManualCraftPendingUnits(): number {
+    this.ensureCraftState();
+    return this.state.manualCraftQueue.reduce((sum, job) => sum + Math.max(0, job.quantity), 0);
+  }
+
+  getManualCraftQueueLimit(): number {
+    return MANUAL_CRAFT_QUEUE_LIMIT;
+  }
+
+  getManualCraftQueue() {
+    this.ensureCraftState();
+    return this.state.manualCraftQueue;
+  }
+
+  getForgeCraftJobs() {
+    this.ensureCraftState();
+    return this.state.forgeCraftJobs;
+  }
+
+  getForgeAutomation() {
+    this.ensureCraftState();
+    return this.state.forgeAutomation;
+  }
+
+  getManualRecipeFailureReason(recipeId: string, quantity = 1): string | null {
+    const recipe = this.recipes[recipeId];
+    if (!recipe) return '配方不存在';
+    if (recipe.unlockCondition && this.state.realm.level < recipe.unlockCondition.level) return '配方尚未解锁';
+    const safeQuantity = this.normalizeManualQuantity(quantity);
+    if (safeQuantity < 1 || safeQuantity > 10) return '手作数量需为1-10份';
+    if (this.getManualCraftPendingUnits() + safeQuantity > MANUAL_CRAFT_QUEUE_LIMIT) return '手作队列已满';
+
+    for (const [itemId, amount] of Object.entries(recipe.inputs)) {
+      if (this.getSpendableAmount(itemId) < amount * safeQuantity) return `${getItemName(itemId)}不足`;
+    }
+    return null;
+  }
+
+  startManualRecipeCraft(recipeId: string, quantity = 1): CraftActionResult {
+    const safeQuantity = this.normalizeManualQuantity(quantity);
+    const reason = this.getManualRecipeFailureReason(recipeId, safeQuantity);
+    if (reason) return { success: false, message: reason };
+    const recipe = this.recipes[recipeId];
+    if (!recipe) return { success: false, message: '配方不存在' };
+    for (const [itemId, amount] of Object.entries(recipe.inputs)) {
+      this.spendItem(itemId, amount * safeQuantity);
+    }
+    this.state.manualCraftQueue.push({
+      id: this.generateCraftJobId('manual_recipe'),
+      kind: 'recipe',
+      recipeId,
+      quantity: safeQuantity,
+      remaining: recipe.baseTime,
+      duration: recipe.baseTime,
+      startedAt: Date.now(),
+    });
+    this.events.emit('production:manualCraftQueued', { kind: 'recipe', recipeId, quantity: safeQuantity });
+    return { success: true, message: `已加入手作队列：${recipe.name} ×${safeQuantity}` };
+  }
+
+  getManualEquipmentFailureReason(templateId: string, qualityMode: CraftQualityMode = 'random', quantity = 1): string | null {
+    if (!this.equipmentSystem) return '装备系统未就绪';
+    const safeQuantity = this.normalizeManualQuantity(quantity);
+    if (safeQuantity < 1 || safeQuantity > 10) return '手作数量需为1-10份';
+    if (this.getManualCraftPendingUnits() + safeQuantity > MANUAL_CRAFT_QUEUE_LIMIT) return '手作队列已满';
+    return this.equipmentSystem.getCraftFailureReasonForQuantity(templateId, { qualityMode }, safeQuantity);
+  }
+
+  startManualEquipmentCraft(templateId: string, qualityMode: CraftQualityMode = 'random', quantity = 1): CraftActionResult {
+    if (!this.equipmentSystem) return { success: false, message: '装备系统未就绪' };
+    const safeQuantity = this.normalizeManualQuantity(quantity);
+    const reason = this.getManualEquipmentFailureReason(templateId, qualityMode, safeQuantity);
+    if (reason) return { success: false, message: reason };
+    for (let i = 0; i < safeQuantity; i += 1) {
+      const reserveReason = this.equipmentSystem.reserveCraftMaterials(templateId, { qualityMode });
+      if (reserveReason) return { success: false, message: reserveReason };
+    }
+    this.state.manualCraftQueue.push({
+      id: this.generateCraftJobId('manual_equipment'),
+      kind: 'equipment',
+      templateId,
+      qualityMode,
+      quantity: safeQuantity,
+      remaining: MANUAL_EQUIPMENT_CRAFT_SECONDS,
+      duration: MANUAL_EQUIPMENT_CRAFT_SECONDS,
+      startedAt: Date.now(),
+    });
+    this.events.emit('production:manualCraftQueued', { kind: 'equipment', templateId, quantity: safeQuantity });
+    return { success: true, message: `已加入手作队列：装备 ×${safeQuantity}` };
+  }
+
+  getForgeEquipmentFailureReason(templateId: string, qualityMode: CraftQualityMode = 'random', planetId: PlanetId = this.state.combat.currentPlanet): string | null {
+    if (!this.equipmentSystem) return '装备系统未就绪';
+    if (!this.hasUsableBuildingForDevice('forge', planetId)) return '当前星球缺少可用锻造台';
+    if (this.state.forgeCraftJobs.some(job => job.planetId === planetId)) return '当前星球锻造台正在打造';
+    return this.equipmentSystem.getCraftFailureReasonForQuantity(templateId, { qualityMode }, 1);
+  }
+
+  startForgeEquipmentCraft(templateId: string, qualityMode: CraftQualityMode = 'random', planetId: PlanetId = this.state.combat.currentPlanet): CraftActionResult {
+    if (!this.equipmentSystem) return { success: false, message: '装备系统未就绪' };
+    this.ensureCraftState();
+    const reason = this.getForgeEquipmentFailureReason(templateId, qualityMode, planetId);
+    if (reason) return { success: false, message: reason };
+    const reserveReason = this.equipmentSystem.reserveCraftMaterials(templateId, { qualityMode });
+    if (reserveReason) return { success: false, message: reserveReason };
+    this.state.forgeCraftJobs.push({
+      id: this.generateCraftJobId('forge_equipment'),
+      templateId,
+      qualityMode,
+      planetId,
+      remaining: FORGE_EQUIPMENT_CRAFT_SECONDS,
+      duration: FORGE_EQUIPMENT_CRAFT_SECONDS,
+      startedAt: Date.now(),
+    });
+    this.state.forgeAutomation.lastStopReason = null;
+    this.events.emit('production:forgeCraftStarted', { templateId, qualityMode, planetId });
+    return { success: true, message: '锻造台已开始打造装备' };
+  }
+
+  toggleForgeAutomation(
+    enabled: boolean,
+    templateId: string,
+    qualityMode: CraftQualityMode = 'random',
+    planetId: PlanetId = this.state.combat.currentPlanet,
+  ): CraftActionResult {
+    this.ensureCraftState();
+    this.state.forgeAutomation.enabled = enabled;
+    this.state.forgeAutomation.templateId = enabled ? templateId : null;
+    this.state.forgeAutomation.qualityMode = qualityMode;
+    this.state.forgeAutomation.planetId = enabled ? planetId : null;
+    this.state.forgeAutomation.lastStopReason = null;
+
+    if (!enabled) return { success: true, message: '已关闭自动打造' };
+    if (!this.state.forgeCraftJobs.some(job => job.planetId === planetId)) {
+      const result = this.startForgeEquipmentCraft(templateId, qualityMode, planetId);
+      if (!result.success) {
+        this.state.forgeAutomation.enabled = false;
+        this.state.forgeAutomation.lastStopReason = result.message;
+      }
+      return result;
+    }
+    return { success: true, message: '已开启自动打造' };
+  }
+
+  private buildSummary(building: Building): ProductionBuildingSummary {
+    const config = this.mapSystem?.getBuildingConfig(building.type);
+    const adjacencyMultiplier = this.mapSystem?.getAdjacencyMultiplier(building) ?? 1;
+    const hpRatio = building.maxHp > 0 ? building.hp / building.maxHp : 0;
+    const hpEfficiency = hpRatio >= 0.5 ? 1 : Math.max(0, hpRatio * 2);
+    const techMultiplier = this.getProductionSpeedMultiplier() * this.getProductionOutputMultiplier();
+    const operational = this.isBuildingOperational(building);
+
+    const effectiveRate: Record<string, number> = {};
+    if (config && operational) {
+      for (const [itemId, perMin] of Object.entries(config.productionPerMin)) {
+        effectiveRate[itemId] = Math.round(perMin * hpEfficiency * adjacencyMultiplier * techMultiplier * 100) / 100;
+      }
+    }
+
+    return {
+      key: building.id,
+      type: building.type,
+      name: config?.name ?? building.type,
+      x: building.x,
+      y: building.y,
+      level: building.level,
+      hp: building.hp,
+      maxHp: building.maxHp,
+      operational,
+      paused: building.paused,
+      storedResources: { ...building.storedResources },
+      productionPerMin: config?.productionPerMin ?? {},
+      consumePerMin: config?.consumePerMin ?? {},
+      adjacencyMultiplier,
+      hpEfficiency,
+      effectiveRate,
+    };
+  }
+
+  private ensureCraftState(): void {
+    this.state.manualCraftQueue ??= [];
+    this.state.forgeCraftJobs ??= [];
+    this.state.forgeAutomation ??= {
+      enabled: false,
+      templateId: null,
+      qualityMode: 'random',
+      planetId: null,
+      lastStopReason: null,
+    };
+  }
+
+  private processManualCraftQueue(dt: number): void {
+    this.ensureCraftState();
+    let remainingDt = dt;
+    while (remainingDt > 0 && this.state.manualCraftQueue.length > 0) {
+      const job = this.state.manualCraftQueue[0];
+      if (!job) return;
+      job.remaining -= remainingDt;
+      if (job.remaining > 0) return;
+
+      remainingDt = Math.abs(job.remaining);
+      this.completeManualCraftUnit(job);
+      job.quantity -= 1;
+
+      if (job.quantity <= 0) {
+        this.state.manualCraftQueue.shift();
+      } else {
+        job.remaining = job.duration;
+        job.startedAt = Date.now();
+      }
+    }
+  }
+
+  private processForgeCraftJobs(dt: number): void {
+    this.ensureCraftState();
+    for (let i = this.state.forgeCraftJobs.length - 1; i >= 0; i -= 1) {
+      const job = this.state.forgeCraftJobs[i];
+      if (!job) continue;
+      job.remaining -= dt;
+      if (job.remaining > 0) continue;
+
+      this.equipmentSystem?.completeQueuedCraft(job.templateId, { qualityMode: job.qualityMode as CraftQualityMode });
+      this.state.forgeCraftJobs.splice(i, 1);
+      this.events.emit('production:forgeCraftCompleted', {
+        templateId: job.templateId,
+        qualityMode: job.qualityMode,
+        planetId: job.planetId,
+      });
+
+      const automation = this.state.forgeAutomation;
+      if (
+        automation.enabled
+        && automation.templateId === job.templateId
+        && automation.planetId === job.planetId
+      ) {
+        const result = this.startForgeEquipmentCraft(
+          automation.templateId,
+          automation.qualityMode as CraftQualityMode,
+          automation.planetId,
+        );
+        if (!result.success) {
+          automation.enabled = false;
+          automation.lastStopReason = result.message;
+        }
+      }
+    }
+  }
+
+  private completeManualCraftUnit(job: NonNullable<PlayerState['manualCraftQueue'][number]>): void {
+    if (job.kind === 'equipment' && job.templateId && this.equipmentSystem) {
+      this.equipmentSystem.completeQueuedCraft(job.templateId, { qualityMode: (job.qualityMode ?? 'random') as CraftQualityMode });
+      this.events.emit('production:manualCraftCompleted', { kind: 'equipment', templateId: job.templateId });
+      return;
+    }
+
+    if (job.kind === 'recipe' && job.recipeId) {
+      const recipe = this.recipes[job.recipeId];
+      if (!recipe) return;
+      for (const [itemId, amount] of Object.entries(recipe.output)) {
+        addToInventory(this.state, itemId, getItemName(itemId), amount, this.guessInventoryType(itemId));
+      }
+      this.events.emit('production:manualCraftCompleted', { kind: 'recipe', recipeId: job.recipeId });
+    }
+  }
+
+  private normalizeManualQuantity(quantity: number): number {
+    return Math.floor(Number.isFinite(quantity) ? quantity : 1);
+  }
+
+  private getSpendableAmount(itemId: string): number {
+    if (itemId === 'starCoins') return this.state.currency.starCoins;
+    if (itemId === 'spiritStones') return this.state.currency.spiritStones;
+    if (itemId === 'daoYun') return this.state.currency.daoYun ?? 0;
+    return this.state.inventory.items[itemId]?.quantity ?? 0;
+  }
+
+  private spendItem(itemId: string, amount: number): void {
+    if (itemId === 'starCoins') {
+      this.state.currency.starCoins -= amount;
+      return;
+    }
+    if (itemId === 'spiritStones') {
+      this.state.currency.spiritStones -= amount;
+      return;
+    }
+    if (itemId === 'daoYun') {
+      this.state.currency.daoYun = (this.state.currency.daoYun ?? 0) - amount;
+      return;
+    }
+    const item = this.state.inventory.items[itemId];
+    if (!item) return;
+    item.quantity -= amount;
+    if (item.quantity <= 0) delete this.state.inventory.items[itemId];
+  }
+
+  private guessInventoryType(itemId: string): Parameters<typeof addToInventory>[4] {
+    if (itemId.includes('pill')) return 'pill';
+    if (itemId.includes('blueprint')) return 'blueprint';
+    if (itemId.includes('Stone') || itemId.includes('stone')) return 'material';
+    if (itemId.includes('catalyst')) return 'material';
+    return 'resource';
+  }
+
+  private generateCraftJobId(prefix: string): string {
+    this.craftJobCounter += 1;
+    return `${prefix}_${Date.now()}_${this.craftJobCounter}`;
+  }
+
+  private getFirstOperationalBuilding(deviceType: DeviceType, planetId: string): Building | null {
+    if (!this.mapSystem) return null;
+    const buildingType = DEVICE_TO_BUILDING[deviceType];
+    if (!buildingType) return null;
+    return this.mapSystem
+      .getBuildingsOnPlanet(planetId as PlanetId)
+      .find(building => building.type === buildingType && this.isBuildingOperational(building)) ?? null;
+  }
+
+  private isBuildingOperational(building: Building): boolean {
+    return building.hp > 0 && (!building.constructionEndsAt || Date.now() >= building.constructionEndsAt);
+  }
+
+  private getBuildingName(buildingType: BuildingType): string {
+    return this.mapSystem?.getBuildingConfig(buildingType)?.name ?? buildingType;
+  }
+
+  private getTechBonus(effectType: string): number {
+    return this.techTreeSystem?.getTechBonus(effectType) ?? 0;
+  }
+
+  private getProductionSpeedMultiplier(): number {
+    return Math.max(0.1, 1 + this.getTechBonus('produceSpeed'));
+  }
+
+  private getProductionOutputMultiplier(): number {
+    return Math.max(0.1, 1 + this.getTechBonus('produceOutput') + this.getTechBonus('outputBonus'));
   }
 }

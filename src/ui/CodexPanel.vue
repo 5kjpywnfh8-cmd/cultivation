@@ -208,11 +208,11 @@ const SKILL_DATA: Record<string, { name: string; icon: string; type: string; des
   immortal_body: { name: '不灭金身', icon: '🛡', type: '被动', description: '致死时免疫1次伤害（5分钟冷却）' },
   endless_slash: { name: '无尽斩', icon: '⚔', type: '主动', description: '无尽之力斩击，造成2000%伤害' },
   endless_shield: { name: '无尽护盾', icon: '🛡', type: '主动', description: '生成护盾，吸收100%最大生命值伤害' },
-  endless_regen: { name: '无尽回复', icon: '💚', type: '主动', description: '回复50%最大生命值' },
-  endless_power: { name: '无尽之力', icon: '💪', type: '被动', description: '被动全属性+50%' },
-  endless_domain: { name: '无尽领域', icon: '🌐', type: '主动', description: '释放领域，全属性+100%持续15秒' },
-  endless轮回: { name: '无尽轮回', icon: '🔄', type: '主动', description: '死亡后立即复活，回复100%生命' },
-  endless_eternal: { name: '无尽永恒', icon: '♾', type: '被动', description: '被动伤害+100%，减伤+50%' },
+  endless_regen: { name: '无尽回复', icon: '💚', type: '主动', description: '每秒回复10%最大生命值，持续10秒' },
+  endless_power: { name: '无尽之力', icon: '💪', type: '主动', description: '全属性+50%，持续30秒' },
+  endless_domain: { name: '无尽领域', icon: '🌐', type: '主动', description: '对周围敌人造成1500%范围伤害' },
+  endless_reincarnation: { name: '无尽轮回', icon: '🔄', type: '被动', description: '死亡时自动复活并回复100%生命' },
+  endless_eternal: { name: '无尽永恒', icon: '♾', type: '主动', description: '全属性×2，持续60秒' },
 };
 
 /** 星球数据 */

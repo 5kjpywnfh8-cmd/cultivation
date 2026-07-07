@@ -125,7 +125,7 @@ function formatCd(seconds: number): string {
           📖 学习（消耗秘籍）
         </button>
         <span v-else-if="!selectedConfig.learned && !selectedConfig.hasBook" class="hint-text">
-          🔒 需在商店购买功法秘籍
+          🔒 需通过科技树、掉落或道韵殿获取
         </span>
         <!-- 已学习：修炼 + 释放 -->
         <button

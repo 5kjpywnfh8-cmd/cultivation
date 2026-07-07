@@ -47,6 +47,11 @@
       "starSystem": "凡人星系",
       "unlockCondition": { "level": 1 },
       "gatherMultiplier": 1.0,
+      "weatherTable": [
+        { "type": "normal", "chance": 0.6 },
+        { "type": "rain", "chance": 0.2 },
+        { "type": "thunderstorm", "chance": 0.2 }
+      ],
       "resources": {
         "iron_ore": { "name": "铁矿", "baseRate": 8, "autoRate": 4, "maxReserve": 100000, "regenRate": 1000, "type": "basic" },
         "copper_ore": { "name": "铜矿", "baseRate": 6, "autoRate": 3, "maxReserve": 100000, "regenRate": 1000, "type": "basic" },
@@ -187,6 +192,9 @@
       "id": "shenyu",
       "name": "神域星",
       "description": "神圣领域，金光万道，秩序与审判之地",
+      "developmentReserved": true,
+      "status": "reserved",
+      "reservedReason": "后续扩展开发预留，当前阶段未开放",
       "size": 14,
       "starSystem": "仙界星系",
       "unlockCondition": { "level": 41 },
@@ -203,6 +211,9 @@
       "id": "xuming",
       "name": "虚明星",
       "description": "虚实交界，光影流转，万物本源之地",
+      "developmentReserved": true,
+      "status": "reserved",
+      "reservedReason": "后续扩展开发预留，当前阶段未开放",
       "size": 14,
       "starSystem": "仙界星系",
       "unlockCondition": { "level": 41 },

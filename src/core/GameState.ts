@@ -105,6 +105,38 @@ export interface Device {
   queueCapacity: number;
 }
 
+export type ManualCraftJobKind = 'recipe' | 'equipment';
+
+export interface ManualCraftJob {
+  id: string;
+  kind: ManualCraftJobKind;
+  recipeId?: string;
+  templateId?: string;
+  qualityMode?: string;
+  quantity: number;
+  remaining: number;
+  duration: number;
+  startedAt: number;
+}
+
+export interface ForgeCraftJob {
+  id: string;
+  templateId: string;
+  qualityMode: string;
+  planetId: PlanetId;
+  remaining: number;
+  duration: number;
+  startedAt: number;
+}
+
+export interface ForgeAutomationState {
+  enabled: boolean;
+  templateId: string | null;
+  qualityMode: string;
+  planetId: PlanetId | null;
+  lastStopReason: string | null;
+}
+
 // ==================== 星球系统 ====================
 
 /** 天气类型 */
@@ -261,8 +293,27 @@ export interface OfflineConfig {
   autoCollectPlanets: PlanetId[];
   autoProduce: boolean;
   autoHarvest: boolean;
+  /** 离线收益后置缩放；分档系数仍以设计方案为准 */
   offlineMultiplier: number;
   maxOfflineSeconds: number;
+}
+
+export interface OfflineRewardBreakdown {
+  coefficients: {
+    autoCombat: number;
+    autoCollect: number;
+    buildingProduction: number;
+    farm: number;
+    starYuan: number;
+  };
+  rewardScale: number;
+  combatStarCoins: number;
+  gatherResources: Record<string, number>;
+  buildingProductionItems: Record<string, number>;
+  legacyProductionItems: Record<string, number>;
+  farmItems: Record<string, number>;
+  realmStarYuan: number;
+  consumedMaterials: Record<string, number>;
 }
 
 export interface OfflineRewards {
@@ -271,6 +322,7 @@ export interface OfflineRewards {
   starCoins: number;
   starYuan: number;
   farmHarvests: Record<string, number>;
+  breakdown?: OfflineRewardBreakdown;
   claimed: boolean;
 }
 
@@ -322,12 +374,28 @@ export interface EndlessState {
 
 // ==================== 科技树 ====================
 
+export type ResearchCrystalType = 'cyan' | 'green' | 'blue' | 'purple' | 'gold' | 'red';
+
+export type ResearchCrystalStock = Record<ResearchCrystalType, number>;
+
+export interface ResearchStationState {
+  currentRecipe: ResearchCrystalType | null;
+  progress: number;
+  storedCrystals: Partial<ResearchCrystalStock>;
+  hp: number;
+  maxHp: number;
+}
+
 export interface TechTreeState {
-  researchPoints: number;
+  researchPoints?: number;
+  legacyResearchPoints: number;
+  crystals: ResearchCrystalStock;
   researchStationLevel: number;
+  researchStations: Record<string, ResearchStationState>;
   nodes: Record<string, {
     researched: boolean;
     progress: number;
+    level?: number;
   }>;
 }
 
@@ -477,7 +545,7 @@ export interface GameConfig {
   // === 创建时锁定字段 ===
   /** 资源产出倍率 */
   resourceMultiplier: number;
-  /** 离线收益倍率 */
+  /** 离线收益后置缩放，不替代分档系数 */
   offlineMultiplier: number;
   /** 掉落率倍率 */
   dropRateMultiplier: number;
@@ -500,7 +568,7 @@ export interface GameConfig {
   autoCombatEnabled: boolean;
   /** 战斗速度 */
   combatSpeed: number;
-  /** 离线效率（0-1，与offlineMultiplier协同） */
+  /** 离线效率（0-1，作为后置缩放或难度配置使用） */
   offlineEfficiency: number;
   // === 元数据 ===
   /** 配置是否已锁定（创建存档后锁定核心配置） */
@@ -518,8 +586,11 @@ export interface PlayerState {
   playerName?: string;
   /** 新手引导是否已完成/跳过 */
   tutorialCompleted: boolean;
+  tutorialCompletedBy?: 'progress' | 'skip' | 'debug-skip';
   /** 新手引导当前步骤索引（用于断点续接） */
   tutorialStep: number;
+  /** 已显示过的系统引导气泡 */
+  tutorialSystemGuideSeen: string[];
   /** 星系解锁状态 */
   galaxies: {
     /** 凡人星系（初始解锁） */
@@ -549,6 +620,9 @@ export interface PlayerState {
 
   // 生产系统
   devices: Record<DeviceType, Device>;
+  manualCraftQueue: ManualCraftJob[];
+  forgeCraftJobs: ForgeCraftJob[];
+  forgeAutomation: ForgeAutomationState;
 
   // 星球系统
   planets: Record<PlanetId, Planet>;
@@ -641,6 +715,7 @@ export interface PlayerState {
   _chests?: Record<string, unknown>;
   _ancientRuins?: Record<string, unknown>;
   _nestDefeatCounts?: Record<string, number>;
+  _invasionNests?: Record<string, { level: number; destroyed: boolean; respawnAt: number }>;
 
   // 其他
   stats_log: GameStats;
@@ -687,6 +762,7 @@ export function createNewPlayerState(): PlayerState {
     lastOnlineAt: now,
     tutorialCompleted: false,
     tutorialStep: 0,
+    tutorialSystemGuideSeen: [],
     galaxies: {
       mortal: true,
       spirit: false,
@@ -722,6 +798,15 @@ export function createNewPlayerState(): PlayerState {
       refiner:        { type: 'refiner',        unlocked: false, level: 0, maxLevel: 5, queue: [], queueCapacity: 3 },
       forge:          { type: 'forge',          unlocked: true,  level: 0, maxLevel: 5, queue: [], queueCapacity: 3 },
       spaceFolder:    { type: 'spaceFolder',    unlocked: false, level: 0, maxLevel: 5, queue: [], queueCapacity: 3 },
+    },
+    manualCraftQueue: [],
+    forgeCraftJobs: [],
+    forgeAutomation: {
+      enabled: false,
+      templateId: null,
+      qualityMode: 'random',
+      planetId: null,
+      lastStopReason: null,
     },
 
     planets: {
@@ -865,7 +950,7 @@ export function createNewPlayerState(): PlayerState {
 
     offlineConfig: {
       autoCollectPlanets: [], autoProduce: false,
-      autoHarvest: false, offlineMultiplier: 0.5, maxOfflineSeconds: 28800,
+      autoHarvest: false, offlineMultiplier: 1.0, maxOfflineSeconds: 28800,
     },
     pendingOfflineRewards: null,
 
@@ -883,7 +968,12 @@ export function createNewPlayerState(): PlayerState {
     },
 
     techTree: {
-      researchPoints: 0, researchStationLevel: 0, nodes: {},
+      researchPoints: 0,
+      legacyResearchPoints: 0,
+      crystals: { cyan: 0, green: 0, blue: 0, purple: 0, gold: 0, red: 0 },
+      researchStationLevel: 0,
+      researchStations: {},
+      nodes: {},
     },
 
     dailyQuest: {
@@ -915,7 +1005,7 @@ export function createNewPlayerState(): PlayerState {
     gameConfig: {
       mode: 'normal',
       resourceMultiplier: 1.0,
-      offlineMultiplier: 0.5,
+      offlineMultiplier: 1.0,
       dropRateMultiplier: 1.0,
       deathPenalty: 'normal',
       achievementMultiplier: 1.0,

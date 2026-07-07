@@ -1,13 +1,12 @@
 /**
- * 星渊仙途 - 防御设施系统
+ * 星渊仙途 - 旧防御设施兼容系统
  *
  * 职责：
- * - 基地网格上放置设施
- * - 设施自动攻击射程内怪物
- * - 设施升级（5级）
- * - 设施耐久度管理
+ * - 旧多设施防御数据的只读兼容展示
+ * - 阻止旧放置/升级/修复入口继续成为正式玩法
+ * - 正式入侵防御由 MapSystem 的统一防御塔、建筑 HP 和巢穴状态结算
  *
- * 设计参考：06-战斗与Boss系统.md 4.4节
+ * 设计参考：05-战斗与Boss系统.md 4.4节、13-建筑系统设计.md
  */
 
 import type { GameSystem } from '../core/GameLoop';
@@ -143,18 +142,14 @@ const FACILITY_CONFIGS: Record<FacilityType, FacilityConfig> = {
 export class DefenseSystem implements GameSystem {
   readonly name = 'Defense';
 
-  private state: PlayerState;
   private events: EventBus;
 
   /** 已放置的设施 */
   private facilities: FacilityInstance[] = [];
-  /** 设施ID计数器 */
-  private idCounter = 0;
   /** 外部配置 */
   private externalConfigs: Record<string, FacilityConfig> | null = null;
 
-  constructor(state: PlayerState, events: EventBus, config?: { facilityConfigs?: Record<string, FacilityConfig> }) {
-    this.state = state;
+  constructor(_state: PlayerState, events: EventBus, config?: { facilityConfigs?: Record<string, FacilityConfig> }) {
     this.events = events;
     if (config?.facilityConfigs) this.externalConfigs = config.facilityConfigs;
   }
@@ -162,103 +157,27 @@ export class DefenseSystem implements GameSystem {
   update(_dt: number): void {}
 
   /**
-   * 放置设施
+   * 旧多设施模型已废弃；正式防御请通过地图建筑中的 defense_tower 完成。
    */
   placeFacility(type: FacilityType, x: number, y: number): FacilityInstance | null {
-    const config = (this.externalConfigs ?? FACILITY_CONFIGS)[type];
-    if (!config) return null;
-
-    // 检查数量上限（攻击设施共享20上限）
-    const attackTypes: FacilityType[] = ['arrow_tower', 'flame_tower', 'ice_tower', 'thunder_tower'];
-    if (attackTypes.includes(type)) {
-      const attackCount = this.facilities.filter(f => attackTypes.includes(f.type)).length;
-      if (attackCount >= 20) return null;
-    } else {
-      const currentCount = this.facilities.filter(f => f.type === type).length;
-      if (currentCount >= config.maxCount) return null;
-    }
-
-    // 检查资源
-    for (const [matId, amount] of Object.entries(config.baseCost)) {
-      const item = this.state.inventory.items[matId];
-      if (!item || item.quantity < amount) return null;
-    }
-
-    // 扣除资源
-    for (const [matId, amount] of Object.entries(config.baseCost)) {
-      const item = this.state.inventory.items[matId]!;
-      item.quantity -= amount;
-      if (item.quantity <= 0) {
-        delete this.state.inventory.items[matId];
-      }
-    }
-
-    // 创建设施实例
-    const facility: FacilityInstance = {
-      id: `facility_${++this.idCounter}`,
-      type,
-      level: 1,
-      x,
-      y,
-      durability: config.baseDurability,
-      maxDurability: config.baseDurability,
-      attack: config.baseAttack,
-      range: config.baseRange,
-      fireRate: config.baseFireRate,
-      lastFireAt: 0,
-    };
-
-    this.facilities.push(facility);
-    this.events.emit('defense:placed', { facilityId: facility.id, type });
-    return facility;
+    this.events.emit('defense:legacyBlocked', { action: 'place', type, x, y });
+    return null;
   }
 
   /**
-   * 升级设施
+   * 旧多设施模型只读兼容，不再允许升级。
    */
   upgradeFacility(facilityId: string): boolean {
-    const facility = this.facilities.find(f => f.id === facilityId);
-    if (!facility || facility.level >= 5) return false;
-
-    const config = (this.externalConfigs ?? FACILITY_CONFIGS)[facility.type];
-    if (!config) return false;
-
-    // 计算升级费用
-    const costMultiplier = Math.pow(config.upgradeCostMultiplier, facility.level);
-    const starCoinsCost = Math.floor(1000 * costMultiplier);
-
-    // 检查星币
-    if (this.state.currency.starCoins < starCoinsCost) return false;
-
-    // 扣除星币
-    this.state.currency.starCoins -= starCoinsCost;
-
-    // 升级
-    facility.level += 1;
-    facility.attack = Math.floor(config.baseAttack * (1 + facility.level * 0.3));
-    facility.range = config.baseRange + Math.floor(facility.level / 3);
-    facility.fireRate = config.baseFireRate * (1 + facility.level * 0.1);
-    facility.maxDurability = Math.floor(config.baseDurability * (1 + facility.level * 0.5));
-    facility.durability = facility.maxDurability;
-
-    this.events.emit('defense:upgraded', { facilityId, level: facility.level });
-    return true;
+    this.events.emit('defense:legacyBlocked', { action: 'upgrade', facilityId });
+    return false;
   }
 
   /**
-   * 修复设施
+   * 旧多设施模型只读兼容，不再允许修复。
    */
   repairFacility(facilityId: string): boolean {
-    const facility = this.facilities.find(f => f.id === facilityId);
-    if (!facility || facility.durability >= facility.maxDurability) return false;
-
-    const repairCost = Math.floor((facility.maxDurability - facility.durability) * 0.5);
-    if (this.state.currency.starCoins < repairCost) return false;
-
-    this.state.currency.starCoins -= repairCost;
-    facility.durability = facility.maxDurability;
-
-    return true;
+    this.events.emit('defense:legacyBlocked', { action: 'repair', facilityId });
+    return false;
   }
 
   /**
@@ -279,25 +198,34 @@ export class DefenseSystem implements GameSystem {
    * 获取所有设施
    */
   getFacilities(): FacilityInstance[] {
-    return [...this.facilities];
+    return this.facilities.map(facility => ({ ...facility }));
   }
 
   /**
    * 获取设施配置
    */
   getFacilityConfig(type: FacilityType): FacilityConfig | null {
-    return (this.externalConfigs ?? FACILITY_CONFIGS)[type] ?? null;
+    const config = (this.externalConfigs ?? FACILITY_CONFIGS)[type];
+    return config ? { ...config, baseCost: { ...config.baseCost } } : null;
   }
 
   /**
    * 获取所有设施配置
    */
   getAllConfigs(): FacilityConfig[] {
-    return Object.values((this.externalConfigs ?? FACILITY_CONFIGS));
+    return Object.values((this.externalConfigs ?? FACILITY_CONFIGS))
+      .map(config => ({ ...config, baseCost: { ...config.baseCost } }));
+  }
+
+  isLegacyReadonly(): boolean {
+    return true;
+  }
+
+  getCompatibilityNotice(): string {
+    return '旧多设施防御仅用于旧档兼容展示；正式入侵防御请使用地图建筑中的统一防御塔。';
   }
 
   reset(): void {
     this.facilities = [];
-    this.idCounter = 0;
   }
 }

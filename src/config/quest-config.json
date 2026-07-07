@@ -85,6 +85,8 @@
     "7.7": { "id": "7.7", "chapter": 7, "name": "深渊石", "description": "收集深渊石", "objectives": [{ "type": "gather", "target": "abyss_stone", "count": 10 }], "rewards": { "starCoins": 500000 }, "unlockCondition": { "questId": "7.6" } },
     "7.8": { "id": "7.8", "chapter": 7, "name": "浮空探索", "description": "前往浮空星探索", "objectives": [{ "type": "explore", "target": "fukong_star", "count": 1 }], "rewards": { "starCoins": 600000 }, "unlockCondition": { "questId": "7.7" } },
     "7.9": { "id": "7.9", "chapter": 7, "name": "深渊探索", "description": "前往深渊星探索", "objectives": [{ "type": "explore", "target": "shenyuan_star", "count": 1 }], "rewards": { "starCoins": 700000 }, "unlockCondition": { "questId": "7.8" } },
+    "7.10": { "id": "7.10", "chapter": 7, "name": "神域巡礼", "description": "前往神域星探索神圣秩序之地", "developmentReserved": true, "objectives": [{ "type": "explore", "target": "shenyu_star", "count": 1 }], "rewards": { "starCoins": 800000, "items": { "divine_crystal": 5 } }, "unlockCondition": { "questId": "7.9" } },
+    "7.11": { "id": "7.11", "chapter": 7, "name": "虚明观测", "description": "前往虚明星确认虚实交界的本源波动", "developmentReserved": true, "objectives": [{ "type": "explore", "target": "xuming_star", "count": 1 }], "rewards": { "starCoins": 900000, "items": { "xuming_stone": 5 } }, "unlockCondition": { "questId": "7.10" } },
 
     "8.1": { "id": "8.1", "chapter": 8, "name": "渡劫准备", "description": "收集渡劫材料", "objectives": [{ "type": "gather", "target": "dujie_material", "count": 10 }], "rewards": { "starCoins": 800000 }, "unlockCondition": { "questId": "7.9" } },
     "8.2": { "id": "8.2", "chapter": 8, "name": "天道之钥", "description": "获取天道之钥", "objectives": [{ "type": "gather", "target": "tiandao_key", "count": 1 }], "rewards": { "starCoins": 1000000 }, "unlockCondition": { "questId": "8.1" } },
@@ -115,12 +117,12 @@
     "10.7": { "id": "10.7", "chapter": 10, "name": "飞升", "description": "使用飞升丹完成飞升", "objectives": [{ "type": "use_item", "target": "ascension_pill", "count": 1 }], "rewards": { "starCoins": 50000000 }, "unlockCondition": { "questId": "10.6" } },
     "10.8": { "id": "10.8", "chapter": 10, "name": "新的旅程", "description": "解锁二周目", "objectives": [{ "type": "cycle", "target": "cycle_2", "count": 1 }], "rewards": { "starCoins": 100000000 }, "unlockCondition": { "questId": "10.7" } },
 
-    "exp_1": { "id": "exp_1", "chapter": 0, "name": "初入星系", "description": "访问起源星探索凡人星系的起点", "objectives": [{ "type": "explore", "target": "origin", "count": 1 }], "rewards": { "starCoins": 200 }, "unlockCondition": {} },
-    "exp_2": { "id": "exp_2", "chapter": 1, "name": "玄铁探秘", "description": "访问玄铁星揭开矿脉之谜", "objectives": [{ "type": "explore", "target": "xuantie", "count": 1 }], "rewards": { "starCoins": 1000 }, "unlockCondition": {} },
-    "exp_3": { "id": "exp_3", "chapter": 2, "name": "灵植初探", "description": "访问灵植星开启灵田系统", "objectives": [{ "type": "explore", "target": "lingzhi", "count": 1 }], "rewards": { "starCoins": 3000 }, "unlockCondition": {} },
-    "exp_4": { "id": "exp_4", "chapter": 3, "name": "幽冥之旅", "description": "访问幽冥星探索阴暗之地", "objectives": [{ "type": "explore", "target": "youming", "count": 1 }], "rewards": { "starCoins": 10000 }, "unlockCondition": {} },
-    "exp_5": { "id": "exp_5", "chapter": 4, "name": "天晶征程", "description": "访问天晶星收集雷髓", "objectives": [{ "type": "explore", "target": "tianjing", "count": 1 }], "rewards": { "starCoins": 50000 }, "unlockCondition": {} },
-    "exp_6": { "id": "exp_6", "chapter": 5, "name": "冰封探索", "description": "访问冰封星挑战极寒环境", "objectives": [{ "type": "explore", "target": "bingfeng", "count": 1 }], "rewards": { "starCoins": 100000 }, "unlockCondition": {} },
-    "exp_7": { "id": "exp_7", "chapter": 6, "name": "混沌危机", "description": "访问混沌星面对终极挑战", "objectives": [{ "type": "explore", "target": "hundun", "count": 1 }], "rewards": { "starCoins": 200000 }, "unlockCondition": {} }
+    "exp_1": { "id": "exp_1", "chapter": 0, "name": "初入星系", "description": "采集铁矿校准起源星系的基础航图", "objectives": [{ "type": "gather", "target": "iron_ore", "count": 5 }], "rewards": { "starCoins": 200 }, "unlockCondition": {} },
+    "exp_2": { "id": "exp_2", "chapter": 1, "name": "玄铁探秘", "description": "收集星尘完成玄铁星域航道扫描", "objectives": [{ "type": "gather", "target": "star_dust", "count": 20 }], "rewards": { "starCoins": 1000 }, "unlockCondition": {} },
+    "exp_3": { "id": "exp_3", "chapter": 2, "name": "灵植初探", "description": "收集木晶解析灵植星域生命信号", "objectives": [{ "type": "gather", "target": "wood_crystal", "count": 20 }], "rewards": { "starCoins": 3000 }, "unlockCondition": {} },
+    "exp_4": { "id": "exp_4", "chapter": 3, "name": "幽冥航标", "description": "收集孢子校准灵修星系的阴性能量航标", "objectives": [{ "type": "gather", "target": "spore", "count": 20 }], "rewards": { "starCoins": 10000 }, "unlockCondition": {} },
+    "exp_5": { "id": "exp_5", "chapter": 4, "name": "天晶征程", "description": "收集幽冥火完成天晶星域雷纹定位", "objectives": [{ "type": "gather", "target": "ghost_fire", "count": 5 }], "rewards": { "starCoins": 50000 }, "unlockCondition": {} },
+    "exp_6": { "id": "exp_6", "chapter": 5, "name": "冰封航线", "description": "收集天晶矿稳定极寒星系跃迁坐标", "objectives": [{ "type": "gather", "target": "sky_crystal", "count": 10 }], "rewards": { "starCoins": 100000 }, "unlockCondition": {} },
+    "exp_7": { "id": "exp_7", "chapter": 6, "name": "混沌危机", "description": "收集玄冰石校准混沌星系空间锚点", "objectives": [{ "type": "gather", "target": "ice_stone", "count": 10 }], "rewards": { "starCoins": 200000 }, "unlockCondition": {} }
   }
 }

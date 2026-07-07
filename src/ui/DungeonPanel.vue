@@ -8,10 +8,13 @@
 import { computed } from 'vue';
 import type { PlayerState, DungeonId } from '../core/GameState';
 import type { DungeonSystem } from '../systems/DungeonSystem';
+import type { EquipmentSystem } from '../systems/EquipmentSystem';
+import { displayValue } from '../utils/ScientificNumber';
 
 const props = defineProps<{
   state: PlayerState;
   dungeonSystem: DungeonSystem;
+  equipmentSystem: EquipmentSystem;
 }>();
 
 const emit = defineEmits<{
@@ -19,6 +22,7 @@ const emit = defineEmits<{
 }>();
 
 const dungeonList = computed(() => props.dungeonSystem.getDungeonList());
+const currentPower = computed(() => props.equipmentSystem.getTotalPower().total);
 
 function handleChallenge(dungeonId: DungeonId) {
   emit('challenge', dungeonId);
@@ -48,13 +52,17 @@ function getDungeonIcon(id: DungeonId): string {
         v-for="dungeon in dungeonList"
         :key="dungeon.id"
         class="dungeon-item"
-        :class="{ locked: !dungeon.available }"
+        :class="{ locked: !dungeon.available, reserved: dungeon.reserved }"
       >
         <div class="dungeon-icon">{{ getDungeonIcon(dungeon.id) }}</div>
         <div class="dungeon-info">
           <div class="dungeon-name">{{ dungeon.name }}</div>
           <div class="dungeon-chances">
-            次数：{{ dungeon.used }} / {{ dungeon.max }}
+            <template v-if="dungeon.reserved">未开放：{{ dungeon.unavailableReason }}</template>
+            <template v-else>次数：{{ dungeon.used }} / {{ dungeon.max }}</template>
+          </div>
+          <div class="dungeon-power">
+            当前战力 {{ displayValue(currentPower) }} / 推荐战力 {{ displayValue(dungeon.recommendedPower) }}
           </div>
         </div>
         <button
@@ -62,7 +70,7 @@ function getDungeonIcon(id: DungeonId): string {
           :disabled="!dungeon.available"
           @click="handleChallenge(dungeon.id)"
         >
-          {{ dungeon.available ? '挑战' : '不可用' }}
+          {{ dungeon.available ? '挑战' : (dungeon.reserved ? '开发预留' : '不可用') }}
         </button>
       </div>
     </div>
@@ -103,6 +111,11 @@ function getDungeonIcon(id: DungeonId): string {
   opacity: 0.5;
 }
 
+.dungeon-item.reserved {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
 .dungeon-icon {
   font-size: 32px;
   min-width: 48px;
@@ -122,6 +135,12 @@ function getDungeonIcon(id: DungeonId): string {
 .dungeon-chances {
   font-size: 13px;
   color: var(--text-dimmer);
+}
+
+.dungeon-power {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--accent-cyan);
 }
 
 .btn-challenge {

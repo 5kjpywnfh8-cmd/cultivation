@@ -269,6 +269,9 @@ export class EventSystem implements GameSystem {
    */
   triggerActiveEvent(eventId: string): { success: boolean; message: string } {
     const event = this.gameEvents.get(eventId);
+    if (event && !event.repeatable && (event.status === 'expired' || event.status === 'completed')) {
+      return { success: false, message: 'Event already ended and cannot be triggered again' };
+    }
     if (!event) return { success: false, message: '事件不存在' };
     if (event.type !== 'active') return { success: false, message: '该事件不能主动触发' };
     if (event.status === 'active') return { success: false, message: '事件已在进行中' };

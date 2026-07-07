@@ -32,11 +32,21 @@ interface CycleConfig {
 /** 周目难度表 */
 const CYCLE_CONFIGS: Record<number, CycleConfig> = {
   1: { monsterHpMul: 1.0, monsterAtkMul: 1.0, monsterDefMul: 1.0, bossHpMul: 1.0, bossAtkMul: 1.0, bossDefMul: 1.0, dropMul: 1.0, starYuanMul: 1.0, resourceMul: 1.0 },
-  2: { monsterHpMul: 2.0, monsterAtkMul: 2.0, monsterDefMul: 2.0, bossHpMul: 3.0, bossAtkMul: 2.5, bossDefMul: 2.5, dropMul: 1.5, starYuanMul: 2.0, resourceMul: 1.5 },
-  3: { monsterHpMul: 4.0, monsterAtkMul: 4.0, monsterDefMul: 4.0, bossHpMul: 6.0, bossAtkMul: 5.0, bossDefMul: 5.0, dropMul: 2.0, starYuanMul: 4.0, resourceMul: 2.0 },
-  4: { monsterHpMul: 8.0, monsterAtkMul: 8.0, monsterDefMul: 8.0, bossHpMul: 12.0, bossAtkMul: 10.0, bossDefMul: 10.0, dropMul: 3.0, starYuanMul: 8.0, resourceMul: 3.0 },
-  5: { monsterHpMul: 12.0, monsterAtkMul: 12.0, monsterDefMul: 12.0, bossHpMul: 18.0, bossAtkMul: 15.0, bossDefMul: 15.0, dropMul: 5.0, starYuanMul: 16.0, resourceMul: 4.0 },
+  2: { monsterHpMul: 2.0, monsterAtkMul: 2.0, monsterDefMul: 2.0, bossHpMul: 3.0, bossAtkMul: 2.5, bossDefMul: 2.5, dropMul: 1.5, starYuanMul: 2.0, resourceMul: 1.2 },
+  3: { monsterHpMul: 4.0, monsterAtkMul: 4.0, monsterDefMul: 4.0, bossHpMul: 6.0, bossAtkMul: 5.0, bossDefMul: 5.0, dropMul: 2.0, starYuanMul: 4.0, resourceMul: 1.5 },
+  4: { monsterHpMul: 8.0, monsterAtkMul: 8.0, monsterDefMul: 8.0, bossHpMul: 12.0, bossAtkMul: 10.0, bossDefMul: 10.0, dropMul: 3.0, starYuanMul: 8.0, resourceMul: 2.0 },
+  5: { monsterHpMul: 12.0, monsterAtkMul: 12.0, monsterDefMul: 12.0, bossHpMul: 18.0, bossAtkMul: 15.0, bossDefMul: 15.0, dropMul: 5.0, starYuanMul: 16.0, resourceMul: 2.0 },
 };
+
+const BASIC_RESERVE_RESOURCE_IDS = new Set([
+  'iron_ore',
+  'copper_ore',
+  'star_dust',
+  'wood_crystal',
+  'spirit_liquid',
+  'refined_iron',
+  'dark_moss',
+]);
 
 export class CycleSystem implements GameSystem {
   readonly name = 'Cycle';
@@ -242,7 +252,11 @@ export class CycleSystem implements GameSystem {
     if (scaleFactor === 1) return;
 
     for (const planet of Object.values(this.state.planets)) {
-      for (const res of Object.values(planet.resourceReserves)) {
+      for (const [resourceId, res] of Object.entries(planet.resourceReserves)) {
+        if (!BASIC_RESERVE_RESOURCE_IDS.has(resourceId)) {
+          res.current = res.max;
+          continue;
+        }
         res.max = Math.round(res.max * scaleFactor);
         res.regenRate = Math.round(res.regenRate * scaleFactor);
         res.current = res.max;

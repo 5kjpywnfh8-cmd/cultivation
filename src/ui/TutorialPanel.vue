@@ -11,6 +11,7 @@
  */
 import { computed, watch, ref, nextTick, onUnmounted } from 'vue';
 import type { TutorialSystem } from '../systems/TutorialSystem';
+import { calculateTutorialBubbleLayout, type TutorialRect } from './tutorialPosition';
 
 const props = defineProps<{
   tutorialSystem: TutorialSystem;
@@ -33,6 +34,9 @@ const bubbleStyle = ref<Record<string, string>>({});
 const hintStyle = ref<Record<string, string>>({});
 const bubbleArrowClass = ref('');
 const isPositioned = ref(false);
+let refineFrame = 0;
+let bubbleResizeObserver: ResizeObserver | null = null;
+let observedBubble: HTMLElement | null = null;
 
 /** 目标元素到面板的映射，用于自动导航 */
 const TARGET_TO_ROUTE: Record<string, string> = {
@@ -42,9 +46,9 @@ const TARGET_TO_ROUTE: Record<string, string> = {
   '.btn-collect': 'planet',
   '.btn-build': 'planet',
   '[data-route="equipment"]': 'equipment',
-  '.craft-section': 'equipment',
-  '.btn-craft': 'equipment',
   '[data-route="enhance"]': 'enhance',
+  '.equipment-forge-section': 'production',
+  '.btn-craft': 'production',
   '.btn-enhance': 'enhance',
   '[data-route="combat"]': 'combat',
   '[data-route="shop"]': 'shop',
@@ -60,8 +64,115 @@ function tryAutoNavigate(target: string) {
   }
 }
 
+function toTutorialRect(rect: DOMRect): TutorialRect {
+  return {
+    left: rect.left,
+    top: rect.top,
+    right: rect.right,
+    bottom: rect.bottom,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+function isVisibleElement(el: Element): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  const rect = el.getBoundingClientRect();
+  const style = window.getComputedStyle(el);
+  return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+}
+
+function getActionableAvoidRect(targetEl: Element): TutorialRect | null {
+  const actionableSelector = [
+    'button',
+    'input',
+    'select',
+    'textarea',
+    'a[href]',
+    '[role="button"]',
+    '.btn',
+    '[class*="btn-"]',
+  ].join(',');
+
+  const actionable = targetEl.matches(actionableSelector)
+    ? targetEl
+    : Array.from(targetEl.querySelectorAll(actionableSelector)).find(isVisibleElement);
+
+  if (!actionable || !isVisibleElement(actionable)) return null;
+  return toTutorialRect(actionable.getBoundingClientRect());
+}
+
+function getBubbleSize() {
+  const bubbleEl = document.querySelector<HTMLElement>('.tutorial-bubble');
+  const rect = bubbleEl?.getBoundingClientRect();
+  return {
+    width: rect?.width ?? 380,
+    height: rect?.height ?? 220,
+  };
+}
+
+function applyBubbleLayout(targetRect: TutorialRect, avoidRect: TutorialRect | null) {
+  const layout = calculateTutorialBubbleLayout({
+    targetRect,
+    avoidRect,
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    bubbleSize: getBubbleSize(),
+  });
+
+  bubbleArrowClass.value = layout.arrowClass;
+  isPositioned.value = true;
+  bubbleStyle.value = {
+    position: 'fixed',
+    left: `${layout.left}px`,
+    top: `${layout.top}px`,
+    width: `${layout.width}px`,
+    maxHeight: `${layout.maxHeight}px`,
+    overflowY: 'auto',
+    zIndex: '1001',
+    '--tutorial-arrow-left': `${layout.arrowLeft}px`,
+  };
+}
+
+function refineBubbleLayout(target: string, remainingFrames = 2) {
+  refineFrame = requestAnimationFrame(() => {
+    const el = document.querySelector(target);
+    if (!el || !currentStep.value || isCompleted.value) {
+      refineFrame = 0;
+      return;
+    }
+
+    applyBubbleLayout(toTutorialRect(el.getBoundingClientRect()), getActionableAvoidRect(el));
+
+    if (remainingFrames > 0) {
+      refineBubbleLayout(target, remainingFrames - 1);
+    } else {
+      refineFrame = 0;
+    }
+  });
+}
+
+function observeBubbleSize() {
+  if (typeof ResizeObserver === 'undefined') return;
+
+  const bubbleEl = document.querySelector<HTMLElement>('.tutorial-bubble');
+  if (!bubbleEl || observedBubble === bubbleEl) return;
+
+  bubbleResizeObserver?.disconnect();
+  observedBubble = bubbleEl;
+  bubbleResizeObserver = new ResizeObserver(() => {
+    if (!currentStep.value || isCompleted.value) return;
+    refineBubbleLayout(currentStep.value.target, 1);
+  });
+  bubbleResizeObserver.observe(bubbleEl);
+}
+
 /** 计算高亮和气泡位置 */
 function updatePositions() {
+  if (refineFrame) {
+    cancelAnimationFrame(refineFrame);
+    refineFrame = 0;
+  }
+
   if (!currentStep.value || isCompleted.value) {
     highlightStyle.value = { display: 'none' };
     hintStyle.value = { display: 'none' };
@@ -87,13 +198,14 @@ function updatePositions() {
       return;
     }
 
-    // 确保目标元素在可视区域内
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    // 先同步滚动再测量，避免平滑滚动过程中的旧坐标遮挡目标操作。
+    el.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
 
     const rect = el.getBoundingClientRect();
     const gap = 4;
-    const bubbleHeight = 220;
     const padding = 12;
+    const targetRect = toTutorialRect(rect);
+    const avoidRect = getActionableAvoidRect(el);
 
     // 高亮框 + 遮罩层（脉冲发光动画）
     highlightStyle.value = {
@@ -111,38 +223,9 @@ function updatePositions() {
       animation: 'highlight-pulse 1.8s ease-in-out infinite',
     };
 
-    // 智能定位气泡
-    const viewportH = window.innerHeight;
-    const spaceBelow = viewportH - rect.bottom - padding;
-    const spaceAbove = rect.top - padding;
-
-    let bubbleTop: number;
-    let arrowClass: string;
-
-    if (spaceBelow >= bubbleHeight) {
-      bubbleTop = rect.bottom + padding + 10;
-      arrowClass = 'arrow-top';
-    } else if (spaceAbove >= bubbleHeight) {
-      bubbleTop = rect.top - bubbleHeight - padding - 10;
-      arrowClass = 'arrow-bottom';
-    } else {
-      bubbleTop = Math.max(padding, viewportH / 2 - bubbleHeight / 2);
-      arrowClass = '';
-    }
-
-    const bubbleWidth = 380;
-    let bubbleLeft = rect.left + rect.width / 2 - bubbleWidth / 2;
-    bubbleLeft = Math.max(padding, Math.min(bubbleLeft, window.innerWidth - bubbleWidth - padding));
-
-    bubbleArrowClass.value = arrowClass;
-    isPositioned.value = true;
-    bubbleStyle.value = {
-      position: 'fixed',
-      left: `${bubbleLeft}px`,
-      top: `${bubbleTop}px`,
-      width: `${bubbleWidth}px`,
-      zIndex: '1001',
-    };
+    applyBubbleLayout(targetRect, avoidRect);
+    observeBubbleSize();
+    refineBubbleLayout(target);
 
     // 半透明提示框定位（紧贴高亮区域下方）
     if (currentStep.value?.hint) {
@@ -176,6 +259,10 @@ function handleResize() {
 }
 window.addEventListener('resize', handleResize);
 onUnmounted(() => {
+  if (refineFrame) {
+    cancelAnimationFrame(refineFrame);
+  }
+  bubbleResizeObserver?.disconnect();
   window.removeEventListener('resize', handleResize);
 });
 
@@ -241,8 +328,8 @@ function isStepDone(index: number): boolean {
       <div class="tutorial-progress">
         <div class="progress-bar">
           <div class="progress-fill" :style="{ width: progress + '%' }"></div>
+          <span class="progress-text">{{ progress }}%</span>
         </div>
-        <span class="progress-text">{{ progress }}%</span>
       </div>
 
       <div class="tutorial-content">
@@ -306,7 +393,7 @@ function isStepDone(index: number): boolean {
   content: '';
   position: absolute;
   top: -10px;
-  left: 24px;
+  left: calc(var(--tutorial-arrow-left, 34px) - 10px);
   width: 0;
   height: 0;
   border-left: 10px solid transparent;
@@ -318,7 +405,7 @@ function isStepDone(index: number): boolean {
   content: '';
   position: absolute;
   top: -7px;
-  left: 27px;
+  left: calc(var(--tutorial-arrow-left, 34px) - 7px);
   width: 0;
   height: 0;
   border-left: 7px solid transparent;
@@ -330,7 +417,7 @@ function isStepDone(index: number): boolean {
   content: '';
   position: absolute;
   bottom: -10px;
-  left: 24px;
+  left: calc(var(--tutorial-arrow-left, 34px) - 10px);
   width: 0;
   height: 0;
   border-left: 10px solid transparent;
@@ -342,7 +429,7 @@ function isStepDone(index: number): boolean {
   content: '';
   position: absolute;
   bottom: -7px;
-  left: 27px;
+  left: calc(var(--tutorial-arrow-left, 34px) - 7px);
   width: 0;
   height: 0;
   border-left: 7px solid transparent;
@@ -411,32 +498,40 @@ function isStepDone(index: number): boolean {
 }
 
 .tutorial-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm, 8px);
   margin-bottom: var(--space-md, 12px);
 }
 
-.progress-bar {
-  flex: 1;
-  height: 6px;
+.tutorial-progress .progress-bar {
+  position: relative;
+  width: 100%;
+  min-height: 18px;
   background: var(--border-default, #3a3a5c);
-  border-radius: 3px;
+  border-radius: 999px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
   background: var(--accent-primary, #64ffda);
-  border-radius: 3px;
+  border-radius: inherit;
   transition: width 0.3s;
 }
 
-.progress-text {
-  font-size: var(--font-sm, 12px);
-  color: var(--text-secondary, #9a9ab0);
-  min-width: 36px;
-  text-align: right;
+.tutorial-progress .progress-text {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-primary, #ecf0f1);
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
 }
 
 .tutorial-content {

@@ -12,6 +12,10 @@ const props = defineProps<{
   state: PlayerState;
 }>();
 
+const emit = defineEmits<{
+  clearDrops: [];
+}>();
+
 /** 品质→颜色映射 */
 const QUALITY_COLORS: Record<string, string> = {
   common: '#d0d0d0', fine: '#4ade80', rare: '#60a5fa',
@@ -70,8 +74,7 @@ function recordToHistory() {
 function collectAll() {
   if (currentDrops.value.length === 0) return;
   recordToHistory();
-  // 清除当前掉落显示（物品已加入背包）
-  props.state.combat.lastDropItems = [];
+  emit('clearDrops');
 }
 
 /** 格式化时间 */

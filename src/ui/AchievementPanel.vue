@@ -79,14 +79,23 @@
       <h4>称号</h4>
       <div class="title-list">
         <div
-          v-for="title in titles"
+          v-for="title in visibleTitles"
           :key="title.config.id"
           class="title-item"
-          :class="{ unlocked: title.unlocked, equipped: title.equipped }"
+          :class="{ unlocked: title.unlocked, equipped: title.equipped, legacy: title.config.legacy }"
         >
-          <span class="title-name">{{ title.config.name }}</span>
-          <span v-if="title.unlocked && !title.equipped" class="equip-btn" @click="$emit('equipTitle', title.config.id)">装备</span>
-          <span v-if="title.equipped" class="equipped-badge">已装备</span>
+          <div class="title-header">
+            <span class="title-name">{{ title.config.name }}</span>
+            <span v-if="title.config.legacy" class="legacy-badge">历史</span>
+            <span v-if="title.unlocked && !title.equipped" class="equip-btn" @click="$emit('equipTitle', title.config.id)">装备</span>
+            <span v-if="title.equipped" class="equipped-badge">已装备</span>
+          </div>
+          <div class="title-desc">{{ title.config.description }}</div>
+          <div class="title-meta">
+            <span>{{ getTitleConditionText(title) }}</span>
+            <span>{{ getTitleProgressText(title) }}</span>
+          </div>
+          <div class="title-bonus">{{ getTitleBonusText(title) }}</div>
         </div>
       </div>
     </div>
@@ -95,6 +104,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { displayValue } from '../utils/ScientificNumber';
 
 interface Achievement {
   config: {
@@ -103,6 +113,8 @@ interface Achievement {
     description: string;
     icon: string;
     category: string;
+    planet?: string;
+    planetId?: string;
     thresholds: [number, number, number];
     rewardPerStage: number;
   };
@@ -116,6 +128,15 @@ interface Title {
     id: string;
     name: string;
     description: string;
+    requiredAchievements?: string[];
+    requiredAchievementGroup?: {
+      type: 'planet' | 'category' | 'all';
+      planet?: string;
+      planetId?: string;
+      category?: string;
+    };
+    bonus: Record<string, number>;
+    legacy?: boolean;
   };
   unlocked: boolean;
   equipped: boolean;
@@ -162,6 +183,8 @@ const filteredAchievements = computed(() => {
   return props.achievements.filter(a => a.config.category === currentCategory.value);
 });
 
+const visibleTitles = computed(() => props.titles.filter(title => !title.config.legacy || title.unlocked));
+
 /** 阶段名称 */
 const STAGE_NAMES = ['铜', '银', '金'] as const;
 
@@ -184,11 +207,103 @@ function getStagePct(achievement: Achievement): number {
 function getStageProgressText(achievement: Achievement): string {
   const { thresholds } = achievement.config;
   const { stage, progress } = achievement;
-  if (stage >= 3) return `${progress}/${thresholds[2]}`;
+  if (stage >= 3) return `${formatProgressValue(thresholds[2])}/${formatProgressValue(thresholds[2])}`;
   const safeIdx = Math.min(stage, 2) as 0 | 1 | 2;
   const target = thresholds[safeIdx];
   const stageName = STAGE_NAMES[safeIdx];
-  return `${progress}/${target}（${stageName}）`;
+  return `${formatProgressValue(progress)}/${formatProgressValue(target)}（${stageName}）`;
+}
+
+function formatProgressValue(value: number): string {
+  return displayValue(value, 0);
+}
+
+function getTitleConditionText(title: Title): string {
+  const group = title.config.requiredAchievementGroup;
+  if (group?.type === 'planet') return `条件：完成${getPlanetName(group.planetId ?? group.planet)}全部成就`;
+  if (group?.type === 'category') return `条件：完成全部${getCategoryName(group.category)}成就`;
+  if (group?.type === 'all') return '条件：完成全部成就';
+
+  const required = title.config.requiredAchievements ?? [];
+  if (required.length > 0) return `条件：完成指定成就 ${required.length} 个`;
+  return title.config.legacy ? '条件：历史兼容称号' : '条件：未配置';
+}
+
+function getTitleProgressText(title: Title): string {
+  if (title.unlocked) return '已解锁';
+
+  const requiredAchievements = title.config.requiredAchievements ?? [];
+  const group = title.config.requiredAchievementGroup;
+  let related: Achievement[] = [];
+
+  if (group?.type === 'planet') {
+    const planetId = group.planetId ?? group.planet;
+    related = props.achievements.filter(a => (a.config.planetId ?? a.config.planet) === planetId);
+  } else if (group?.type === 'category') {
+    related = props.achievements.filter(a => a.config.category === group.category);
+  } else if (group?.type === 'all') {
+    related = props.achievements;
+  } else if (requiredAchievements.length > 0) {
+    const requiredSet = new Set(requiredAchievements);
+    related = props.achievements.filter(a => requiredSet.has(a.config.id));
+  }
+
+  if (related.length === 0) return '进度：0/0';
+  const completed = related.filter(a => a.completed).length;
+  return `进度：${completed}/${related.length}`;
+}
+
+function getTitleBonusText(title: Title): string {
+  const entries = Object.entries(title.config.bonus ?? {});
+  if (entries.length === 0) return '加成：无';
+  return `加成：${entries.map(([key, value]) => `${getBonusName(key)} +${Math.round(value * 100)}%`).join('、')}`;
+}
+
+function getCategoryName(category?: string): string {
+  const match = categories.find(c => c.id === category);
+  return match?.name ?? category ?? '';
+}
+
+function getPlanetName(planetId?: string): string {
+  const names: Record<string, string> = {
+    origin: '起源星',
+    xuantie: '玄铁星',
+    lingzhi: '灵植星',
+    youming: '幽冥星',
+    tianjing: '天晶星',
+    huoshan: '火山星',
+    bingfeng: '冰封星',
+    hundun: '混沌星',
+    fukong: '浮空星',
+    shenyuan: '深渊星',
+    shenyu: '神域星',
+    xuming: '虚明星',
+  };
+  return planetId ? names[planetId] ?? planetId : '';
+}
+
+function getBonusName(key: string): string {
+  const names: Record<string, string> = {
+    planetGather_xuantie: '玄铁星采集',
+    planetGather_lingzhi: '灵植星采集',
+    planetGather_youming: '幽冥星采集',
+    planetGather_tianjing: '天晶星采集',
+    planetGather_huoshan: '火山星采集',
+    planetGather_bingfeng: '冰封星采集',
+    planetGather_hundun: '混沌星采集',
+    planetGather_fukong: '浮空星采集',
+    planetGather_shenyuan: '深渊星采集',
+    planetGather_shenyu: '神域星采集',
+    planetGather_xuming: '虚明星采集',
+    planetGather_all: '全星球采集',
+    allStatsPct: '全属性',
+    attackPct: '攻击',
+    defensePct: '防御',
+    hpPct: '生命',
+    gatherSpeed: '采集速度',
+    starYuanGain: '星元获取',
+  };
+  return names[key] ?? key;
 }
 </script>
 
@@ -315,6 +430,7 @@ function getStageProgressText(achievement: Achievement): string {
 
 .achievement-info {
   flex: 1;
+  min-width: 0;
 }
 
 .achievement-name {
@@ -335,6 +451,7 @@ function getStageProgressText(achievement: Achievement): string {
   border-radius: 2px;
   margin-top: 4px;
   overflow: hidden;
+  width: 100%;
 }
 
 .progress-fill {
@@ -344,10 +461,18 @@ function getStageProgressText(achievement: Achievement): string {
 }
 
 .progress-text {
+  position: static;
+  inset: auto;
+  transform: none;
   font-size: 10px;
   color: var(--text-dimmest);
   margin-top: 2px;
   display: block;
+  line-height: 1.4;
+  text-align: right;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .reward-badge {
@@ -366,17 +491,43 @@ function getStageProgressText(achievement: Achievement): string {
 }
 
 .title-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 6px;
 }
 
 .title-item {
-  padding: 4px 8px;
+  padding: 8px;
   background: var(--bg-card);
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   font-size: 12px;
+}
+
+.title-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.title-name {
+  flex: 1;
+  color: var(--text-highlight);
+  font-weight: bold;
+}
+
+.title-desc,
+.title-meta,
+.title-bonus {
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.title-meta {
+  display: flex;
+  flex-direction: column;
 }
 
 .title-item.unlocked {
@@ -390,15 +541,24 @@ function getStageProgressText(achievement: Achievement): string {
 }
 
 .equip-btn {
-  margin-left: 6px;
   color: var(--color-gold);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .equipped-badge {
-  margin-left: 6px;
   color: var(--color-success-light);
   font-size: 10px;
+  white-space: nowrap;
+}
+
+.legacy-badge {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg-warning-deep);
+  color: var(--color-gold);
+  font-size: 10px;
+  white-space: nowrap;
 }
 
 .empty-state {

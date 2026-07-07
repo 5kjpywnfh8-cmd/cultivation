@@ -78,6 +78,101 @@
       "repairCost": { "wood_crystal": 8, "spirit_liquid": 4 },
       "storageCapacity": 1800
     },
+    "extractor": {
+      "id": "extractor",
+      "name": "萃取机",
+      "icon": "⚗",
+      "description": "萃取强化材料",
+      "buildOn": ["empty"],
+      "cost": { "iron_ore": 25, "star_dust": 20 },
+      "hp": 500,
+      "baseEfficiency": 0.5,
+      "output": "auto_extract",
+      "upgradeCost": {
+        "2": { "iron_ore": 50, "star_dust": 40, "starCoins": 1000 },
+        "3": { "iron_ore": 100, "star_dust": 80, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 0.75, "3": 1.0 },
+      "specialEffect3": "萃取时15%概率额外产出强化材料",
+      "repairCost": { "iron_ore": 10, "star_dust": 5 },
+      "storageCapacity": 1800
+    },
+    "alchemy_furnace": {
+      "id": "alchemy_furnace",
+      "name": "炼丹炉",
+      "icon": "🧪",
+      "description": "炼制丹药",
+      "buildOn": ["empty"],
+      "cost": { "wood_crystal": 20, "spirit_liquid": 15 },
+      "hp": 500,
+      "baseEfficiency": 0.5,
+      "output": "auto_alchemy",
+      "upgradeCost": {
+        "2": { "wood_crystal": 40, "spirit_liquid": 30, "starCoins": 1000 },
+        "3": { "wood_crystal": 80, "spirit_liquid": 60, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 0.75, "3": 1.0 },
+      "specialEffect3": "炼丹时15%概率额外产出丹药",
+      "repairCost": { "wood_crystal": 10, "spirit_liquid": 5 },
+      "storageCapacity": 1800
+    },
+    "refining_station": {
+      "id": "refining_station",
+      "name": "精炼台",
+      "icon": "💎",
+      "description": "精炼高级材料",
+      "buildOn": ["empty"],
+      "cost": { "alloy_ingot": 10, "sky_crystal": 5 },
+      "hp": 600,
+      "baseEfficiency": 0.5,
+      "output": "auto_refine",
+      "upgradeCost": {
+        "2": { "alloy_ingot": 20, "sky_crystal": 10, "starCoins": 1000 },
+        "3": { "alloy_ingot": 40, "sky_crystal": 20, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 0.75, "3": 1.0 },
+      "specialEffect3": "精炼时15%概率额外产出高级材料",
+      "repairCost": { "alloy_ingot": 5, "sky_crystal": 2 },
+      "storageCapacity": 1800
+    },
+    "forging_station": {
+      "id": "forging_station",
+      "name": "锻造台",
+      "icon": "⚒",
+      "description": "锻造装备核心",
+      "buildOn": ["empty"],
+      "cost": { "alloy_ingot": 15, "refined_iron": 10 },
+      "hp": 600,
+      "baseEfficiency": 0.5,
+      "output": "auto_forge",
+      "upgradeCost": {
+        "2": { "alloy_ingot": 30, "refined_iron": 20, "starCoins": 1000 },
+        "3": { "alloy_ingot": 60, "refined_iron": 40, "starCoins": 5000 }
+      },
+      "upgradeEfficiency": { "2": 0.75, "3": 1.0 },
+      "specialEffect3": "锻造时15%概率额外产出装备核心",
+      "repairCost": { "alloy_ingot": 8, "refined_iron": 5 },
+      "storageCapacity": 1800
+    },
+    "research_bench": {
+      "id": "research_bench",
+      "name": "研究台",
+      "icon": "🔬",
+      "description": "制造灵晶并打开科技树",
+      "buildOn": ["empty"],
+      "cost": { "iron_ore": 20, "copper_ore": 15, "wood_crystal": 10 },
+      "hp": 400,
+      "baseEfficiency": 0,
+      "output": "research_crystals",
+      "upgradeCost": {
+        "2": { "iron_ore": 40, "copper_ore": 30, "starCoins": 2000 },
+        "3": { "iron_ore": 80, "copper_ore": 60, "starCoins": 8000 }
+      },
+      "upgradeEfficiency": { "2": 1.3, "3": 1.6 },
+      "specialEffect3": "灵晶制造速度额外+30%",
+      "repairCost": { "iron_ore": 6, "copper_ore": 4, "wood_crystal": 3 },
+      "storageCapacity": 0
+    },
     "teleport_pad": {
       "id": "teleport_pad",
       "name": "传送阵",

@@ -3,7 +3,7 @@
  *
  * 职责：
  * - 词条槽由装备品质决定（白1/绿2/蓝3/紫4/橙红金5）
- * - 5个词条槽（槽1-3主词条/槽4副词条/槽5特殊词条）
+ * - 词条槽由品质决定（槽1-3主词条/槽4副词条/槽5特殊词条）
  * - 词条池抽取、重铸、品质影响
  *
  * 设计参考：04-装备系统.md 词条部分
@@ -39,16 +39,16 @@ const AFFIX_POOL: AffixPoolEntry[] = [
   { type: 'dropRate',     minValue: 0.05, maxValue: 0.15, weight: 5, group: 'utility' },
 ];
 
-/** 特殊词条配置 */
-const SPECIAL_AFFIX_POOL: { type: AffixType; positive: number; negative: number }[] = [
-  { type: 'berserkerRage', positive: 0.30, negative: -0.10 },  // 攻击+30%，防御-10%
-  { type: 'ironWall',      positive: 0.25, negative: -0.15 },  // 防御+25%，攻击-15%
-  { type: 'lifeDrain',     positive: 0.10, negative: -0.05 },  // 吸血10%，最大生命-5%
-  { type: 'critMaster',    positive: 0.15, negative: -0.10 },  // 暴击率+15%，暴击伤害-10%
-  { type: 'gatherMaster',  positive: 0.30, negative: -0.10 },  // 采集+30%，生产-10%
-  { type: 'prodMaster',    positive: 0.25, negative: -0.10 },  // 生产+25%，采集-10%
-  { type: 'luckyStar',     positive: 0.20, negative: -0.15 },  // 掉率+20%，攻击-15%
-  { type: 'endlessPower',  positive: 0.20, negative: -0.10 },  // 全属性+20%，星元获取-10%
+/** 特殊词条配置：正式设计只生成正面效果 */
+const SPECIAL_AFFIX_POOL: { type: AffixType; positive: number }[] = [
+  { type: 'berserkerRage', positive: 0.30 },
+  { type: 'ironWall',      positive: 0.25 },
+  { type: 'lifeDrain',     positive: 0.10 },
+  { type: 'critMaster',    positive: 0.15 },
+  { type: 'gatherMaster',  positive: 0.30 },
+  { type: 'prodMaster',    positive: 0.25 },
+  { type: 'luckyStar',     positive: 0.20 },
+  { type: 'endlessPower',  positive: 0.20 },
 ];
 
 /** 品质对词条数值的影响 */
@@ -262,14 +262,14 @@ export class AffixSystem implements GameSystem {
         case 'prodSpeed': bonus.prodSpeed += affix.value * sign; break;
         case 'dropRate': bonus.dropRate += affix.value * sign; break;
         // 特殊词条处理（按设计文档映射）
-        case 'berserkerRage': bonus.atkPct += affix.value * sign; bonus.defPct -= 0.10 * sign; break;
-        case 'ironWall': bonus.defPct += affix.value * sign; bonus.atkPct -= 0.10 * sign; break;
-        case 'lifeDrain': bonus.dmgReduction += affix.value * sign; bonus.dmgTakenIncrease += 0.05 * sign; break;
-        case 'critMaster': bonus.critRate += affix.value * sign; bonus.critDmg -= 0.10 * sign; break;
-        case 'gatherMaster': bonus.gatherSpeed += affix.value * sign; bonus.atkPct -= 0.05 * sign; break;
-        case 'prodMaster': bonus.prodSpeed += affix.value * sign; bonus.defPct -= 0.05 * sign; break;
-        case 'luckyStar': bonus.dropRate += affix.value * sign; bonus.atkPct -= 0.03 * sign; bonus.defPct -= 0.03 * sign; bonus.hpPct -= 0.03 * sign; break;
-        case 'endlessPower': bonus.atkPct += affix.value * sign; bonus.defPct += affix.value * sign; bonus.hpPct += affix.value * sign; bonus.dmgTakenIncrease += 0.08 * sign; break;
+        case 'berserkerRage': bonus.atkPct += affix.value * sign; break;
+        case 'ironWall': bonus.defPct += affix.value * sign; break;
+        case 'lifeDrain': bonus.dmgReduction += affix.value * sign; break;
+        case 'critMaster': bonus.critRate += affix.value * sign; break;
+        case 'gatherMaster': bonus.gatherSpeed += affix.value * sign; break;
+        case 'prodMaster': bonus.prodSpeed += affix.value * sign; break;
+        case 'luckyStar': bonus.dropRate += affix.value * sign; break;
+        case 'endlessPower': bonus.atkPct += affix.value * sign; bonus.defPct += affix.value * sign; bonus.hpPct += affix.value * sign; break;
       }
     }
 

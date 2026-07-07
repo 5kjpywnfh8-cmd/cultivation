@@ -5,7 +5,7 @@
  * - save(state): 序列化为 JSON 写入 localStorage
  * - load(): 读取 JSON 反序列化，校验版本并执行迁移
  * - 自动存档：每30秒 + 页面关闭前
- * - 离线收益结算：战斗/采集/生产/灵田 四档系数
+ * - 离线收益结算：自动战斗/自动采集/建筑生产/灵田/星元分档系数
  * - 离线自动探索：随机星球发现
  * - 存档导入/导出
  *
@@ -14,11 +14,13 @@
 
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
-import type { PlayerState } from '../core/GameState';
+import type { OfflineRewardBreakdown, PlayerState } from '../core/GameState';
 import { createNewPlayerState } from '../core/GameState';
 import type { ResourceSystem } from './ResourceSystem';
 import type { FarmSystem } from './FarmSystem';
 import type { RandomPlanetSystem } from './RandomPlanetSystem';
+import type { Building, BuildingType, MapTile } from './MapSystem';
+import { addCappedStarYuan, getRemainingStarYuanRoom } from '../utils/realmProgress';
 
 const SAVE_KEY = 'xingyan_xiantu_save';
 const BACKUP_PREFIX = 'xingyan_backup_';
@@ -38,10 +40,71 @@ function crc32(str: string): string {
 }
 
 /** 离线收益分类系数（设计文档 01-游戏核心设计.md §6 离线收益公式） */
-const COMBAT_OFFLINE_COEFF = 0.2;      // 自动战斗：20%
-const PRODUCTION_OFFLINE_COEFF = 0.5;  // 建筑生产：50%
-const FARM_OFFLINE_COEFF = 1.0;        // 灵田：100%
-const STAR_YUAN_OFFLINE_COEFF = 0.3;   // 星元获取：30%
+const OFFLINE_REWARD_RATES = {
+  autoCombat: 0.2,
+  autoCollect: 0.5,
+  buildingProduction: 0.5,
+  farm: 1.0,
+  starYuan: 0.3,
+} as const;
+
+interface OfflineBuildingProductionConfig {
+  productionPerMin: Record<string, number>;
+  consumePerMin: Record<string, number>;
+}
+
+const OFFLINE_BUILDING_PRODUCTION_CONFIGS: Partial<Record<BuildingType, OfflineBuildingProductionConfig>> = {
+  miner: { productionPerMin: { iron_ore: 180, copper_ore: 90 }, consumePerMin: {} },
+  farm_building: { productionPerMin: { herb: 2, spirit_liquid: 1 }, consumePerMin: {} },
+  smelter: { productionPerMin: { alloy_ingot: 1 }, consumePerMin: { iron_ore: 3, copper_ore: 2 } },
+  distiller: { productionPerMin: { essence: 1 }, consumePerMin: { spirit_liquid: 5 } },
+  extractor: { productionPerMin: { enhancement_stone: 0.5 }, consumePerMin: { essence: 2, dark_moss: 2 } },
+  alchemy_furnace: { productionPerMin: { life_pill: 0.5 }, consumePerMin: { herb: 3, spirit_liquid: 2 } },
+  refining_station: { productionPerMin: { refined_alloy: 0.3 }, consumePerMin: { alloy_ingot: 1, sky_crystal: 0.5 } },
+  forging_station: { productionPerMin: { equipment_core: 0.2 }, consumePerMin: { refined_alloy: 0.5, refined_iron: 1 } },
+};
+
+const OFFLINE_MINER_FALLBACK_PRODUCTION_PER_MIN = 90;
+const OFFLINE_MINER_PRODUCTION_PER_MIN: Record<string, number> = {
+  iron_ore: 180,
+  copper_ore: 90,
+  star_dust: 90,
+  refined_iron: 90,
+  spore: 90,
+  soul_stone: 90,
+  sky_crystal: 90,
+  thunder_marrow: 90,
+  chaos_stone: 90,
+  fire_crystal: 90,
+  ice_stone: 90,
+  wind_stone: 90,
+  abyss_stone: 90,
+  divine_crystal: 90,
+  sacred_essence: 90,
+  xuming_stone: 90,
+  origin_power: 90,
+  xuming_light: 90,
+};
+
+const OFFLINE_ADJACENCY_RULES: Array<{ pair: [BuildingType, BuildingType]; multiplier: number }> = [
+  { pair: ['miner', 'smelter'], multiplier: 1.2 },
+  { pair: ['farm_building', 'distiller'], multiplier: 1.2 },
+  { pair: ['smelter', 'defense_tower'], multiplier: 1.2 },
+  { pair: ['distiller', 'farm_building'], multiplier: 1.2 },
+  { pair: ['miner', 'miner'], multiplier: 1.15 },
+  { pair: ['farm_building', 'farm_building'], multiplier: 1.15 },
+  { pair: ['smelter', 'smelter'], multiplier: 1.15 },
+  { pair: ['distiller', 'distiller'], multiplier: 1.15 },
+  { pair: ['miner', 'defense_tower'], multiplier: 1.2 },
+  { pair: ['farm_building', 'defense_tower'], multiplier: 1.2 },
+  { pair: ['extractor', 'smelter'], multiplier: 1.2 },
+  { pair: ['alchemy_furnace', 'distiller'], multiplier: 1.2 },
+  { pair: ['refining_station', 'forging_station'], multiplier: 1.2 },
+  { pair: ['warehouse', 'miner'], multiplier: 1.1 },
+  { pair: ['warehouse', 'farm_building'], multiplier: 1.1 },
+  { pair: ['warehouse', 'smelter'], multiplier: 1.1 },
+  { pair: ['warehouse', 'distiller'], multiplier: 1.1 },
+];
 
 /** 资源 ID → 中文名映射（离线收益物品创建用） */
 const RESOURCE_NAME_MAP: Record<string, string> = {
@@ -86,6 +149,7 @@ export class SaveSystem implements GameSystem {
   private resourceSystem?: ResourceSystem;
   private farmSystem?: FarmSystem;
   private randomPlanetSystem?: RandomPlanetSystem;
+  private beforeSaveHook?: () => void;
 
   constructor(
     state: PlayerState,
@@ -106,12 +170,21 @@ export class SaveSystem implements GameSystem {
     this.randomPlanetSystem = system;
   }
 
+  /**
+   * 注册统一保存前同步钩子。
+   *
+   * App 层用它接入 GameLoop.notifyBeforeSave()，确保所有保存入口都先同步各系统状态。
+   */
+  setBeforeSaveHook(hook: () => void): void {
+    this.beforeSaveHook = hook;
+  }
+
   update(_dt: number): void {}
 
   /**
    * 计算离线收益
    *
-   * 公式：收益 = 基础速率 × 离线系数 × 蓝图倍率 × 周目倍率 × min(离线时长, 境界上限)
+   * 公式：收益 = 基础速率 × 来源分档系数 × 后置缩放 × 周目倍率 × min(离线时长, 境界上限)
    *
    * 离线系数（设计文档 01-游戏核心设计.md §6）：
    * - 自动战斗（星币）: 20%
@@ -120,7 +193,7 @@ export class SaveSystem implements GameSystem {
    * - 灵田: 100%
    * - 星元获取: 30%
    *
-   * 蓝图倍率：offlineConfig.offlineMultiplier（默认 0.5，蓝图可升级至 1.0）
+   * 后置缩放：offlineConfig.offlineMultiplier（默认 1.0；旧档可保留 0.5 作为兼容缩放）
    * 周目倍率：cycle.dropMultiplier（星币）/ cycle.starYuanMultiplier（星元）
    */
   calculateOfflineRewards(): {
@@ -131,11 +204,16 @@ export class SaveSystem implements GameSystem {
     resources: Record<string, number>;
     farmHarvests: Record<string, number>;
     breakdown: {
+      coefficients: OfflineRewardBreakdown['coefficients'];
+      rewardScale: number;
       combatStarCoins: number;
       gatherResources: Record<string, number>;
+      buildingProductionItems: Record<string, number>;
       productionItems: Record<string, number>;
+      legacyProductionItems: Record<string, number>;
       farmItems: Record<string, number>;
       realmStarYuan: number;
+      consumedMaterials: Record<string, number>;
     };
     offlineDiscoveries?: number;
   } | null {
@@ -153,9 +231,10 @@ export class SaveSystem implements GameSystem {
     const maxMinutes = Math.floor(this.state.offlineConfig.maxOfflineSeconds / 60);
     const cappedMinutes = Math.min(rawOfflineMinutes, maxMinutes);
     const cappedSeconds = cappedMinutes * 60;
+    const offlineWindowEnd = lastOnline + cappedSeconds * 1000;
 
-    // 蓝图离线倍率（默认 0.5，蓝图可升级至 1.0）
-    const blueprintMultiplier = this.state.offlineConfig.offlineMultiplier;
+    // 后置缩放：不能替代各来源分档系数
+    const rewardScale = this.getOfflineRewardScale();
 
     // 周目倍率
     const dropMultiplier = this.state.cycle.dropMultiplier;
@@ -164,50 +243,32 @@ export class SaveSystem implements GameSystem {
     // ========== 1. 战斗星币收益（离线系数 20%）==========
     const baseStarCoinsPerMin = 50 + this.state.realm.level * 30;
     const combatStarCoins = Math.floor(
-      baseStarCoinsPerMin * cappedMinutes * COMBAT_OFFLINE_COEFF * blueprintMultiplier * dropMultiplier,
+      baseStarCoinsPerMin * cappedMinutes * OFFLINE_REWARD_RATES.autoCombat * rewardScale * dropMultiplier,
     );
 
     // ========== 2. 星元收益（离线系数 30%）==========
     const baseStarYuanPerMin = 10 + this.state.realm.level * 5;
-    const realmStarYuan = Math.floor(
-      baseStarYuanPerMin * cappedMinutes * STAR_YUAN_OFFLINE_COEFF * blueprintMultiplier * starYuanMultiplier,
+    const rawRealmStarYuan = Math.floor(
+      baseStarYuanPerMin * cappedMinutes * OFFLINE_REWARD_RATES.starYuan * rewardScale * starYuanMultiplier,
     );
+    const realmStarYuan = Math.min(rawRealmStarYuan, getRemainingStarYuanRoom(this.state.realm));
 
     // ========== 3. 资源采集收益（由 ResourceSystem 计算，其内部已应用离线系数 50%）==========
     const gatherResources: Record<string, number> = this.resourceSystem
-      ? this.resourceSystem.calculateOfflineEarnings(cappedSeconds)
+      ? this.resourceSystem.calculateOfflineEarnings(cappedSeconds, rewardScale)
       : {};
 
-    // ========== 4. 生产队列离线完成（离线系数 50%）==========
-    const productionItems: Record<string, number> = {};
+    // ========== 4. 地图建筑生产离线收益（离线系数 50%，不应用特殊天气加成）==========
+    let buildingProductionItems: Record<string, number> = {};
+    let consumedMaterials: Record<string, number> = {};
+    let legacyProductionItems: Record<string, number> = {};
     if (this.state.offlineConfig.autoProduce) {
-      for (const device of Object.values(this.state.devices)) {
-        if (device.level === 0) continue;
-
-        const completedIndices: number[] = [];
-        for (let i = 0; i < device.queue.length; i++) {
-          const item = device.queue[i];
-          if (item && item.finishAt <= now) {
-            const amount = Math.floor(
-              item.quantity * PRODUCTION_OFFLINE_COEFF * blueprintMultiplier,
-            );
-            if (amount > 0) {
-              productionItems[item.outputName] =
-                (productionItems[item.outputName] ?? 0) + amount;
-            }
-            completedIndices.push(i);
-          }
-        }
-
-        // 从队列中移除已完成的项（倒序删除避免索引错乱）
-        for (let i = completedIndices.length - 1; i >= 0; i--) {
-          const idx = completedIndices[i];
-          if (idx !== undefined) {
-            device.queue.splice(idx, 1);
-          }
-        }
-      }
+      const buildingProduction = this.calculateOfflineBuildingProduction(cappedMinutes, rewardScale, now);
+      buildingProductionItems = buildingProduction.items;
+      consumedMaterials = buildingProduction.consumedMaterials;
+      legacyProductionItems = this.calculateLegacyDeviceOfflineProduction(now, rewardScale);
     }
+    const productionItems = this.mergeRecords(buildingProductionItems, legacyProductionItems);
 
     // ========== 5. 灵田离线收获（离线系数 100%）==========
     const farmItems: Record<string, number> = {};
@@ -225,7 +286,7 @@ export class SaveSystem implements GameSystem {
 
           // 计算离线期间完整成熟了几个周期（基准时间排除已成熟时段）
           const baseTime = Math.max(plot.plantedAt, lastOnline);
-          const elapsedMs = now - baseTime;
+          const elapsedMs = offlineWindowEnd - baseTime;
           const cyclesCompleted = Math.floor(elapsedMs / growMs);
           if (cyclesCompleted <= 0) continue;
 
@@ -235,7 +296,7 @@ export class SaveSystem implements GameSystem {
           const avgAmount =
             (seedConfig.output.minAmount + seedConfig.output.maxAmount) / 2;
           const totalAmount = Math.floor(
-            avgAmount * levelBonus * cyclesCompleted * FARM_OFFLINE_COEFF * blueprintMultiplier,
+            avgAmount * levelBonus * cyclesCompleted * OFFLINE_REWARD_RATES.farm * rewardScale,
           );
 
           if (totalAmount > 0) {
@@ -264,11 +325,22 @@ export class SaveSystem implements GameSystem {
     }
 
     const breakdown = {
+      coefficients: {
+        autoCombat: OFFLINE_REWARD_RATES.autoCombat,
+        autoCollect: OFFLINE_REWARD_RATES.autoCollect,
+        buildingProduction: OFFLINE_REWARD_RATES.buildingProduction,
+        farm: OFFLINE_REWARD_RATES.farm,
+        starYuan: OFFLINE_REWARD_RATES.starYuan,
+      },
+      rewardScale,
       combatStarCoins,
       gatherResources: { ...gatherResources },
+      buildingProductionItems: { ...buildingProductionItems },
       productionItems: { ...productionItems },
+      legacyProductionItems: { ...legacyProductionItems },
       farmItems: { ...farmItems },
       realmStarYuan,
+      consumedMaterials: { ...consumedMaterials },
     };
 
     // 写入 pendingOfflineRewards 供 UI 展示和断线恢复
@@ -278,8 +350,12 @@ export class SaveSystem implements GameSystem {
       starCoins: combatStarCoins,
       starYuan: realmStarYuan,
       farmHarvests: { ...farmItems },
+      breakdown,
       claimed: false,
     };
+
+    // 已由离线收益快照接管地图建筑产出，避免 MapSystem 读档后再按完整离线时长重复补产。
+    this.state._lastAutoProductionAt = now;
 
     // 离线自动探索：模拟离线期间的星球发现（25%/小时概率）
     let offlineDiscoveries = 0;
@@ -302,6 +378,207 @@ export class SaveSystem implements GameSystem {
     return rewards;
   }
 
+  private getOfflineRewardScale(): number {
+    const scale = this.state.offlineConfig.offlineMultiplier;
+    return Number.isFinite(scale) ? Math.max(0, Math.min(1, scale)) : 1;
+  }
+
+  private calculateOfflineBuildingProduction(
+    offlineMinutes: number,
+    rewardScale: number,
+    now: number,
+  ): { items: Record<string, number>; consumedMaterials: Record<string, number> } {
+    const items: Record<string, number> = {};
+    const consumedMaterials: Record<string, number> = {};
+    const buildings = this.getSavedBuildings();
+    if (offlineMinutes <= 0 || buildings.length === 0) return { items, consumedMaterials };
+
+    const effectiveOfflineMinutes = offlineMinutes * OFFLINE_REWARD_RATES.buildingProduction * rewardScale;
+    if (effectiveOfflineMinutes <= 0) return { items, consumedMaterials };
+
+    for (const building of buildings) {
+      if (!this.isOfflineBuildingOperational(building, now)) continue;
+      const config = this.getOfflineBuildingProductionConfig(building);
+      if (!config || Object.keys(config.productionPerMin).length === 0) continue;
+
+      const effectiveMinutes = this.getOfflineEffectiveProductionMinutes(building, config, effectiveOfflineMinutes);
+      if (effectiveMinutes <= 0) {
+        building.paused = true;
+        continue;
+      }
+
+      this.consumeOfflineBuildingMaterials(config, effectiveMinutes, consumedMaterials);
+      building.paused = false;
+
+      const hpRatio = building.maxHp > 0 ? building.hp / building.maxHp : 0;
+      const hpEfficiency = hpRatio >= 0.5 ? 1.0 : hpRatio * 2;
+      const adjacencyMultiplier = this.getOfflineAdjacencyMultiplier(building, buildings);
+
+      for (const [itemId, perMin] of Object.entries(config.productionPerMin)) {
+        const reserveTile = building.type === 'miner' ? this.getOfflineMinerTile(building) : null;
+        const remainingReserve = reserveTile ? Math.max(0, reserveTile.resourceAmount ?? 0) : Infinity;
+        const produced = Math.min(
+          Math.floor(perMin * effectiveMinutes * hpEfficiency * adjacencyMultiplier),
+          remainingReserve,
+        );
+        if (produced > 0) {
+          items[itemId] = (items[itemId] ?? 0) + produced;
+          if (reserveTile) {
+            reserveTile.resourceAmount = Math.max(0, (reserveTile.resourceAmount ?? 0) - produced);
+          }
+        }
+      }
+
+      building.lastProducedAt = now;
+    }
+
+    return { items, consumedMaterials };
+  }
+
+  private getSavedBuildings(): Building[] {
+    const savedBuildings = this.state._buildings as Record<string, Building> | undefined;
+    return savedBuildings ? Object.values(savedBuildings) : [];
+  }
+
+  private getOfflineBuildingProductionConfig(building: Building): OfflineBuildingProductionConfig | undefined {
+    const config = OFFLINE_BUILDING_PRODUCTION_CONFIGS[building.type];
+    if (!config) return undefined;
+
+    if (building.type !== 'miner') return config;
+
+    const itemId = this.getOfflineMinerResourceId(building);
+    if (!itemId) return { productionPerMin: {}, consumePerMin: {} };
+
+    return {
+      productionPerMin: {
+        [itemId]: OFFLINE_MINER_PRODUCTION_PER_MIN[itemId] ?? OFFLINE_MINER_FALLBACK_PRODUCTION_PER_MIN,
+      },
+      consumePerMin: {},
+    };
+  }
+
+  private getOfflineMinerTile(building: Building): MapTile | null {
+    const maps = this.state._maps as Record<string, MapTile[][]> | undefined;
+    return maps?.[building.planetId]?.[building.y]?.[building.x] ?? null;
+  }
+
+  private getOfflineMinerResourceId(building: Building): string | null {
+    const tile = this.getOfflineMinerTile(building);
+    if (!tile || tile.type !== 'mine') return null;
+
+    if (tile.resourceId && tile.resourceId !== building.type) {
+      return tile.resourceId;
+    }
+
+    return tile.originalResourceId ?? null;
+  }
+
+  private isOfflineBuildingOperational(building: Building, now: number): boolean {
+    return building.hp > 0 && (!building.constructionEndsAt || now >= building.constructionEndsAt);
+  }
+
+  private getOfflineEffectiveProductionMinutes(
+    _building: Building,
+    config: OfflineBuildingProductionConfig,
+    minutes: number,
+  ): number {
+    let effectiveMinutes = minutes;
+
+    for (const [matId, perMin] of Object.entries(config.consumePerMin)) {
+      if (perMin <= 0) continue;
+      const available = this.state.inventory.items[matId]?.quantity ?? 0;
+      effectiveMinutes = Math.min(effectiveMinutes, available / perMin);
+    }
+
+    return Math.max(0, effectiveMinutes);
+  }
+
+  private consumeOfflineBuildingMaterials(
+    config: OfflineBuildingProductionConfig,
+    minutes: number,
+    consumedMaterials: Record<string, number>,
+  ): void {
+    for (const [matId, perMin] of Object.entries(config.consumePerMin)) {
+      const amount = perMin * minutes;
+      if (amount <= 0) continue;
+
+      const item = this.state.inventory.items[matId];
+      if (!item) continue;
+
+      item.quantity = Math.max(0, item.quantity - amount);
+      consumedMaterials[matId] = (consumedMaterials[matId] ?? 0) + amount;
+      if (item.quantity <= 0) {
+        delete this.state.inventory.items[matId];
+      }
+    }
+  }
+
+  private getOfflineAdjacencyMultiplier(building: Building, buildings: Building[]): number {
+    let multiplier = 1.0;
+    const neighbors = buildings.filter(other =>
+      other !== building &&
+      other.planetId === building.planetId &&
+      other.hp > 0 &&
+      Math.abs(other.x - building.x) + Math.abs(other.y - building.y) === 1,
+    );
+
+    for (const neighbor of neighbors) {
+      let best = 1.0;
+      for (const rule of OFFLINE_ADJACENCY_RULES) {
+        const [a, b] = rule.pair;
+        if (
+          (building.type === a && neighbor.type === b) ||
+          (building.type === b && neighbor.type === a)
+        ) {
+          best = Math.max(best, rule.multiplier);
+        }
+      }
+      multiplier *= best;
+    }
+
+    return Math.min(multiplier, 3);
+  }
+
+  private calculateLegacyDeviceOfflineProduction(now: number, rewardScale: number): Record<string, number> {
+    const productionItems: Record<string, number> = {};
+
+    for (const device of Object.values(this.state.devices)) {
+      if (device.level === 0) continue;
+
+      const completedIndices: number[] = [];
+      for (let i = 0; i < device.queue.length; i++) {
+        const item = device.queue[i];
+        if (item && item.finishAt <= now) {
+          const amount = Math.floor(item.quantity * OFFLINE_REWARD_RATES.buildingProduction * rewardScale);
+          if (amount > 0) {
+            productionItems[item.outputName] = (productionItems[item.outputName] ?? 0) + amount;
+          }
+          completedIndices.push(i);
+        }
+      }
+
+      // 旧设备队列仅作为旧档兼容：完成后移除，正式新生产不再写入这里。
+      for (let i = completedIndices.length - 1; i >= 0; i--) {
+        const idx = completedIndices[i];
+        if (idx !== undefined) {
+          device.queue.splice(idx, 1);
+        }
+      }
+    }
+
+    return productionItems;
+  }
+
+  private mergeRecords(...records: Array<Record<string, number>>): Record<string, number> {
+    const merged: Record<string, number> = {};
+    for (const record of records) {
+      for (const [id, amount] of Object.entries(record)) {
+        if (amount > 0) merged[id] = (merged[id] ?? 0) + amount;
+      }
+    }
+    return merged;
+  }
+
   /**
    * 领取离线收益
    *
@@ -321,7 +598,11 @@ export class SaveSystem implements GameSystem {
     if (!rewards || rewards.claimed) return false;
 
     this.state.currency.starCoins += rewards.starCoins;
-    this.state.realm.starYuan += rewards.starYuan;
+    const claimedStarYuan = addCappedStarYuan(this.state.realm, rewards.starYuan);
+    rewards.starYuan = claimedStarYuan;
+    if (rewards.breakdown) {
+      rewards.breakdown.realmStarYuan = claimedStarYuan;
+    }
 
     // 添加离线资源到背包
     for (const [itemId, amount] of Object.entries(rewards.resources)) {
@@ -352,11 +633,15 @@ export class SaveSystem implements GameSystem {
   /**
    * 保存存档到 localStorage
    */
+  prepareSave(): void {
+    this.state.lastOnlineAt = Date.now();
+    this.beforeSaveHook?.();
+  }
+
   save(): boolean {
     try {
+      this.prepareSave();
       this.state.lastSavedAt = Date.now();
-      // 保存时更新 lastOnlineAt，防止在线时长被计入离线收益
-      this.state.lastOnlineAt = Date.now();
       const serialized = JSON.stringify(this.state);
 
       // 计算并存储 CRC32 校验和
@@ -595,14 +880,16 @@ export class SaveSystem implements GameSystem {
    * @param onBeforeSave 可选的存档前回调（用于同步各系统内存态到 state）
    */
   bindAutoSaveEvents(onBeforeSave?: () => void): void {
+    if (onBeforeSave) {
+      this.setBeforeSaveHook(onBeforeSave);
+    }
+
     window.addEventListener('beforeunload', () => {
-      onBeforeSave?.();
       this.save();
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        onBeforeSave?.();
         this.save();
       }
     });

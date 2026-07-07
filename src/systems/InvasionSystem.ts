@@ -48,6 +48,8 @@ const INVASION_TYPES: Record<InvasionType, InvasionConfig> = {
   boss: { type: 'boss', monsterCount: 1, monsterHpMul: 2.0, monsterAtkMul: 2.0, rewardMul: 3.0 },
 };
 
+const NEWBIE_PROTECTED_PLANETS = new Set<PlanetId>(['origin', 'xuantie']);
+
 export class InvasionSystem implements GameSystem {
   readonly name = 'Invasion';
 
@@ -102,15 +104,7 @@ export class InvasionSystem implements GameSystem {
    * 触发入侵
    */
   private triggerInvasion(): void {
-    // 随机选择已解锁星球
-    const unlockedPlanets = Object.entries(this.state.planets)
-      .filter(([_, p]) => p.unlocked)
-      .map(([id]) => id as PlanetId);
-
-    const candidatePlanets = this.mapSystem
-      ? unlockedPlanets.filter(planetId => this.mapSystem!.getMapDefenseSummary(planetId).livingBuildingCount > 0)
-      : unlockedPlanets;
-
+    const candidatePlanets = this.getEligibleInvasionPlanets();
     if (candidatePlanets.length === 0) {
       this.nextInvasionAt = Date.now() / 1000 + this.INVASION_INTERVAL;
       return;
@@ -164,6 +158,47 @@ export class InvasionSystem implements GameSystem {
     }
 
     this.events.emit('invasion:started', { planetId, type });
+  }
+
+  private getEligibleInvasionPlanets(): PlanetId[] {
+    if (!this.mapSystem) return [];
+
+    return Object.entries(this.state.planets)
+      .filter(([, planet]) => planet.unlocked)
+      .map(([id]) => id as PlanetId)
+      .filter(planetId => !NEWBIE_PROTECTED_PLANETS.has(planetId))
+      .filter(planetId => this.hasActiveNest(planetId))
+      .filter(planetId => this.mapSystem!.getMapDefenseSummary(planetId).livingBuildingCount > 0);
+  }
+
+  private ensureNestsForPlanet(planetId: string): void {
+    if (!(planetId in this.state.planets)) return;
+    if (NEWBIE_PROTECTED_PLANETS.has(planetId as PlanetId)) return;
+
+    for (let i = 0; i < 3; i++) {
+      const nestKey = `${planetId}_${i}`;
+      const existing = this.nests[nestKey];
+      if (!existing) {
+        this.nests[nestKey] = { level: i + 1, destroyed: false, respawnAt: 0 };
+        continue;
+      }
+
+      if (existing.destroyed && existing.respawnAt > 0 && existing.respawnAt <= Date.now()) {
+        existing.destroyed = false;
+        existing.respawnAt = 0;
+      }
+    }
+  }
+
+  private ensureNestsForUnlockedPlanets(): void {
+    for (const [planetId, planet] of Object.entries(this.state.planets)) {
+      if (planet.unlocked) this.ensureNestsForPlanet(planetId);
+    }
+  }
+
+  private hasActiveNest(planetId: string): boolean {
+    this.ensureNestsForPlanet(planetId);
+    return this.getNestStatus(planetId).some(nest => !nest.destroyed);
   }
 
   /**
@@ -330,7 +365,14 @@ export class InvasionSystem implements GameSystem {
     towerDamage: number;
     buildingDamage: number;
     buildingHpPercent: number;
+    eligiblePlanetCount: number;
+    protectedPlanetIds: PlanetId[];
+    usesMapDefense: boolean;
   } {
+    const eligiblePlanetCount = this.getEligibleInvasionPlanets().length;
+    const protectedPlanetIds = [...NEWBIE_PROTECTED_PLANETS];
+    const usesMapDefense = this.mapSystem !== null;
+
     if (this.currentInvasion) {
       const totalHp = this.currentInvasion.monsters.reduce((sum, m) => sum + m.maxHp, 0);
       const currentHp = this.currentInvasion.monsters.reduce((sum, m) => sum + m.hp, 0);
@@ -352,6 +394,9 @@ export class InvasionSystem implements GameSystem {
         towerDamage: mapTick?.towerDamage ?? 0,
         buildingDamage: mapTick?.buildingDamage ?? 0,
         buildingHpPercent: mapTick?.buildingHpPercent ?? defenseSummary?.buildingHpPercent ?? 0,
+        eligiblePlanetCount,
+        protectedPlanetIds,
+        usesMapDefense,
       };
     }
 
@@ -369,6 +414,9 @@ export class InvasionSystem implements GameSystem {
       towerDamage: 0,
       buildingDamage: 0,
       buildingHpPercent: 0,
+      eligiblePlanetCount,
+      protectedPlanetIds,
+      usesMapDefense,
     };
   }
 
@@ -378,6 +426,7 @@ export class InvasionSystem implements GameSystem {
    * 摧毁后停止刷新入侵24~72小时，永久降低怪物属性10%（5级巢穴）
    */
   destroyNest(planetId: string, nestIndex: number): boolean {
+    this.ensureNestsForPlanet(planetId);
     const nestKey = `${planetId}_${nestIndex}`;
     const nest = this.nests[nestKey];
 
@@ -398,6 +447,7 @@ export class InvasionSystem implements GameSystem {
    * 获取巢穴状态
    */
   getNestStatus(planetId: string): Array<{ index: number; level: number; destroyed: boolean; respawnIn: number }> {
+    this.ensureNestsForPlanet(planetId);
     const result = [];
     for (let i = 0; i < 3; i++) {
       const nestKey = `${planetId}_${i}`;
@@ -422,17 +472,24 @@ export class InvasionSystem implements GameSystem {
   }
 
   beforeSave(): void {
+    this.state._invasionNests = JSON.parse(JSON.stringify(this.nests));
     // 入侵状态为临时数据，不持久化
     this.currentInvasion = null;
   }
 
   afterLoad(): void {
+    this.nests = this.state._invasionNests
+      ? JSON.parse(JSON.stringify(this.state._invasionNests))
+      : {};
+    this.ensureNestsForUnlockedPlanets();
+
     // 离线入侵保护：离线期间最多触发4次入侵，防御效率降低20%
     const now = Date.now() / 1000;
     const lastOnline = this.state.lastOnlineAt / 1000;
     const offlineSeconds = now - lastOnline;
+    const eligiblePlanets = this.getEligibleInvasionPlanets();
 
-    if (offlineSeconds > this.INVASION_INTERVAL) {
+    if (offlineSeconds > this.INVASION_INTERVAL && eligiblePlanets.length > 0) {
       // 计算离线期间可能触发的入侵次数
       const maxOfflineInvasions = 4;
       const possibleInvasions = Math.min(
@@ -461,6 +518,7 @@ export class InvasionSystem implements GameSystem {
         this.events.emit('invasion:offlineDefense', {
           invasions: possibleInvasions,
           successes: successCount,
+          eligiblePlanetCount: eligiblePlanets.length,
         });
       }
     }

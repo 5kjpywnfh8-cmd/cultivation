@@ -18,6 +18,8 @@ interface DungeonConfig {
   id: DungeonId;
   name: string;
   description: string;
+  reserved?: boolean;
+  reservedReason?: string;
   unlockLevel: number;
   dailyMax: number;
   weeklyMax?: number;
@@ -117,7 +119,9 @@ const DUNGEON_CONFIGS: Record<DungeonId, DungeonConfig> = {
   ancientTrial: {
     id: 'ancientTrial',
     name: '太古试炼',
-    description: '太古试炼（三周目解锁）',
+    description: '太古试炼（后续扩展开发预留）',
+    reserved: true,
+    reservedReason: '后续扩展开发预留，当前阶段未开放',
     unlockLevel: 61,
     dailyMax: 1,
     rewards: [],
@@ -179,6 +183,8 @@ export class DungeonSystem implements GameSystem {
   challengeDungeon(dungeonId: DungeonId): { victory: boolean; rewards: Record<string, number>; spiritStones: number } | null {
     const config = DUNGEON_CONFIGS[dungeonId];
     if (!config) return null;
+
+    if (config.reserved) return null;
 
     // 检查解锁条件
     if (this.state.realm.level < config.unlockLevel) return null;
@@ -386,6 +392,9 @@ export class DungeonSystem implements GameSystem {
     used: number;
     max: number;
     available: boolean;
+    reserved: boolean;
+    unavailableReason?: string;
+    recommendedPower: number;
   } | null {
     const config = DUNGEON_CONFIGS[dungeonId];
     if (!config) return null;
@@ -393,27 +402,51 @@ export class DungeonSystem implements GameSystem {
     const record = this.state.combat.dungeons.find(d => d.id === dungeonId);
     const used = record?.dailyUsed ?? 0;
     const max = config.dailyMax;
-    const available = this.state.realm.level >= config.unlockLevel && used < max;
+    const reserved = config.reserved === true;
+    const available = !reserved && this.state.realm.level >= config.unlockLevel && used < max;
+    const unavailableReason = reserved
+      ? (config.reservedReason ?? '后续扩展开发预留，当前阶段未开放')
+      : this.state.realm.level < config.unlockLevel
+        ? `需要境界等级 ${config.unlockLevel}`
+        : used >= max
+          ? '今日次数已用完'
+          : undefined;
 
-    return { config, used, max, available };
+    return { config, used, max, available, reserved, unavailableReason, recommendedPower: this.getRecommendedPower(config.bossStats) };
   }
 
   /**
    * 获取所有副本列表
    */
-  getDungeonList(): { id: DungeonId; name: string; available: boolean; used: number; max: number }[] {
+  getDungeonList(): { id: DungeonId; name: string; available: boolean; reserved: boolean; unavailableReason?: string; used: number; max: number; recommendedPower: number }[] {
     return Object.values(DUNGEON_CONFIGS).map(config => {
       const record = this.state.combat.dungeons.find(d => d.id === config.id);
       const used = record?.dailyUsed ?? 0;
-      const available = this.state.realm.level >= config.unlockLevel && used < config.dailyMax;
+      const reserved = config.reserved === true;
+      const available = !reserved && this.state.realm.level >= config.unlockLevel && used < config.dailyMax;
+      const unavailableReason = reserved
+        ? (config.reservedReason ?? '后续扩展开发预留，当前阶段未开放')
+        : this.state.realm.level < config.unlockLevel
+          ? `需要境界等级 ${config.unlockLevel}`
+          : used >= config.dailyMax
+            ? '今日次数已用完'
+            : undefined;
       return {
         id: config.id,
         name: config.name,
         available,
+        reserved,
+        unavailableReason,
         used,
         max: config.dailyMax,
+        recommendedPower: this.getRecommendedPower(config.bossStats),
       };
     });
+  }
+
+  private getRecommendedPower(stats: DungeonConfig['bossStats']): number {
+    const bossPower = stats.attack * 10 + stats.defense * 5 + stats.hp;
+    return Math.ceil(bossPower * 0.5);
   }
 
 }

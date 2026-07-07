@@ -65,6 +65,20 @@ const PART_COEFFICIENTS: Record<EquipmentSlot, { attack: number; defense: number
   talisman: { attack: 0.6, defense: 0.2, hp: 0.5 },
 };
 
+const EQUIPMENT_SLOTS: EquipmentSlot[] = ['weapon', 'helmet', 'armor', 'gauntlet', 'boot', 'talisman'];
+
+const QUALITY_RANK: Record<EquipmentQuality, number> = {
+  common: 0,
+  fine: 1,
+  rare: 2,
+  epic: 3,
+  legendary: 4,
+  mythic: 5,
+  primordial: 6,
+  ancient: 7,
+  infinite: 8,
+};
+
 /** 出售价格表 */
 const SELL_PRICES: Record<EquipmentQuality, number> = {
   common: 100,
@@ -97,7 +111,7 @@ export type CraftQualityMode =
   | 'mythicBlueprint'
   | 'mythicSetBlueprint';
 
-interface CraftOptions {
+export interface CraftOptions {
   qualityMode?: CraftQualityMode;
 }
 
@@ -224,8 +238,124 @@ export class EquipmentSystem implements GameSystem {
     return equipment;
   }
 
+  reserveCraftMaterials(templateId: string, modeOrUseCatalyst: boolean | CraftOptions = false): string | null {
+    const template = this.templates[templateId];
+    if (!template) return '装备模板不存在';
+    const options = this.normalizeCraftOptions(modeOrUseCatalyst);
+    const reason = this.getCraftFailureReason(templateId, options);
+    if (reason) return reason;
+
+    for (const [matId, amount] of Object.entries(template.requiredMaterials)) {
+      this.spendMaterial(matId, amount);
+    }
+
+    this.state.currency.starCoins -= template.requiredStarCoins;
+
+    if (options.qualityMode === 'boostCatalyst' || options.qualityMode === 'legendaryCatalyst') {
+      this.spendMaterial(CATALYST_ID, 1);
+    } else if (options.qualityMode === 'mythicCatalyst') {
+      this.spendMaterial(CATALYST_ID, MYTHIC_CATALYST_COST);
+    }
+
+    if (template.requiredBlueprint) {
+      this.spendMaterial(template.requiredBlueprint, 1);
+    }
+
+    if (options.qualityMode === 'mythicBlueprint') {
+      const blueprintId = MYTHIC_BLUEPRINT_IDS_BY_SLOT[template.slot]
+        .find(id => this.getMaterialQuantity(id) > 0);
+      if (blueprintId) this.spendMaterial(blueprintId, 1);
+    } else if (options.qualityMode === 'mythicSetBlueprint') {
+      this.spendMaterial(MYTHIC_SET_BLUEPRINT_ID, 1);
+    }
+
+    return null;
+  }
+
+  completeQueuedCraft(templateId: string, modeOrUseCatalyst: boolean | CraftOptions = false): Equipment | null {
+    const template = this.templates[templateId];
+    if (!template) return null;
+    const options = this.normalizeCraftOptions(modeOrUseCatalyst);
+    const catalystBonus = options.qualityMode === 'boostCatalyst' ? 0.15 : 0;
+    const quality = this.resolveCraftQuality(options.qualityMode, catalystBonus);
+
+    const equipment: Equipment = {
+      id: this.generateId(),
+      templateId,
+      name: template.name,
+      slot: template.slot,
+      quality,
+      qualityLevel: this.getInitialQualityLevel(quality),
+      enhanceLevel: 0,
+      affixes: [],
+      totalAffixSlots: this.affixSystem?.getSlotCountForQuality(quality) ?? 3,
+      sourcePlanet: undefined,
+      locked: false,
+      acquiredAt: Date.now(),
+    };
+
+    if (this.affixSystem) {
+      this.affixSystem.generateAffixes(equipment);
+    }
+
+    this.state.allEquipment[equipment.id] = equipment;
+    this.state.stats_log.totalCraftCount += 1;
+    this.state.stats_log.qualityEquipments[quality] =
+      (this.state.stats_log.qualityEquipments[quality] ?? 0) + 1;
+    this.events.emit('equipment:crafted', { equipment: { ...equipment } });
+
+    return equipment;
+  }
+
   canCraft(templateId: string, modeOrUseCatalyst: boolean | CraftOptions = false): boolean {
     return this.getCraftFailureReason(templateId, modeOrUseCatalyst) === null;
+  }
+
+  getCraftFailureReasonForQuantity(
+    templateId: string,
+    modeOrUseCatalyst: boolean | CraftOptions = false,
+    quantity = 1,
+  ): string | null {
+    const template = this.templates[templateId];
+    if (!template) return '装备模板不存在';
+    const safeQuantity = Math.max(1, Math.floor(quantity));
+    const options = this.normalizeCraftOptions(modeOrUseCatalyst);
+    const blueprintReason = this.getBlueprintFailureReason(template, options.qualityMode);
+    if (blueprintReason) return blueprintReason;
+
+    for (const [matId, amount] of Object.entries(template.requiredMaterials)) {
+      if (this.getMaterialQuantity(matId) < amount * safeQuantity) {
+        return `${getItemName(matId)}不足`;
+      }
+    }
+
+    if (this.state.currency.starCoins < template.requiredStarCoins * safeQuantity) return '星币不足';
+
+    if (options.qualityMode === 'boostCatalyst' || options.qualityMode === 'legendaryCatalyst') {
+      if (this.getMaterialQuantity(CATALYST_ID) < safeQuantity) return '催化剂不足';
+    }
+
+    if (options.qualityMode === 'mythicCatalyst') {
+      if (this.getMaterialQuantity(CATALYST_ID) < MYTHIC_CATALYST_COST * safeQuantity) {
+        return `神话品质催化剂不足（需要${MYTHIC_CATALYST_COST * safeQuantity}个催化剂）`;
+      }
+    }
+
+    if (template.requiredBlueprint && this.getMaterialQuantity(template.requiredBlueprint) < safeQuantity) {
+      return `${getItemName(template.requiredBlueprint)}不足`;
+    }
+
+    if (options.qualityMode === 'mythicBlueprint') {
+      const totalBlueprints = MYTHIC_BLUEPRINT_IDS_BY_SLOT[template.slot]
+        .reduce((sum, id) => sum + this.getMaterialQuantity(id), 0);
+      if (totalBlueprints < safeQuantity) return '缺少神话武器图纸或对应部位神话图纸';
+    }
+
+    if (options.qualityMode === 'mythicSetBlueprint' && this.getMaterialQuantity(MYTHIC_SET_BLUEPRINT_ID) < safeQuantity) {
+      return '缺少神话套装图纸';
+    }
+
+    return null;
   }
 
   getCraftFailureReason(templateId: string, modeOrUseCatalyst: boolean | CraftOptions = false): string | null {
@@ -424,7 +554,7 @@ export class EquipmentSystem implements GameSystem {
 
     // 生成初始词条
     if (this.affixSystem) {
-      this.affixSystem.generateAffixes(equipment, 3);
+      this.affixSystem.generateAffixes(equipment);
     }
 
     // 存入装备库
@@ -479,6 +609,53 @@ export class EquipmentSystem implements GameSystem {
 
     this.events.emit('equipment:unequipped', { slot });
     return true;
+  }
+
+  /**
+   * 一键穿戴每个槽位的最优装备。
+   *
+   * 以系统计算的装备战力为第一排序依据，战力相同再按品质、强化等级、获取时间稳定排序。
+   * 当前已穿戴装备参与比较，避免一键操作把强装备降级。
+   */
+  equipBest(): { success: boolean; equippedCount: number; slots: EquipmentSlot[]; message: string } {
+    const equippedSlots: EquipmentSlot[] = [];
+
+    for (const slot of EQUIPMENT_SLOTS) {
+      const currentId = this.state.equippedGear[slot];
+      const current = currentId ? this.state.allEquipment[currentId] : null;
+      let best: Equipment | null = current ?? null;
+
+      for (const equipment of Object.values(this.state.allEquipment)) {
+        if (equipment.slot !== slot) continue;
+        if (!best || this.compareEquipmentForBest(equipment, best) > 0) {
+          best = equipment;
+        }
+      }
+
+      if (best && best.id !== currentId && (!current || this.compareEquipmentForBest(best, current) > 0)) {
+        this.state.equippedGear[slot] = best.id;
+        equippedSlots.push(slot);
+        this.events.emit('equipment:equipped', { slot, equipmentId: best.id, reason: 'best' });
+      }
+    }
+
+    if (equippedSlots.length > 0) {
+      this.recalculatePlayerStats();
+    }
+
+    this.events.emit('equipment:bestEquipped', {
+      equippedCount: equippedSlots.length,
+      slots: [...equippedSlots],
+    });
+
+    return {
+      success: true,
+      equippedCount: equippedSlots.length,
+      slots: equippedSlots,
+      message: equippedSlots.length > 0
+        ? `已穿戴 ${equippedSlots.length} 件更优装备`
+        : '当前已是最优装备',
+    };
   }
 
   /**
@@ -600,6 +777,42 @@ export class EquipmentSystem implements GameSystem {
    *
    * 从 baseStats 读取境界基础值，叠加装备加成后写入 stats
    */
+  getEquippedStatContribution(): { attack: number; defense: number; hp: number } {
+    const baseAttack = this.state.baseStats.attack;
+    const baseDefense = this.state.baseStats.defense;
+    const baseHp = this.state.baseStats.hp;
+
+    let equipAttack = 0;
+    let equipDefense = 0;
+    let equipHp = 0;
+
+    for (const equipmentId of Object.values(this.state.equippedGear)) {
+      if (!equipmentId) continue;
+      const equip = this.state.allEquipment[equipmentId];
+      if (!equip) continue;
+
+      const stats = this.calculateEquipStats(equip.quality, equip.slot, this.getEffectiveQualityLevel(equip));
+      const decayLevel = 50;
+      const decayRate = 0.05;
+      const rawCoeff = equip.enhanceLevel <= decayLevel
+        ? Math.pow(1.25, equip.enhanceLevel)
+        : Math.pow(1.25, decayLevel) * (1 + (equip.enhanceLevel - decayLevel) * decayRate);
+      const enhanceCoeff = Math.min(rawCoeff, Number.MAX_SAFE_INTEGER);
+
+      equipAttack += Math.floor(stats.attack * enhanceCoeff);
+      equipDefense += Math.floor(stats.defense * enhanceCoeff);
+      equipHp += Math.floor(stats.hp * enhanceCoeff);
+
+      for (const affix of equip.affixes) {
+        if (affix.type === 'atkPct') equipAttack += Math.floor(baseAttack * affix.value);
+        if (affix.type === 'defPct') equipDefense += Math.floor(baseDefense * affix.value);
+        if (affix.type === 'hpPct') equipHp += Math.floor(baseHp * affix.value);
+      }
+    }
+
+    return { attack: equipAttack, defense: equipDefense, hp: equipHp };
+  }
+
   recalculatePlayerStats(): void {
     // 从 baseStats 读取境界基础值（不含装备）
     const baseAttack = this.state.baseStats.attack;
@@ -843,6 +1056,19 @@ export class EquipmentSystem implements GameSystem {
       }
     }
     return Math.floor(basePower * (1 + affixBonus));
+  }
+
+  private compareEquipmentForBest(a: Equipment, b: Equipment): number {
+    const powerDiff = this.getEquipmentPower(a.id) - this.getEquipmentPower(b.id);
+    if (powerDiff !== 0) return powerDiff;
+
+    const qualityDiff = (QUALITY_RANK[a.quality] ?? 0) - (QUALITY_RANK[b.quality] ?? 0);
+    if (qualityDiff !== 0) return qualityDiff;
+
+    const enhanceDiff = a.enhanceLevel - b.enhanceLevel;
+    if (enhanceDiff !== 0) return enhanceDiff;
+
+    return a.acquiredAt - b.acquiredAt;
   }
 
   /**

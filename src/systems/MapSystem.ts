@@ -19,6 +19,7 @@ import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, PlanetId } from '../core/GameState';
 import { SeededRandom, hashCode } from '../utils/SeededRandom';
+import { getItemName } from '../utils/names';
 import { WEATHER_BUILDING_EFFECTS } from './WeatherSystem';
 
 // ==================== 格子类型 ====================
@@ -184,6 +185,7 @@ export type BuildingType =
   | 'alchemy_furnace' // 炼丹炉（空地，炼制丹药）
   | 'refining_station'// 精炼台（空地，精炼高级材料）
   | 'forging_station' // 锻造台（空地，锻造装备核心）
+  | 'research_bench'  // 研究台（空地，制造灵晶并打开科技树）
   | 'defense_tower'   // 防御塔（空地）
   | 'teleport_pad'    // 传送阵（空地）
   | 'warehouse'       // 仓库（空地，扩大暂存容量）
@@ -201,6 +203,8 @@ export interface Building {
   maxHp: number;
   /** 自动生产暂存的资源 */
   storedResources: Record<string, number>;
+  /** 不足 1 个产物的生产进度，按产物分别累积 */
+  productionProgress?: Record<string, number>;
   /** 上次生产时间 */
   lastProducedAt: number;
   /** 是否因缺少原料而暂停 */
@@ -295,7 +299,7 @@ const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
     cost: { iron_ore: 15, copper_ore: 10 },
     desc: '自动采集附近矿脉资源',
     maxHp: 300,
-    productionPerMin: { iron_ore: 2, copper_ore: 1 },
+    productionPerMin: { iron_ore: 180, copper_ore: 90 },
     consumePerMin: {},
   },
   farm_building: {
@@ -354,6 +358,14 @@ const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
     productionPerMin: { equipment_core: 0.2 },
     consumePerMin: { refined_alloy: 0.5, refined_iron: 1 },
   },
+  research_bench: {
+    name: '研究台',
+    cost: { iron_ore: 20, copper_ore: 15, wood_crystal: 10 },
+    desc: '制造灵晶并打开科技树',
+    maxHp: 400,
+    productionPerMin: {},
+    consumePerMin: {},
+  },
   defense_tower: {
     name: '防御塔',
     cost: { iron_ore: 20, alloy_ingot: 5 },
@@ -389,7 +401,47 @@ const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
 };
 
 /** 暂存基础容量：30分钟产出量（每种资源独立计算） */
+const BUILDING_ALLOWED_TILE_TYPES: Record<BuildingType, TileType[]> = {
+  miner: ['mine'],
+  farm_building: ['farm'],
+  smelter: ['empty'],
+  distiller: ['empty'],
+  extractor: ['empty'],
+  alchemy_furnace: ['empty'],
+  refining_station: ['empty'],
+  forging_station: ['empty'],
+  research_bench: ['empty'],
+  defense_tower: ['empty'],
+  teleport_pad: ['empty'],
+  warehouse: ['empty'],
+  watchtower: ['empty'],
+};
+
 const BASE_STORAGE_MINUTES = 30;
+const MINE_COLLECT_COOLDOWN_MS = 30 * 1000;
+const FARM_COLLECT_COOLDOWN_MS = 15 * 1000;
+const MINER_FALLBACK_PRODUCTION_PER_MIN = 90;
+const MINER_PRODUCTION_PER_MIN: Record<string, number> = {
+  iron_ore: 180,
+  copper_ore: 90,
+  star_dust: 90,
+  refined_iron: 90,
+  spore: 90,
+  soul_stone: 90,
+  sky_crystal: 90,
+  thunder_marrow: 90,
+  chaos_stone: 90,
+  fire_crystal: 90,
+  ice_stone: 90,
+  wind_stone: 90,
+  abyss_stone: 90,
+  divine_crystal: 90,
+  sacred_essence: 90,
+  xuming_stone: 90,
+  origin_power: 90,
+  xuming_light: 90,
+};
+const MINE_RESERVE_BASE_MINUTES = 12 * 60;
 /** 前N个建筑即时完成，之后有建造时间 */
 const INSTANT_BUILD_LIMIT = 10;
 /** Lv1 建造时间（毫秒）：1分钟 */
@@ -464,16 +516,18 @@ const VISION_CONFIG: Record<string, number> = {
 
 /** 星球矿脉资源分布（通用矿+特殊矿） */
 const PLANET_MINE_RESOURCES: Record<string, Array<{ id: string; weight: number; min: number; max: number }>> = {
-  origin:    [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'star_dust', weight: 20, min: 8, max: 15 }],
-  xuantie:   [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'refined_iron', weight: 20, min: 8, max: 15 }],
-  lingzhi:   [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'spore', weight: 20, min: 8, max: 15 }],
-  youming:   [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'soul_stone', weight: 20, min: 6, max: 12 }],
-  tianjing:  [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'sky_crystal', weight: 15, min: 5, max: 10 }, { id: 'thunder_marrow', weight: 5, min: 3, max: 6 }],
-  hundun:    [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'chaos_stone', weight: 20, min: 5, max: 10 }],
-  huoshan:   [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'fire_crystal', weight: 20, min: 6, max: 12 }],
-  bingfeng:  [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'ice_stone', weight: 20, min: 6, max: 12 }],
-  fukong:    [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'wind_stone', weight: 20, min: 5, max: 10 }],
-  shenyuan:  [{ id: 'iron_ore', weight: 50, min: 15, max: 30 }, { id: 'copper_ore', weight: 30, min: 10, max: 20 }, { id: 'abyss_stone', weight: 20, min: 4, max: 8 }],
+  origin:    [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'star_dust', weight: 20, min: 64800, max: 129600 }],
+  xuantie:   [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'refined_iron', weight: 20, min: 64800, max: 129600 }],
+  lingzhi:   [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'spore', weight: 20, min: 64800, max: 129600 }],
+  youming:   [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'soul_stone', weight: 20, min: 64800, max: 129600 }],
+  tianjing:  [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'sky_crystal', weight: 15, min: 64800, max: 129600 }, { id: 'thunder_marrow', weight: 5, min: 64800, max: 129600 }],
+  hundun:    [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'chaos_stone', weight: 20, min: 64800, max: 129600 }],
+  huoshan:   [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'fire_crystal', weight: 20, min: 64800, max: 129600 }],
+  bingfeng:  [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'ice_stone', weight: 20, min: 64800, max: 129600 }],
+  fukong:    [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'wind_stone', weight: 20, min: 64800, max: 129600 }],
+  shenyuan:  [{ id: 'iron_ore', weight: 50, min: 129600, max: 259200 }, { id: 'copper_ore', weight: 30, min: 64800, max: 129600 }, { id: 'abyss_stone', weight: 20, min: 64800, max: 129600 }],
+  shenyu:    [{ id: 'iron_ore', weight: 40, min: 129600, max: 259200 }, { id: 'divine_crystal', weight: 40, min: 64800, max: 129600 }, { id: 'sacred_essence', weight: 20, min: 64800, max: 129600 }],
+  xuming:    [{ id: 'xuming_stone', weight: 45, min: 64800, max: 129600 }, { id: 'origin_power', weight: 35, min: 64800, max: 129600 }, { id: 'xuming_light', weight: 20, min: 64800, max: 129600 }],
 };
 
 /** 星球灵田资源分布 */
@@ -488,6 +542,8 @@ const PLANET_FARM_RESOURCES: Record<string, Array<{ id: string; weight: number; 
   bingfeng:  [{ id: 'herb', weight: 50, min: 10, max: 20 }, { id: 'ice_soul', weight: 50, min: 5, max: 10 }],
   fukong:    [{ id: 'herb', weight: 50, min: 10, max: 20 }, { id: 'cloud_crystal', weight: 50, min: 5, max: 10 }],
   shenyuan:  [{ id: 'herb', weight: 50, min: 10, max: 20 }, { id: 'chaos_origin', weight: 50, min: 3, max: 6 }],
+  shenyu:    [{ id: 'herb', weight: 40, min: 10, max: 20 }, { id: 'sacred_essence', weight: 40, min: 4, max: 8 }, { id: 'divine_spark', weight: 20, min: 2, max: 5 }],
+  xuming:    [{ id: 'herb', weight: 40, min: 10, max: 20 }, { id: 'origin_power', weight: 40, min: 4, max: 8 }, { id: 'xuming_light', weight: 20, min: 2, max: 5 }],
 };
 
 /** 根据权重随机选择资源 */
@@ -645,6 +701,19 @@ export class MapSystem implements GameSystem {
       this.version++;
     });
 
+    // 普通怪物胜利：5%概率在当前星球生成可探索宝箱。
+    this.events.on('combat:victory', (data: unknown) => {
+      const d = data as { isBoss?: boolean; planetId?: PlanetId };
+      if (d.isBoss) return;
+      if (Math.random() >= 0.05) return;
+
+      const planetId = d.planetId ?? (this.state.combat.currentPlanet as PlanetId);
+      if (!planetId) return;
+      this.getMap(planetId);
+      const pos = this.playerPositions[planetId] ?? { x: 0, y: 0 };
+      this.spawnTreasureChest(planetId, pos.x, pos.y);
+    });
+
     this.events.on('tech:unlocked', () => {
       for (const building of Object.values(this.buildings)) {
         this.syncBuildingTechStats(building);
@@ -710,6 +779,30 @@ export class MapSystem implements GameSystem {
     building.hp = Math.min(nextMaxHp, Math.max(1, Math.floor(nextMaxHp * hpRatio)));
   }
 
+  private syncResearchStationState(): void {
+    const nextStations: PlayerState['techTree']['researchStations'] = {};
+    let maxLevel = 0;
+
+    for (const building of Object.values(this.buildings)) {
+      if (building.type !== 'research_bench') continue;
+      if (building.constructionEndsAt) continue;
+      if (building.hp <= 0) continue;
+
+      const existing = this.state.techTree.researchStations[building.id];
+      nextStations[building.id] = {
+        currentRecipe: existing?.currentRecipe ?? null,
+        progress: existing?.progress ?? 0,
+        storedCrystals: existing?.storedCrystals ?? {},
+        hp: building.hp,
+        maxHp: building.maxHp,
+      };
+      maxLevel = Math.max(maxLevel, building.level);
+    }
+
+    this.state.techTree.researchStations = nextStations;
+    this.state.techTree.researchStationLevel = maxLevel;
+  }
+
   getBuildingLimit(planetId: PlanetId): { used: number; limit: number } {
     const tiles = this.maps[planetId] ?? this.getMap(planetId);
     const baseLimit = Math.floor(((tiles[0]?.length ?? 0) * tiles.length) * 0.3);
@@ -729,8 +822,7 @@ export class MapSystem implements GameSystem {
    * - 自动收取建筑不受暂存上限约束（产品直接入背包）
    */
   private getResourceStorageCap(building: Building, itemId: string): number {
-    const config = BUILDING_CONFIGS[building.type];
-    const perMin = config?.productionPerMin[itemId] ?? 0;
+    const perMin = this.getBuildingProductionPerMin(building)[itemId] ?? 0;
     if (perMin <= 0) return 0;
 
     const hasWarehouseNeighbor = this.getNeighborBuildings(building.planetId, building.x, building.y)
@@ -738,6 +830,76 @@ export class MapSystem implements GameSystem {
     const minutes = hasWarehouseNeighbor ? WAREHOUSE_STORAGE_MINUTES : BASE_STORAGE_MINUTES;
 
     return Math.ceil(perMin * minutes);
+  }
+
+  /**
+   * 获取建筑所有产物的暂存上限（UI用）。
+   *
+   * 暂存容量按已确认规则计算：基础为30分钟产出量，相邻仓库提升为2小时产出量。
+   */
+  getBuildingStorageCapacities(building: Building): Record<string, number> {
+    const result: Record<string, number> = {};
+    for (const itemId of Object.keys(this.getBuildingProductionPerMin(building))) {
+      result[itemId] = this.getResourceStorageCap(building, itemId);
+    }
+    return result;
+  }
+
+  getBuildingProductionPerMin(building: Building): Record<string, number> {
+    if (building.type === 'miner') {
+      const itemId = this.getMinerResourceId(building);
+      if (!itemId) return {};
+      return { [itemId]: this.getMinerProductionPerMin(itemId) };
+    }
+
+    const config = BUILDING_CONFIGS[building.type];
+    return config ? { ...config.productionPerMin } : {};
+  }
+
+  private getMinerProductionPerMin(itemId: string): number {
+    return MINER_PRODUCTION_PER_MIN[itemId] ?? MINER_FALLBACK_PRODUCTION_PER_MIN;
+  }
+
+  private getMinimumMineReserve(itemId: string): number {
+    return Math.ceil(this.getMinerProductionPerMin(itemId) * MINE_RESERVE_BASE_MINUTES);
+  }
+
+  private migrateMineReserveScale(tile: MapTile): void {
+    if (tile.type !== 'mine') return;
+
+    const resourceId = tile.resourceId ?? tile.originalResourceId;
+    if (!resourceId) return;
+
+    const minimumReserve = this.getMinimumMineReserve(resourceId);
+    const oldMax = tile.maxResourceAmount ?? tile.resourceAmount ?? 0;
+    if (oldMax >= minimumReserve) return;
+
+    const oldCurrent = tile.resourceAmount ?? oldMax;
+    const remainingRatio = oldMax > 0
+      ? Math.max(0, Math.min(1, oldCurrent / oldMax))
+      : 1;
+
+    tile.maxResourceAmount = minimumReserve;
+    tile.resourceAmount = Math.floor(minimumReserve * remainingRatio);
+    if (tile.originalResourceId === resourceId && (tile.originalResourceAmount ?? 0) < minimumReserve) {
+      tile.originalResourceAmount = tile.resourceAmount;
+    }
+  }
+
+  private getMinerTile(building: Building): MapTile | null {
+    const tiles = this.maps[building.planetId];
+    return tiles?.[building.y]?.[building.x] ?? null;
+  }
+
+  private getMinerResourceId(building: Building): string | null {
+    const tile = this.getMinerTile(building);
+    if (!tile || tile.type !== 'mine') return null;
+
+    if (tile.resourceId && tile.resourceId !== building.type) {
+      return tile.resourceId;
+    }
+
+    return tile.originalResourceId ?? null;
   }
 
   update(_dt: number): void {
@@ -762,9 +924,10 @@ export class MapSystem implements GameSystem {
       for (const row of tiles) {
         for (const tile of row) {
           if (tile.cooldownEndsAt && now >= tile.cooldownEndsAt &&
-              (tile.type === 'mine' || tile.type === 'farm') &&
-              tile.maxResourceAmount && tile.maxResourceAmount > 0) {
-            tile.resourceAmount = tile.maxResourceAmount;
+              (tile.type === 'mine' || tile.type === 'farm')) {
+            if (tile.type === 'farm' && tile.maxResourceAmount && tile.maxResourceAmount > 0) {
+              tile.resourceAmount = tile.maxResourceAmount;
+            }
             tile.cooldownEndsAt = undefined;
             this.version++;
           }
@@ -777,6 +940,7 @@ export class MapSystem implements GameSystem {
       if (building.constructionEndsAt && now >= building.constructionEndsAt) {
         building.constructionEndsAt = undefined;
         this.version++;
+        this.syncResearchStationState();
         this.events.emit('map:buildCompleted', {
           planetId: building.planetId,
           x: building.x,
@@ -789,8 +953,9 @@ export class MapSystem implements GameSystem {
     // 自动生产结算（每分钟）
     const prodElapsed = (now - this.lastAutoProductionAt) / 60000;
     if (prodElapsed >= 1) {
-      this.processAutoProduction(Math.floor(prodElapsed));
-      this.lastAutoProductionAt = now;
+      const elapsedMinutes = Math.floor(prodElapsed);
+      this.processAutoProduction(elapsedMinutes);
+      this.lastAutoProductionAt += elapsedMinutes * 60000;
     }
 
     // 天气持续损伤结算（每10秒）
@@ -1130,15 +1295,17 @@ export class MapSystem implements GameSystem {
     // 根据格子类型处理
     switch (tile.type) {
       case 'mine': {
-        // 一次性采集全部储量，然后格子进入冷却再生（30分钟）
-        // 设计意图：每次采集获得完整资源，冷却后全部恢复，而非分次采集。
-        const amount = tile.resourceAmount ?? 50;
-        // 一次性采集全部储量，冷却结束后资源将完全再生至 maxResourceAmount
-        tile.resourceAmount = 0;
-        tile.cooldownEndsAt = Date.now() + 30 * 60 * 1000; // 30分钟冷却
+        const itemId = tile.resourceId ?? 'iron_ore';
+        const currentReserve = tile.resourceAmount ?? 0;
+        if (currentReserve <= 0) {
+          return { success: false, message: '矿脉储量不足' };
+        }
+
+        const amount = Math.min(currentReserve, this.getMinerProductionPerMin(itemId));
+        tile.resourceAmount = currentReserve - amount;
+        tile.cooldownEndsAt = Date.now() + MINE_COLLECT_COOLDOWN_MS;
 
         // 添加到背包
-        const itemId = tile.resourceId ?? 'iron_ore';
         this.addToInventory(itemId, amount);
         const rareBonus = this.rollRareResourceBonus(planetId, x, y, itemId, amount, 'mine');
         if (rareBonus > 0) {
@@ -1149,13 +1316,13 @@ export class MapSystem implements GameSystem {
         this.events.emit('map:collected', { planetId, x, y, type: 'mine', itemId, amount: amount + rareBonus });
 
         const bonusText = rareBonus > 0 ? `，稀有勘探额外 +${rareBonus}` : '';
-        return { success: true, message: `采集 ${amount + rareBonus} 个矿石${bonusText}`, rewards: { [itemId]: amount + rareBonus } };
+        return { success: true, message: `采集 ${amount + rareBonus} 个${getItemName(itemId)}${bonusText}`, rewards: { [itemId]: amount + rareBonus } };
       }
 
       case 'farm': {
         const amount = tile.resourceAmount ?? 30;
         tile.resourceAmount = Math.max(0, (tile.resourceAmount ?? 0) - amount);
-        tile.cooldownEndsAt = Date.now() + 15 * 60 * 1000; // 15分钟冷却
+        tile.cooldownEndsAt = Date.now() + FARM_COLLECT_COOLDOWN_MS;
 
         const itemId = tile.resourceId ?? 'herb';
         this.addToInventory(itemId, amount);
@@ -1168,7 +1335,7 @@ export class MapSystem implements GameSystem {
         this.events.emit('map:collected', { planetId, x, y, type: 'farm', itemId, amount: amount + rareBonus });
 
         const bonusText = rareBonus > 0 ? `，稀有勘探额外 +${rareBonus}` : '';
-        return { success: true, message: `采集 ${amount + rareBonus} 个灵草${bonusText}`, rewards: { [itemId]: amount + rareBonus } };
+        return { success: true, message: `采集 ${amount + rareBonus} 个${getItemName(itemId)}${bonusText}`, rewards: { [itemId]: amount + rareBonus } };
       }
 
       case 'nest': {
@@ -1266,7 +1433,7 @@ export class MapSystem implements GameSystem {
     }
 
     // 检查格子类型
-    if (tile.type !== 'empty' && tile.type !== 'mine' && tile.type !== 'farm') {
+    if (!BUILDING_ALLOWED_TILE_TYPES[buildingType].includes(tile.type)) {
       return { success: false, message: '该位置无法建造' };
     }
 
@@ -1288,7 +1455,7 @@ export class MapSystem implements GameSystem {
     for (const [matId, needed] of Object.entries(config.cost)) {
       const item = this.state.inventory.items[matId];
       if (!item || item.quantity < needed) {
-        return { success: false, message: `材料不足（缺少 ${matId} ×${needed}）` };
+        return { success: false, message: `材料不足（缺少 ${getItemName(matId)} ×${needed}）` };
       }
     }
 
@@ -1304,7 +1471,6 @@ export class MapSystem implements GameSystem {
 
     // 建造
     tile.buildingId = buildingType;
-    tile.resourceId = buildingType;
 
     // 创建建筑数据
     const buildingKey = `${planetId}:${x}:${y}`;
@@ -1322,6 +1488,7 @@ export class MapSystem implements GameSystem {
       hp: maxHp,
       maxHp,
       storedResources: {},
+      productionProgress: {},
       lastProducedAt: Date.now(),
       paused: false,
       autoCollect: false,
@@ -1330,6 +1497,7 @@ export class MapSystem implements GameSystem {
 
     this.totalBuildsCompleted++;
     this.version++;
+    this.syncResearchStationState();
     this.events.emit('map:built', { planetId, x, y, buildingId: buildingType, instant: isInstant });
 
     if (isInstant) {
@@ -1437,8 +1605,10 @@ export class MapSystem implements GameSystem {
     // 清除建筑，恢复原始格子类型
     tile.buildingId = undefined;
     tile.type = tile.originalType ?? 'empty';
-    tile.resourceId = tile.originalResourceId;
-    tile.resourceAmount = tile.originalResourceAmount;
+    if (tile.resourceId === buildingType || (!tile.resourceId && tile.originalResourceId)) {
+      tile.resourceId = tile.originalResourceId;
+      tile.resourceAmount = tile.originalResourceAmount;
+    }
     // 清除保存的原始信息
     tile.originalType = undefined;
     tile.originalResourceId = undefined;
@@ -1446,6 +1616,7 @@ export class MapSystem implements GameSystem {
     delete this.buildings[buildingKey];
 
     this.version++;
+    this.syncResearchStationState();
     this.events.emit('map:demolished', { planetId, x, y, refunded });
 
     return { success: true, message: `拆除${config.name}成功`, refunded };
@@ -1548,6 +1719,7 @@ export class MapSystem implements GameSystem {
 
     building.hp = building.maxHp;
     this.version++;
+    this.syncResearchStationState();
     this.events.emit('map:repaired', { planetId, x, y });
 
     return { success: true, message: `${config.name}修复完成` };
@@ -1604,6 +1776,7 @@ export class MapSystem implements GameSystem {
 
     building.hp = Math.max(0, building.hp - finalDamage);
     this.version++;
+    this.syncResearchStationState();
 
     if (building.hp <= 0) {
       // 建筑被摧毁：清理建筑数据，恢复原始格子类型
@@ -1612,13 +1785,16 @@ export class MapSystem implements GameSystem {
       if (tile) {
         tile.buildingId = undefined;
         tile.type = tile.originalType ?? 'empty';
-        tile.resourceId = tile.originalResourceId;
-        tile.resourceAmount = tile.originalResourceAmount;
+        if (tile.resourceId === building.type || (!tile.resourceId && tile.originalResourceId)) {
+          tile.resourceId = tile.originalResourceId;
+          tile.resourceAmount = tile.originalResourceAmount;
+        }
         tile.originalType = undefined;
         tile.originalResourceId = undefined;
         tile.originalResourceAmount = undefined;
       }
       delete this.buildings[buildingKey];
+      this.syncResearchStationState();
       this.events.emit('map:buildingDestroyed', { planetId, x, y });
     }
   }
@@ -1638,18 +1814,29 @@ export class MapSystem implements GameSystem {
       this.syncBuildingTechStats(building);
 
       const config = BUILDING_CONFIGS[building.type];
-      if (!config || Object.keys(config.productionPerMin).length === 0) continue;
+      if (!config) continue;
+
+      const productionPerMin = this.getBuildingProductionPerMin(building);
+      if (Object.keys(productionPerMin).length === 0) continue;
+
+      const productionConfig: BuildingConfig = { ...config, productionPerMin };
+
+      const minerTile = building.type === 'miner' ? this.getMinerTile(building) : null;
+      if (building.type === 'miner' && ((minerTile?.resourceAmount ?? 0) <= 0)) {
+        building.paused = true;
+        continue;
+      }
 
       // 计算有效生产分钟数（受原料库存和暂存容量双重约束）
-      const effectiveMinutes = this.getEffectiveProductionMinutes(building, config, minutes);
+      const effectiveMinutes = this.getEffectiveProductionMinutes(building, productionConfig, minutes);
       if (effectiveMinutes <= 0) {
         building.paused = true;
         continue;
       }
 
       // 消耗原料（仅消耗有效分钟数对应的原料，避免浪费）
-      if (Object.keys(config.consumePerMin).length > 0) {
-        this.consumeMaterials(building, config, effectiveMinutes);
+      if (Object.keys(productionConfig.consumePerMin).length > 0) {
+        this.consumeMaterials(building, productionConfig, effectiveMinutes);
       }
       building.paused = false;
 
@@ -1662,15 +1849,24 @@ export class MapSystem implements GameSystem {
       const techMultiplier = this.getProductionTechMultiplier();
 
       // 产出
-      for (const [itemId, perMin] of Object.entries(config.productionPerMin)) {
+      for (const [itemId, perMin] of Object.entries(productionConfig.productionPerMin)) {
         const currentStored = building.storedResources[itemId] ?? 0;
         const remainingCap = this.getResourceStorageCap(building, itemId) - currentStored;
         if (remainingCap <= 0) continue;
 
-        const rawProduced = perMin * effectiveMinutes * hpEfficiency * adjacencyMultiplier * techMultiplier * this.getWeatherProductionMultiplier(building);
-        const produced = Math.min(Math.floor(rawProduced), remainingCap);
+        const progress = building.productionProgress ?? {};
+        const previousProgress = progress[itemId] ?? 0;
+        const rawProduced = previousProgress + perMin * effectiveMinutes * hpEfficiency * adjacencyMultiplier * techMultiplier * this.getWeatherProductionMultiplier(building);
+        const remainingReserve = building.type === 'miner' ? Math.max(0, minerTile?.resourceAmount ?? 0) : Infinity;
+        const wholeProduced = Math.floor(rawProduced);
+        const produced = Math.min(wholeProduced, remainingCap, remainingReserve);
+        progress[itemId] = produced === wholeProduced ? rawProduced - wholeProduced : 0;
+        building.productionProgress = progress;
 
         if (produced > 0) {
+          if (building.type === 'miner' && minerTile) {
+            minerTile.resourceAmount = Math.max(0, (minerTile.resourceAmount ?? 0) - produced);
+          }
           if (building.autoCollect) {
             // 自动转移：直接入背包
             this.addToInventory(itemId, produced);
@@ -1700,7 +1896,7 @@ export class MapSystem implements GameSystem {
     if (hasConsumption) {
       for (const [matId, perMin] of Object.entries(config.consumePerMin)) {
         if (perMin <= 0) continue;
-        const available = this.state.inventory.items[matId]?.quantity ?? 0;
+        const available = this.getAvailableMaterialForBuilding(building, matId);
         const materialMinutes = Math.floor(available / perMin);
         effectiveMinutes = Math.min(effectiveMinutes, materialMinutes);
       }
@@ -1742,19 +1938,51 @@ export class MapSystem implements GameSystem {
    * —— 原料约束在 `getEffectiveProductionMinutes` 中由 `Math.floor(available/perMin)`
    * 保证不会超支。
    */
-  private consumeMaterials(_building: Building, config: BuildingConfig, minutes: number): void {
+  private consumeMaterials(building: Building, config: BuildingConfig, minutes: number): void {
     for (const [matId, perMin] of Object.entries(config.consumePerMin)) {
       const needed = perMin * minutes;
       if (needed <= 0) continue;
-      const item = this.state.inventory.items[matId];
-      if (item) {
-        // 先检查可用量，避免静默超支
-        if (item.quantity < needed) {
-          console.warn(`[MapSystem] consumeMaterials: ${matId} needed ${needed} but only ${item.quantity} available, clamping`);
-        }
-        item.quantity = Math.max(0, item.quantity - needed);
-      }
+      this.consumeMaterialForBuilding(building, matId, needed);
     }
+  }
+
+  private getAvailableMaterialForBuilding(building: Building, itemId: string): number {
+    const adjacentStored = this.getNeighborBuildings(building.planetId, building.x, building.y)
+      .filter(neighbor => neighbor.hp > 0)
+      .reduce((sum, neighbor) => sum + (neighbor.storedResources[itemId] ?? 0), 0);
+    const inventoryQuantity = this.state.inventory.items[itemId]?.quantity ?? 0;
+    return adjacentStored + inventoryQuantity;
+  }
+
+  private consumeMaterialForBuilding(building: Building, itemId: string, needed: number): void {
+    let remaining = needed;
+
+    for (const neighbor of this.getNeighborBuildings(building.planetId, building.x, building.y)) {
+      if (remaining <= 0) break;
+      if (neighbor.hp <= 0) continue;
+
+      const stored = neighbor.storedResources[itemId] ?? 0;
+      if (stored <= 0) continue;
+
+      const used = Math.min(stored, remaining);
+      const nextStored = stored - used;
+      if (nextStored > 0) {
+        neighbor.storedResources[itemId] = nextStored;
+      } else {
+        delete neighbor.storedResources[itemId];
+      }
+      remaining -= used;
+    }
+
+    if (remaining <= 0) return;
+
+    const item = this.state.inventory.items[itemId];
+    if (!item) return;
+
+    if (item.quantity < remaining) {
+      console.warn(`[MapSystem] consumeMaterials: ${itemId} needed ${remaining} but only ${item.quantity} available, clamping`);
+    }
+    item.quantity = Math.max(0, item.quantity - remaining);
   }
 
   /**
@@ -2966,7 +3194,7 @@ export class MapSystem implements GameSystem {
     } else {
       this.state.inventory.items[itemId] = {
         id: itemId,
-        name: itemId,
+        name: getItemName(itemId),
         type: 'resource',
         quantity: amount,
         maxStack: 0, // 0 = 无上限
@@ -2975,6 +3203,7 @@ export class MapSystem implements GameSystem {
   }
 
   beforeSave(): void {
+    this.syncResearchStationState();
     // 序列化建筑数据到 state，确保存档不丢失
     this.state._buildings = JSON.parse(JSON.stringify(this.buildings)) as Record<string, unknown>;
     this.state._maps = JSON.parse(JSON.stringify(this.maps)) as Record<string, unknown[][]>;
@@ -3086,6 +3315,13 @@ export class MapSystem implements GameSystem {
       if (!tiles) continue;
       for (const row of tiles) {
         for (const tile of row) {
+          if (tile.buildingId && tile.originalResourceId && tile.resourceId === tile.buildingId) {
+            tile.resourceId = tile.originalResourceId;
+            tile.resourceAmount = tile.originalResourceAmount;
+          }
+
+          this.migrateMineReserveScale(tile);
+
           if (tile.buildingId && !this.buildings[`${planetId}:${tile.x}:${tile.y}`]) {
             const bType = tile.buildingId as BuildingType;
             const cfg = BUILDING_CONFIGS[bType];
@@ -3098,6 +3334,7 @@ export class MapSystem implements GameSystem {
               hp: cfg.maxHp,
               maxHp: cfg.maxHp,
               storedResources: {},
+              productionProgress: {},
               lastProducedAt: Date.now(),
               paused: false,
               autoCollect: false,
@@ -3111,12 +3348,14 @@ export class MapSystem implements GameSystem {
     for (const building of Object.values(this.buildings)) {
       if (building.paused === undefined) building.paused = false;
       if (building.autoCollect === undefined) building.autoCollect = false;
+      if (!building.productionProgress) building.productionProgress = {};
     }
 
     // 如果没有恢复到生产时间，使用当前时间
     if (savedProdAt === undefined) {
       this.lastAutoProductionAt = Date.now();
     }
+    this.syncResearchStationState();
     this.version++;
   }
   reset(): void {
@@ -3126,6 +3365,7 @@ export class MapSystem implements GameSystem {
     this.unlockedTeleports = {};
     this.actionPoints = ACTION_POINTS_CONFIG.maxPoints;
     this.lastAutoProductionAt = Date.now();
+    this.syncResearchStationState();
     this.version++;
   }
 }

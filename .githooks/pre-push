@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+set -e
+
+echo "[design-gate] pre-push: npm run verify:design"
+npm run verify:design

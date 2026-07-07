@@ -12,6 +12,11 @@
       <div v-else class="status-idle">
         <span class="status-badge safe">安全</span>
         <span class="next-invasion">下次入侵：{{ formatTime(status.nextInvasionIn) }}</span>
+        <div class="map-defense-summary">
+          <span>地图防御：{{ status.usesMapDefense ? '已接入' : '未接入' }}</span>
+          <span>可入侵星球：{{ status.eligiblePlanetCount }}</span>
+          <span>新手保护：{{ status.protectedPlanetIds.map(getPlanetName).join('、') }}</span>
+        </div>
       </div>
     </div>
 
@@ -73,6 +78,9 @@ defineProps<{
     towerDamage: number;
     buildingDamage: number;
     buildingHpPercent: number;
+    eligiblePlanetCount: number;
+    protectedPlanetIds: string[];
+    usesMapDefense: boolean;
   };
   streak: number;
   isAdmin: boolean;
@@ -87,6 +95,7 @@ function getPlanetName(planetId: string | null): string {
     origin: '起源星', xuantie: '玄铁星', lingzhi: '灵植星',
     youming: '幽冥星', tianjing: '天晶星', huoshan: '火山星',
     bingfeng: '冰封星', hundun: '混沌星', fukong: '浮空星', shenyuan: '深渊星',
+    shenyu: '神域星', xuming: '虚明星',
   };
   return planetId ? names[planetId] ?? planetId : '';
 }
@@ -122,6 +131,21 @@ function formatTime(seconds: number): string {
 
 .status-badge.safe { background: var(--bg-success-strong); color: var(--color-success-light); }
 .status-badge.danger { background: var(--bg-danger-stronger); color: var(--color-danger-light); }
+
+.map-defense-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.map-defense-summary span {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--bg-card);
+}
 
 .type-badge {
   margin-left: 8px;

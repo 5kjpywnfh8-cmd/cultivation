@@ -29,6 +29,10 @@ const weatherConfig = computed(() => {
   return props.weatherSystem.getWeatherConfig(currentWeather.value);
 });
 
+const weatherChances = computed(() => {
+  return props.weatherSystem.getWeatherChanceInfo(props.currentPlanet);
+});
+
 const weatherRemaining = computed(() => {
   return props.state.weather.weatherRemaining[props.currentPlanet] ?? 0;
 });
@@ -111,6 +115,10 @@ function formatTime(seconds: number): string {
 function weatherOptionLabel(weather: { icon: string; name: string; gatherMultiplier: number }) {
   return `${weather.icon} ${weather.name} (采集×${weather.gatherMultiplier.toFixed(1)})`;
 }
+
+function formatChance(chance: number): string {
+  return `${Math.round(chance * 100)}%`;
+}
 </script>
 
 <template>
@@ -125,6 +133,16 @@ function weatherOptionLabel(weather: { icon: string; name: string; gatherMultipl
     </div>
     <div v-if="isSpecialWeather" class="weather-bonus">
       采集 +{{ Math.round(((weatherConfig?.gatherMultiplier ?? 1) - 1) * 100) }}%
+    </div>
+    <div class="weather-chances">
+      <span
+        v-for="weather in weatherChances"
+        :key="weather.type"
+        class="weather-chance"
+        :class="{ current: weather.type === currentWeather }"
+      >
+        {{ weather.icon }} {{ weather.name }} {{ formatChance(weather.chance) }}
+      </span>
     </div>
 
     <!-- 天气干预入口（化神期及以上可见） -->
@@ -221,6 +239,27 @@ function weatherOptionLabel(weather: { icon: string; name: string; gatherMultipl
   font-size: 12px;
   color: var(--accent-cyan);
   margin-left: auto;
+}
+
+.weather-chances {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.weather-chance {
+  padding: 2px 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+}
+
+.weather-chance.current {
+  color: var(--accent-cyan);
+  border-color: var(--accent-cyan);
 }
 
 /* 天气干预区域 */

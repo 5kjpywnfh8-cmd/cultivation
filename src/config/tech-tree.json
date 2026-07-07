@@ -1,54 +1,1407 @@
 {
-  "_comment": "科技树配置表 - 数据源：12-科技树系统.md",
-  "version": 2,
+  "_comment": "科技树配置表 - 数据源：游戏制作/设计方案/玩法系统/16-科技树系统.md；75固定节点+6无限节点；设计方案优先。",
+  "version": 3,
+  "designSource": "游戏制作/设计方案/玩法系统/16-科技树系统.md",
+  "branchAliases": {
+    "produce": "production",
+    "explore": "exploration"
+  },
+  "effectConsumers": {
+    "gatherSpeed": {
+      "consumers": [
+        "ResourceSystem.getGatherSpeedBonus"
+      ]
+    },
+    "autoCollectSpeed": {
+      "consumers": [
+        "ResourceSystem.getAutoCollectSpeedBonus"
+      ]
+    },
+    "dropRate": {
+      "consumers": [
+        "CombatSystem.dropRewardCalculation"
+      ]
+    },
+    "rareResourceChance": {
+      "consumers": [
+        "MapSystem.rollRareResourceBonus"
+      ]
+    },
+    "produceSpeed": {
+      "consumers": [
+        "MapSystem.getProductionTechMultiplier",
+        "ProductionSystem.getProductionSpeedMultiplier"
+      ]
+    },
+    "produceOutput": {
+      "consumers": [
+        "ProductionSystem.getProductionOutputMultiplier"
+      ]
+    },
+    "outputBonus": {
+      "consumers": [
+        "ProductionSystem.getProductionOutputMultiplier"
+      ]
+    },
+    "qualityBonus": {
+      "consumers": [
+        "ProductionSystem.getForgeQualityBonus"
+      ]
+    },
+    "defenseTowerDmg": {
+      "consumers": [
+        "MapSystem.getDefenseTowerDps"
+      ]
+    },
+    "exploreSpeed": {
+      "consumers": [
+        "MapSystem.getExploreSpeedMultiplier"
+      ]
+    },
+    "buildSpeed": {
+      "consumers": [
+        "MapSystem.getBuildDurationMs"
+      ]
+    },
+    "buildingLimit": {
+      "consumers": [
+        "MapSystem.getBuildingLimit"
+      ]
+    },
+    "adjacentBonus": {
+      "consumers": [
+        "MapSystem.getAdjacencyMultiplier"
+      ]
+    },
+    "buildingHp": {
+      "consumers": [
+        "MapSystem.getEffectiveBuildingMaxHp"
+      ]
+    },
+    "attackPct": {
+      "consumers": [
+        "CombatSystem.getEffectivePlayerStats"
+      ]
+    },
+    "penetration": {
+      "consumers": [
+        "CombatSystem.getEffectivePlayerStats"
+      ]
+    },
+    "allStats": {
+      "consumers": [
+        "TechTreeSystem.allStatsPctAlias",
+        "CombatSystem.getEffectivePlayerStats"
+      ]
+    },
+    "critRate": {
+      "consumers": [
+        "CombatSystem.getEffectivePlayerStats"
+      ]
+    },
+    "critDmg": {
+      "consumers": [
+        "CombatSystem.getEffectivePlayerStats"
+      ]
+    },
+    "skillDmg": {
+      "consumers": [
+        "CombatSystem.damageCalculation"
+      ]
+    },
+    "starCoinGain": {
+      "consumers": [
+        "CombatSystem.rewardCalculation",
+        "ShopSystem.sellPriceCalculation"
+      ]
+    },
+    "spiritStoneGain": {
+      "consumers": [
+        "CombatSystem.rewardCalculation"
+      ]
+    },
+    "tradeDiscount": {
+      "consumers": [
+        "ShopSystem.getPriceMultiplier"
+      ]
+    },
+    "starYuanGain": {
+      "consumers": [
+        "RealmSystem.getSetBonus via App.combinedBonusProvider"
+      ]
+    }
+  },
   "nodes": {
-    "gather_t1": { "id": "gather_t1", "name": "基础工具强化", "branch": "gather", "tier": 1, "cost": 100, "prerequisites": [], "effects": { "gatherSpeed": 0.20 } },
-    "gather_t2": { "id": "gather_t2", "name": "深层挖掘", "branch": "gather", "tier": 2, "cost": 300, "prerequisites": ["gather_t1"], "effects": { "gatherSpeed": 0.20 } },
-    "gather_t3": { "id": "gather_t3", "name": "自动采集升级", "branch": "gather", "tier": 3, "cost": 800, "prerequisites": ["gather_t2"], "effects": { "autoCollectSpeed": 0.30 } },
-    "gather_t4": { "id": "gather_t4", "name": "资源探测", "branch": "gather", "tier": 4, "cost": 2000, "prerequisites": ["gather_t3"], "effects": { "gatherSpeed": 0.30, "dropRate": 0.10 } },
-    "gather_t5": { "id": "gather_t5", "name": "精准采集", "branch": "gather", "tier": 5, "cost": 5000, "prerequisites": ["gather_t4"], "effects": { "gatherSpeed": 0.50 } },
-    "gather_t6": { "id": "gather_t6", "name": "资源再生", "branch": "gather", "tier": 6, "cost": 12000, "prerequisites": ["gather_t5"], "effects": { "gatherSpeed": 1.00, "autoCollectSpeed": 0.50 } },
-
-    "produce_t1": { "id": "produce_t1", "name": "基础工艺", "branch": "produce", "tier": 1, "cost": 100, "prerequisites": [], "effects": { "produceSpeed": 0.20 } },
-    "produce_t2": { "id": "produce_t2", "name": "批量生产", "branch": "produce", "tier": 2, "cost": 300, "prerequisites": ["produce_t1"], "effects": { "produceSpeed": 0.20 } },
-    "produce_t3": { "id": "produce_t3", "name": "品质提升", "branch": "produce", "tier": 3, "cost": 800, "prerequisites": ["produce_t2"], "effects": { "qualityBonus": 0.30 } },
-    "produce_t4": { "id": "produce_t4", "name": "配方优化", "branch": "produce", "tier": 4, "cost": 2000, "prerequisites": ["produce_t3"], "effects": { "materialSave": 0.20 } },
-    "produce_t5": { "id": "produce_t5", "name": "自动化", "branch": "produce", "tier": 5, "cost": 5000, "prerequisites": ["produce_t4"], "effects": { "produceSpeed": 0.50 } },
-    "produce_t6": { "id": "produce_t6", "name": "超频生产", "branch": "produce", "tier": 6, "cost": 12000, "prerequisites": ["produce_t5"], "effects": { "produceSpeed": 3.00 } },
-
-    "explore_t1": { "id": "explore_t1", "name": "星图扩展", "branch": "explore", "tier": 1, "cost": 100, "prerequisites": [], "effects": { "exploreSpeed": 0.10 } },
-    "explore_t2": { "id": "explore_t2", "name": "引擎升级", "branch": "explore", "tier": 2, "cost": 300, "prerequisites": ["explore_t1"], "effects": { "shipSpeed": 0.30 } },
-    "explore_t3": { "id": "explore_t3", "name": "装载优化", "branch": "explore", "tier": 3, "cost": 800, "prerequisites": ["explore_t2"], "effects": { "shipCapacity": 0.50 } },
-    "explore_t4": { "id": "explore_t4", "name": "传送门升级", "branch": "explore", "tier": 4, "cost": 2000, "prerequisites": ["explore_t3"], "effects": { "portalCost": -0.50 } },
-    "explore_t5": { "id": "explore_t5", "name": "跨星系航行", "branch": "explore", "tier": 5, "cost": 5000, "prerequisites": ["explore_t4"], "effects": { "rareResourceChance": 0.15 } },
-    "explore_t6": { "id": "explore_t6", "name": "维度跳跃", "branch": "explore", "tier": 6, "cost": 12000, "prerequisites": ["explore_t5"], "effects": { "rareResourceChance": 0.30 } },
-
-    "combat_t1": { "id": "combat_t1", "name": "战斗入门", "branch": "combat", "tier": 1, "cost": 200, "prerequisites": [], "effects": { "attackPct": 0.05 } },
-    "combat_t2": { "id": "combat_t2", "name": "武器精通", "branch": "combat", "tier": 2, "cost": 500, "prerequisites": ["combat_t1"], "effects": { "attackPct": 0.10 } },
-    "combat_t3": { "id": "combat_t3", "name": "暴击强化", "branch": "combat", "tier": 3, "cost": 1500, "prerequisites": ["combat_t2"], "effects": { "critRate": 0.05, "critDmg": 0.15 } },
-    "combat_t4": { "id": "combat_t4", "name": "战意昂扬", "branch": "combat", "tier": 4, "cost": 4000, "prerequisites": ["combat_t3"], "effects": { "attackPct": 0.15, "skillDmg": 0.15 } },
-    "combat_t5": { "id": "combat_t5", "name": "破甲专精", "branch": "combat", "tier": 5, "cost": 10000, "prerequisites": ["combat_t4"], "effects": { "penetration": 0.10 } },
-    "combat_t6": { "id": "combat_t6", "name": "战神附体", "branch": "combat", "tier": 6, "cost": 25000, "prerequisites": ["combat_t5"], "effects": { "attackPct": 0.30, "critDmg": 0.50 } },
-
-    "building_t1": { "id": "building_t1", "name": "基础建造", "branch": "building", "tier": 1, "cost": 200, "prerequisites": [], "effects": { "buildSpeed": 0.20 } },
-    "building_t2": { "id": "building_t2", "name": "结构强化", "branch": "building", "tier": 2, "cost": 500, "prerequisites": ["building_t1"], "effects": { "buildingHp": 0.30 } },
-    "building_t3": { "id": "building_t3", "name": "高效布局", "branch": "building", "tier": 3, "cost": 1500, "prerequisites": ["building_t2"], "effects": { "adjacentBonus": 0.10 } },
-    "building_t4": { "id": "building_t4", "name": "自动化扩建", "branch": "building", "tier": 4, "cost": 4000, "prerequisites": ["building_t3"], "effects": { "buildSpeed": 0.50, "buildingLimit": 5 } },
-    "building_t5": { "id": "building_t5", "name": "防御工事", "branch": "building", "tier": 5, "cost": 10000, "prerequisites": ["building_t4"], "effects": { "defenseTowerDmg": 0.30 } },
-    "building_t6": { "id": "building_t6", "name": "奇迹建筑", "branch": "building", "tier": 6, "cost": 25000, "prerequisites": ["building_t5"], "effects": { "buildingHp": 1.00, "adjacentBonus": 0.25 } },
-
-    "economy_t1": { "id": "economy_t1", "name": "商业基础", "branch": "economy", "tier": 1, "cost": 200, "prerequisites": [], "effects": { "starCoinGain": 0.10 } },
-    "economy_t2": { "id": "economy_t2", "name": "议价技巧", "branch": "economy", "tier": 2, "cost": 500, "prerequisites": ["economy_t1"], "effects": { "tradeDiscount": 0.10 } },
-    "economy_t3": { "id": "economy_t3", "name": "星元提炼", "branch": "economy", "tier": 3, "cost": 1500, "prerequisites": ["economy_t2"], "effects": { "starYuanGain": 0.20 } },
-    "economy_t4": { "id": "economy_t4", "name": "灵石经营", "branch": "economy", "tier": 4, "cost": 4000, "prerequisites": ["economy_t3"], "effects": { "spiritStoneGain": 0.25 } },
-    "economy_t5": { "id": "economy_t5", "name": "市场掌控", "branch": "economy", "tier": 5, "cost": 10000, "prerequisites": ["economy_t4"], "effects": { "starCoinGain": 0.50, "tradeDiscount": 0.15 } },
-    "economy_t6": { "id": "economy_t6", "name": "经济霸权", "branch": "economy", "tier": 6, "cost": 25000, "prerequisites": ["economy_t5"], "effects": { "starCoinGain": 1.00, "spiritStoneGain": 0.50 } },
-
-    "linkage_t1": { "id": "linkage_t1", "name": "采集联动", "branch": "linkage", "tier": 1, "cost": 500, "prerequisites": ["gather_t3", "produce_t2"], "effects": { "gatherSpeed": 0.15, "produceSpeed": 0.15 } },
-    "linkage_t2": { "id": "linkage_t2", "name": "战备补给", "branch": "linkage", "tier": 2, "cost": 1500, "prerequisites": ["combat_t3", "economy_t2"], "effects": { "attackPct": 0.10, "starCoinGain": 0.20 } },
-    "linkage_t3": { "id": "linkage_t3", "name": "探索生产", "branch": "linkage", "tier": 3, "cost": 4000, "prerequisites": ["explore_t4", "produce_t4"], "effects": { "exploreSpeed": 0.25, "produceSpeed": 0.25 } },
-    "linkage_t4": { "id": "linkage_t4", "name": "建筑经济", "branch": "linkage", "tier": 4, "cost": 10000, "prerequisites": ["building_t4", "economy_t4"], "effects": { "buildSpeed": 0.30, "starCoinGain": 0.30 } },
-    "linkage_t5": { "id": "linkage_t5", "name": "全方位强化", "branch": "linkage", "tier": 5, "cost": 25000, "prerequisites": ["gather_t6", "produce_t6", "combat_t6"], "effects": { "allStats": 0.15, "gatherSpeed": 0.30, "produceSpeed": 0.30 } },
-    "linkage_t6": { "id": "linkage_t6", "name": "无限循环", "branch": "linkage", "tier": 6, "cost": 60000, "prerequisites": ["linkage_t5", "explore_t6", "economy_t6", "building_t6"], "effects": { "allStats": 0.50, "starYuanGain": 1.00 } }
+    "gather_t1": {
+      "id": "gather_t1",
+      "name": "基础工具",
+      "description": "采集速度提升，建立采集分支起点。",
+      "branch": "gather",
+      "tier": 1,
+      "cost": 100,
+      "prerequisites": [],
+      "effects": {
+        "gatherSpeed": 0.2
+      },
+      "unlockCondition": null
+    },
+    "gather_t2a": {
+      "id": "gather_t2a",
+      "name": "深层挖掘",
+      "description": "提升稀有资源发现概率，模拟深层矿脉解锁。",
+      "branch": "gather",
+      "tier": 2,
+      "cost": 300,
+      "prerequisites": [
+        "gather_t1"
+      ],
+      "effects": {
+        "rareResourceChance": 0.05
+      },
+      "unlockCondition": null
+    },
+    "gather_t2b": {
+      "id": "gather_t2b",
+      "name": "灵田改良",
+      "description": "提升自动采集和灵田相关采集效率。",
+      "branch": "gather",
+      "tier": 2,
+      "cost": 300,
+      "prerequisites": [
+        "gather_t1"
+      ],
+      "effects": {
+        "autoCollectSpeed": 0.3
+      },
+      "unlockCondition": null
+    },
+    "gather_t3a": {
+      "id": "gather_t3a",
+      "name": "精准采集",
+      "description": "提升战斗和采集掉落收益。",
+      "branch": "gather",
+      "tier": 3,
+      "cost": 800,
+      "prerequisites": [
+        "gather_t2a"
+      ],
+      "effects": {
+        "dropRate": 0.5
+      },
+      "unlockCondition": null
+    },
+    "gather_t3b": {
+      "id": "gather_t3b",
+      "name": "灵液提纯",
+      "description": "提升资源采集效率，代表灵液品质提升。",
+      "branch": "gather",
+      "tier": 3,
+      "cost": 800,
+      "prerequisites": [
+        "gather_t2b"
+      ],
+      "effects": {
+        "gatherSpeed": 0.25
+      },
+      "unlockCondition": null
+    },
+    "gather_t4a": {
+      "id": "gather_t4a",
+      "name": "资源探测",
+      "description": "提高地图采集时的稀有资源追加概率。",
+      "branch": "gather",
+      "tier": 4,
+      "cost": 2000,
+      "prerequisites": [
+        "gather_t3a"
+      ],
+      "effects": {
+        "rareResourceChance": 0.1
+      },
+      "unlockCondition": null
+    },
+    "gather_t4b": {
+      "id": "gather_t4b",
+      "name": "生命精华",
+      "description": "提升特殊采集与掉落收益。",
+      "branch": "gather",
+      "tier": 4,
+      "cost": 2000,
+      "prerequisites": [
+        "gather_t3b"
+      ],
+      "effects": {
+        "dropRate": 0.1
+      },
+      "unlockCondition": null
+    },
+    "gather_t5a": {
+      "id": "gather_t5a",
+      "name": "矿脉再生",
+      "description": "大幅提升采集速度，缩短资源循环。",
+      "branch": "gather",
+      "tier": 5,
+      "cost": 5000,
+      "prerequisites": [
+        "gather_t4a"
+      ],
+      "effects": {
+        "gatherSpeed": 0.5
+      },
+      "unlockCondition": null
+    },
+    "gather_t5b": {
+      "id": "gather_t5b",
+      "name": "精准富集",
+      "description": "进一步提高稀有资源追加概率。",
+      "branch": "gather",
+      "tier": 5,
+      "cost": 5000,
+      "prerequisites": [
+        "gather_t4b"
+      ],
+      "effects": {
+        "rareResourceChance": 0.15
+      },
+      "unlockCondition": null
+    },
+    "gather_t6": {
+      "id": "gather_t6",
+      "name": "资源倍增",
+      "description": "采集分支终极节点，大幅提升采集与自动采集效率。",
+      "branch": "gather",
+      "tier": 6,
+      "cost": 12000,
+      "prerequisites": [
+        "gather_t5a",
+        "gather_t5b"
+      ],
+      "effects": {
+        "gatherSpeed": 1,
+        "autoCollectSpeed": 0.5
+      },
+      "unlockCondition": null
+    },
+    "production_t1": {
+      "id": "production_t1",
+      "name": "基础工艺",
+      "description": "提升地图建筑生产速度。",
+      "branch": "production",
+      "tier": 1,
+      "cost": 100,
+      "prerequisites": [],
+      "effects": {
+        "produceSpeed": 0.2
+      },
+      "unlockCondition": null
+    },
+    "production_t2a": {
+      "id": "production_t2a",
+      "name": "批量生产",
+      "description": "提升生产建筑输出倍率。",
+      "branch": "production",
+      "tier": 2,
+      "cost": 300,
+      "prerequisites": [
+        "production_t1"
+      ],
+      "effects": {
+        "produceOutput": 1
+      },
+      "unlockCondition": null
+    },
+    "production_t2b": {
+      "id": "production_t2b",
+      "name": "品质提升",
+      "description": "提升锻造和生产品质加成。",
+      "branch": "production",
+      "tier": 2,
+      "cost": 300,
+      "prerequisites": [
+        "production_t1"
+      ],
+      "effects": {
+        "qualityBonus": 0.3
+      },
+      "unlockCondition": null
+    },
+    "production_t3a": {
+      "id": "production_t3a",
+      "name": "自动化",
+      "description": "提升建筑生产速度，强化离线生产基础。",
+      "branch": "production",
+      "tier": 3,
+      "cost": 800,
+      "prerequisites": [
+        "production_t2a"
+      ],
+      "effects": {
+        "produceSpeed": 0.5
+      },
+      "unlockCondition": null
+    },
+    "production_t3b": {
+      "id": "production_t3b",
+      "name": "配方优化",
+      "description": "提升有效产出，抵消生产损耗。",
+      "branch": "production",
+      "tier": 3,
+      "cost": 800,
+      "prerequisites": [
+        "production_t2b"
+      ],
+      "effects": {
+        "outputBonus": 0.2
+      },
+      "unlockCondition": null
+    },
+    "production_t4a": {
+      "id": "production_t4a",
+      "name": "超频生产",
+      "description": "生产速度大幅提升。",
+      "branch": "production",
+      "tier": 4,
+      "cost": 2000,
+      "prerequisites": [
+        "production_t3a"
+      ],
+      "effects": {
+        "produceSpeed": 2
+      },
+      "unlockCondition": null
+    },
+    "production_t4b": {
+      "id": "production_t4b",
+      "name": "精炼工艺",
+      "description": "进一步提升生产和锻造品质。",
+      "branch": "production",
+      "tier": 4,
+      "cost": 2000,
+      "prerequisites": [
+        "production_t3b"
+      ],
+      "effects": {
+        "qualityBonus": 0.2
+      },
+      "unlockCondition": null
+    },
+    "production_t5a": {
+      "id": "production_t5a",
+      "name": "无废料",
+      "description": "通过产出加成表达材料回收收益。",
+      "branch": "production",
+      "tier": 5,
+      "cost": 5000,
+      "prerequisites": [
+        "production_t4a"
+      ],
+      "effects": {
+        "outputBonus": 0.1
+      },
+      "unlockCondition": null
+    },
+    "production_t5b": {
+      "id": "production_t5b",
+      "name": "流水线调度",
+      "description": "提升建筑生产输出和调度效率。",
+      "branch": "production",
+      "tier": 5,
+      "cost": 5000,
+      "prerequisites": [
+        "production_t4b"
+      ],
+      "effects": {
+        "produceOutput": 0.25
+      },
+      "unlockCondition": null
+    },
+    "production_t6": {
+      "id": "production_t6",
+      "name": "完美生产",
+      "description": "生产分支终极节点，兼具产出和品质提升。",
+      "branch": "production",
+      "tier": 6,
+      "cost": 12000,
+      "prerequisites": [
+        "production_t5a",
+        "production_t5b"
+      ],
+      "effects": {
+        "produceOutput": 0.5,
+        "qualityBonus": 0.4
+      },
+      "unlockCondition": null
+    },
+    "exploration_t1": {
+      "id": "exploration_t1",
+      "name": "星图扩展",
+      "description": "提升地图行动和探索效率。",
+      "branch": "exploration",
+      "tier": 1,
+      "cost": 100,
+      "prerequisites": [],
+      "effects": {
+        "exploreSpeed": 0.1
+      },
+      "unlockCondition": null
+    },
+    "exploration_t2a": {
+      "id": "exploration_t2a",
+      "name": "引擎升级",
+      "description": "提升地图移动与行动恢复相关效率。",
+      "branch": "exploration",
+      "tier": 2,
+      "cost": 300,
+      "prerequisites": [
+        "exploration_t1"
+      ],
+      "effects": {
+        "exploreSpeed": 0.3
+      },
+      "unlockCondition": null
+    },
+    "exploration_t2b": {
+      "id": "exploration_t2b",
+      "name": "防御工事",
+      "description": "提升防御塔输出，代表防御覆盖增强。",
+      "branch": "exploration",
+      "tier": 2,
+      "cost": 300,
+      "prerequisites": [
+        "exploration_t1"
+      ],
+      "effects": {
+        "defenseTowerDmg": 0.2
+      },
+      "unlockCondition": null
+    },
+    "exploration_t3a": {
+      "id": "exploration_t3a",
+      "name": "传送门升级",
+      "description": "提升探索效率，降低传送与移动压力。",
+      "branch": "exploration",
+      "tier": 3,
+      "cost": 800,
+      "prerequisites": [
+        "exploration_t2a"
+      ],
+      "effects": {
+        "exploreSpeed": 0.2
+      },
+      "unlockCondition": null
+    },
+    "exploration_t3b": {
+      "id": "exploration_t3b",
+      "name": "建筑学",
+      "description": "缩短建造时间并提高建筑上限。",
+      "branch": "exploration",
+      "tier": 3,
+      "cost": 800,
+      "prerequisites": [
+        "exploration_t2b"
+      ],
+      "effects": {
+        "buildSpeed": 0.4,
+        "buildingLimit": 10
+      },
+      "unlockCondition": null
+    },
+    "exploration_t4a": {
+      "id": "exploration_t4a",
+      "name": "跨星系航行",
+      "description": "提升高阶星球稀有资源发现概率。",
+      "branch": "exploration",
+      "tier": 4,
+      "cost": 2000,
+      "prerequisites": [
+        "exploration_t3a"
+      ],
+      "effects": {
+        "rareResourceChance": 0.15
+      },
+      "unlockCondition": null
+    },
+    "exploration_t4b": {
+      "id": "exploration_t4b",
+      "name": "智能物流",
+      "description": "提升相邻建筑联动效率。",
+      "branch": "exploration",
+      "tier": 4,
+      "cost": 2000,
+      "prerequisites": [
+        "exploration_t3b"
+      ],
+      "effects": {
+        "adjacentBonus": 0.1
+      },
+      "unlockCondition": null
+    },
+    "exploration_t5a": {
+      "id": "exploration_t5a",
+      "name": "维度感知",
+      "description": "进一步提升稀有资源发现概率。",
+      "branch": "exploration",
+      "tier": 5,
+      "cost": 5000,
+      "prerequisites": [
+        "exploration_t4a"
+      ],
+      "effects": {
+        "rareResourceChance": 0.2
+      },
+      "unlockCondition": null
+    },
+    "exploration_t5b": {
+      "id": "exploration_t5b",
+      "name": "星门校准",
+      "description": "提升探索行动效率。",
+      "branch": "exploration",
+      "tier": 5,
+      "cost": 5000,
+      "prerequisites": [
+        "exploration_t4b"
+      ],
+      "effects": {
+        "exploreSpeed": 0.2
+      },
+      "unlockCondition": null
+    },
+    "exploration_t6": {
+      "id": "exploration_t6",
+      "name": "全图视野",
+      "description": "探索分支终极节点，大幅提升行动与探索效率。",
+      "branch": "exploration",
+      "tier": 6,
+      "cost": 12000,
+      "prerequisites": [
+        "exploration_t5a",
+        "exploration_t5b"
+      ],
+      "effects": {
+        "exploreSpeed": 1
+      },
+      "unlockCondition": null
+    },
+    "combat_t1": {
+      "id": "combat_t1",
+      "name": "战斗本能",
+      "description": "提升攻击。",
+      "branch": "combat",
+      "tier": 1,
+      "cost": 200,
+      "prerequisites": [],
+      "effects": {
+        "attackPct": 0.1
+      },
+      "unlockCondition": null
+    },
+    "combat_t2a": {
+      "id": "combat_t2a",
+      "name": "弱点分析",
+      "description": "提升穿透。",
+      "branch": "combat",
+      "tier": 2,
+      "cost": 500,
+      "prerequisites": [
+        "combat_t1"
+      ],
+      "effects": {
+        "penetration": 0.15
+      },
+      "unlockCondition": null
+    },
+    "combat_t2b": {
+      "id": "combat_t2b",
+      "name": "铁壁防御",
+      "description": "提升全属性，覆盖防御和生命成长。",
+      "branch": "combat",
+      "tier": 2,
+      "cost": 500,
+      "prerequisites": [
+        "combat_t1"
+      ],
+      "effects": {
+        "allStats": 0.15
+      },
+      "unlockCondition": null
+    },
+    "combat_t3a": {
+      "id": "combat_t3a",
+      "name": "暴击强化",
+      "description": "提升暴击率和暴击伤害。",
+      "branch": "combat",
+      "tier": 3,
+      "cost": 1500,
+      "prerequisites": [
+        "combat_t2a"
+      ],
+      "effects": {
+        "critRate": 0.1,
+        "critDmg": 0.15
+      },
+      "unlockCondition": null
+    },
+    "combat_t3b": {
+      "id": "combat_t3b",
+      "name": "生命强化",
+      "description": "通过全属性提升生命和防御。",
+      "branch": "combat",
+      "tier": 3,
+      "cost": 1500,
+      "prerequisites": [
+        "combat_t2b"
+      ],
+      "effects": {
+        "allStats": 0.2
+      },
+      "unlockCondition": null
+    },
+    "combat_t4a": {
+      "id": "combat_t4a",
+      "name": "技能增幅",
+      "description": "提升技能伤害。",
+      "branch": "combat",
+      "tier": 4,
+      "cost": 4000,
+      "prerequisites": [
+        "combat_t3a"
+      ],
+      "effects": {
+        "skillDmg": 0.3
+      },
+      "unlockCondition": null
+    },
+    "combat_t4b": {
+      "id": "combat_t4b",
+      "name": "战意护体",
+      "description": "提升全属性，表达伤害减免与生存增强。",
+      "branch": "combat",
+      "tier": 4,
+      "cost": 4000,
+      "prerequisites": [
+        "combat_t3b"
+      ],
+      "effects": {
+        "allStats": 0.15
+      },
+      "unlockCondition": null
+    },
+    "combat_t5a": {
+      "id": "combat_t5a",
+      "name": "战斗大师",
+      "description": "提升全战斗属性。",
+      "branch": "combat",
+      "tier": 5,
+      "cost": 10000,
+      "prerequisites": [
+        "combat_t4a"
+      ],
+      "effects": {
+        "allStats": 0.1
+      },
+      "unlockCondition": null
+    },
+    "combat_t5b": {
+      "id": "combat_t5b",
+      "name": "破甲专精",
+      "description": "进一步提升穿透。",
+      "branch": "combat",
+      "tier": 5,
+      "cost": 10000,
+      "prerequisites": [
+        "combat_t4b"
+      ],
+      "effects": {
+        "penetration": 0.1
+      },
+      "unlockCondition": null
+    },
+    "combat_t6": {
+      "id": "combat_t6",
+      "name": "无双战意",
+      "description": "战斗分支终极节点，大幅提升攻击和全属性。",
+      "branch": "combat",
+      "tier": 6,
+      "cost": 25000,
+      "prerequisites": [
+        "combat_t5a",
+        "combat_t5b"
+      ],
+      "effects": {
+        "attackPct": 1,
+        "allStats": 0.5
+      },
+      "unlockCondition": null
+    },
+    "building_t1": {
+      "id": "building_t1",
+      "name": "基础建造",
+      "description": "缩短建造时间。",
+      "branch": "building",
+      "tier": 1,
+      "cost": 200,
+      "prerequisites": [],
+      "effects": {
+        "buildSpeed": 0.1
+      },
+      "unlockCondition": null
+    },
+    "building_t2a": {
+      "id": "building_t2a",
+      "name": "加固结构",
+      "description": "提升建筑生命值。",
+      "branch": "building",
+      "tier": 2,
+      "cost": 500,
+      "prerequisites": [
+        "building_t1"
+      ],
+      "effects": {
+        "buildingHp": 0.3
+      },
+      "unlockCondition": null
+    },
+    "building_t2b": {
+      "id": "building_t2b",
+      "name": "高效运作",
+      "description": "提升建筑生产速度。",
+      "branch": "building",
+      "tier": 2,
+      "cost": 500,
+      "prerequisites": [
+        "building_t1"
+      ],
+      "effects": {
+        "produceSpeed": 0.2
+      },
+      "unlockCondition": null
+    },
+    "building_t3a": {
+      "id": "building_t3a",
+      "name": "快速建造",
+      "description": "大幅缩短建造时间。",
+      "branch": "building",
+      "tier": 3,
+      "cost": 1500,
+      "prerequisites": [
+        "building_t2a"
+      ],
+      "effects": {
+        "buildSpeed": 0.5
+      },
+      "unlockCondition": null
+    },
+    "building_t3b": {
+      "id": "building_t3b",
+      "name": "范围扩展",
+      "description": "提高相邻建筑联动效率。",
+      "branch": "building",
+      "tier": 3,
+      "cost": 1500,
+      "prerequisites": [
+        "building_t2b"
+      ],
+      "effects": {
+        "adjacentBonus": 0.1
+      },
+      "unlockCondition": null
+    },
+    "building_t4a": {
+      "id": "building_t4a",
+      "name": "自动修复",
+      "description": "通过建筑生命加成提升受损容错。",
+      "branch": "building",
+      "tier": 4,
+      "cost": 4000,
+      "prerequisites": [
+        "building_t3a"
+      ],
+      "effects": {
+        "buildingHp": 0.2
+      },
+      "unlockCondition": null
+    },
+    "building_t4b": {
+      "id": "building_t4b",
+      "name": "资源回收",
+      "description": "通过建筑上限提升拆建和布局空间。",
+      "branch": "building",
+      "tier": 4,
+      "cost": 4000,
+      "prerequisites": [
+        "building_t3b"
+      ],
+      "effects": {
+        "buildingLimit": 5
+      },
+      "unlockCondition": null
+    },
+    "building_t5a": {
+      "id": "building_t5a",
+      "name": "建筑大师",
+      "description": "提升建筑全局效率。",
+      "branch": "building",
+      "tier": 5,
+      "cost": 10000,
+      "prerequisites": [
+        "building_t4a"
+      ],
+      "effects": {
+        "adjacentBonus": 0.2
+      },
+      "unlockCondition": null
+    },
+    "building_t5b": {
+      "id": "building_t5b",
+      "name": "防御塔阵列",
+      "description": "提升防御塔输出。",
+      "branch": "building",
+      "tier": 5,
+      "cost": 10000,
+      "prerequisites": [
+        "building_t4b"
+      ],
+      "effects": {
+        "defenseTowerDmg": 0.3
+      },
+      "unlockCondition": null
+    },
+    "building_t6": {
+      "id": "building_t6",
+      "name": "奇观建筑",
+      "description": "建筑分支终极节点，提升建筑生命、上限和联动效率。",
+      "branch": "building",
+      "tier": 6,
+      "cost": 25000,
+      "prerequisites": [
+        "building_t5a",
+        "building_t5b"
+      ],
+      "effects": {
+        "buildingHp": 1,
+        "buildingLimit": 10,
+        "adjacentBonus": 0.25
+      },
+      "unlockCondition": null
+    },
+    "economy_t1": {
+      "id": "economy_t1",
+      "name": "讨价还价",
+      "description": "降低商店和交易成本。",
+      "branch": "economy",
+      "tier": 1,
+      "cost": 200,
+      "prerequisites": [],
+      "effects": {
+        "tradeDiscount": 0.1
+      },
+      "unlockCondition": null
+    },
+    "economy_t2a": {
+      "id": "economy_t2a",
+      "name": "高效交易",
+      "description": "提升星币收益。",
+      "branch": "economy",
+      "tier": 2,
+      "cost": 500,
+      "prerequisites": [
+        "economy_t1"
+      ],
+      "effects": {
+        "starCoinGain": 0.2
+      },
+      "unlockCondition": null
+    },
+    "economy_t2b": {
+      "id": "economy_t2b",
+      "name": "资源囤积",
+      "description": "提升星币收益，表达库存周转优势。",
+      "branch": "economy",
+      "tier": 2,
+      "cost": 500,
+      "prerequisites": [
+        "economy_t1"
+      ],
+      "effects": {
+        "starCoinGain": 0.1
+      },
+      "unlockCondition": null
+    },
+    "economy_t3a": {
+      "id": "economy_t3a",
+      "name": "灵石收益",
+      "description": "提升灵石掉落收益。",
+      "branch": "economy",
+      "tier": 3,
+      "cost": 1500,
+      "prerequisites": [
+        "economy_t2a"
+      ],
+      "effects": {
+        "spiritStoneGain": 0.2
+      },
+      "unlockCondition": null
+    },
+    "economy_t3b": {
+      "id": "economy_t3b",
+      "name": "星元加速",
+      "description": "提升星元获取。",
+      "branch": "economy",
+      "tier": 3,
+      "cost": 1500,
+      "prerequisites": [
+        "economy_t2b"
+      ],
+      "effects": {
+        "starYuanGain": 0.25
+      },
+      "unlockCondition": null
+    },
+    "economy_t4a": {
+      "id": "economy_t4a",
+      "name": "道韵经营",
+      "description": "提升灵石和高阶经济收益。",
+      "branch": "economy",
+      "tier": 4,
+      "cost": 4000,
+      "prerequisites": [
+        "economy_t3a"
+      ],
+      "effects": {
+        "spiritStoneGain": 0.15
+      },
+      "unlockCondition": null
+    },
+    "economy_t4b": {
+      "id": "economy_t4b",
+      "name": "离线收益",
+      "description": "提升星元获取，增强离线成长价值。",
+      "branch": "economy",
+      "tier": 4,
+      "cost": 4000,
+      "prerequisites": [
+        "economy_t3b"
+      ],
+      "effects": {
+        "starYuanGain": 0.3
+      },
+      "unlockCondition": null
+    },
+    "economy_t5a": {
+      "id": "economy_t5a",
+      "name": "经济大师",
+      "description": "提升星币和交易效率。",
+      "branch": "economy",
+      "tier": 5,
+      "cost": 10000,
+      "prerequisites": [
+        "economy_t4a"
+      ],
+      "effects": {
+        "starCoinGain": 0.5,
+        "tradeDiscount": 0.1
+      },
+      "unlockCondition": null
+    },
+    "economy_t5b": {
+      "id": "economy_t5b",
+      "name": "灵石经营",
+      "description": "进一步提升灵石收益。",
+      "branch": "economy",
+      "tier": 5,
+      "cost": 10000,
+      "prerequisites": [
+        "economy_t4b"
+      ],
+      "effects": {
+        "spiritStoneGain": 0.25
+      },
+      "unlockCondition": null
+    },
+    "economy_t6": {
+      "id": "economy_t6",
+      "name": "财富自由",
+      "description": "经济分支终极节点，大幅提升星币与灵石收益。",
+      "branch": "economy",
+      "tier": 6,
+      "cost": 25000,
+      "prerequisites": [
+        "economy_t5a",
+        "economy_t5b"
+      ],
+      "effects": {
+        "starCoinGain": 1,
+        "spiritStoneGain": 0.5
+      },
+      "unlockCondition": null
+    },
+    "linkage_ore_refining": {
+      "id": "linkage_ore_refining",
+      "name": "矿石精炼",
+      "description": "采集与生产联动，提升生产输出。",
+      "branch": "linkage",
+      "tier": 1,
+      "cost": 500,
+      "prerequisites": [
+        "gather_t2a",
+        "production_t2a"
+      ],
+      "effects": {
+        "produceOutput": 0.2
+      },
+      "unlockCondition": null
+    },
+    "linkage_farm_accel": {
+      "id": "linkage_farm_accel",
+      "name": "灵田加速",
+      "description": "采集与生产联动，提升自动采集和生产速度。",
+      "branch": "linkage",
+      "tier": 1,
+      "cost": 500,
+      "prerequisites": [
+        "gather_t2b",
+        "production_t2b"
+      ],
+      "effects": {
+        "autoCollectSpeed": 0.2,
+        "produceSpeed": 0.1
+      },
+      "unlockCondition": null
+    },
+    "linkage_battle_loot": {
+      "id": "linkage_battle_loot",
+      "name": "战利品",
+      "description": "战斗与采集联动，提高掉落。",
+      "branch": "linkage",
+      "tier": 2,
+      "cost": 1500,
+      "prerequisites": [
+        "combat_t2a",
+        "gather_t2a"
+      ],
+      "effects": {
+        "dropRate": 0.3
+      },
+      "unlockCondition": null
+    },
+    "linkage_building_reinforce": {
+      "id": "linkage_building_reinforce",
+      "name": "建筑强化",
+      "description": "建筑与探索联动，提高建筑生命。",
+      "branch": "linkage",
+      "tier": 2,
+      "cost": 1500,
+      "prerequisites": [
+        "building_t2a",
+        "exploration_t2b"
+      ],
+      "effects": {
+        "buildingHp": 0.5
+      },
+      "unlockCondition": null
+    },
+    "linkage_recycle": {
+      "id": "linkage_recycle",
+      "name": "资源回收",
+      "description": "采集与生产联动，提高产出回收。",
+      "branch": "linkage",
+      "tier": 3,
+      "cost": 4000,
+      "prerequisites": [
+        "gather_t3a",
+        "production_t3b"
+      ],
+      "effects": {
+        "outputBonus": 0.2
+      },
+      "unlockCondition": null
+    },
+    "linkage_defense_synergy": {
+      "id": "linkage_defense_synergy",
+      "name": "防御协同",
+      "description": "探索与生产联动，提高防御塔输出。",
+      "branch": "linkage",
+      "tier": 3,
+      "cost": 4000,
+      "prerequisites": [
+        "exploration_t2b",
+        "production_t2a"
+      ],
+      "effects": {
+        "defenseTowerDmg": 0.3
+      },
+      "unlockCondition": null
+    },
+    "linkage_economy_loop": {
+      "id": "linkage_economy_loop",
+      "name": "经济循环",
+      "description": "经济与生产联动，提高星币收益。",
+      "branch": "linkage",
+      "tier": 3,
+      "cost": 4000,
+      "prerequisites": [
+        "economy_t2a",
+        "production_t2b"
+      ],
+      "effects": {
+        "starCoinGain": 0.25
+      },
+      "unlockCondition": null
+    },
+    "linkage_star_logistics": {
+      "id": "linkage_star_logistics",
+      "name": "星际物流",
+      "description": "探索与生产联动，提升生产和相邻建筑效率。",
+      "branch": "linkage",
+      "tier": 4,
+      "cost": 10000,
+      "prerequisites": [
+        "exploration_t3a",
+        "production_t3a"
+      ],
+      "effects": {
+        "produceSpeed": 0.2,
+        "adjacentBonus": 0.1
+      },
+      "unlockCondition": null
+    },
+    "linkage_combat_economy": {
+      "id": "linkage_combat_economy",
+      "name": "战斗经济",
+      "description": "战斗与经济联动，提高击杀星币收益。",
+      "branch": "linkage",
+      "tier": 4,
+      "cost": 10000,
+      "prerequisites": [
+        "combat_t3a",
+        "economy_t3a"
+      ],
+      "effects": {
+        "starCoinGain": 0.5
+      },
+      "unlockCondition": null
+    },
+    "linkage_building_economy": {
+      "id": "linkage_building_economy",
+      "name": "建筑经济",
+      "description": "建筑与经济联动，提高建筑产出价值。",
+      "branch": "linkage",
+      "tier": 4,
+      "cost": 10000,
+      "prerequisites": [
+        "building_t3b",
+        "economy_t3b"
+      ],
+      "effects": {
+        "starCoinGain": 0.3,
+        "adjacentBonus": 0.1
+      },
+      "unlockCondition": null
+    },
+    "linkage_full_automation": {
+      "id": "linkage_full_automation",
+      "name": "全自动化",
+      "description": "生产与探索联动，提升建筑运作效率。",
+      "branch": "linkage",
+      "tier": 5,
+      "cost": 25000,
+      "prerequisites": [
+        "production_t4a",
+        "exploration_t4b"
+      ],
+      "effects": {
+        "produceSpeed": 0.3,
+        "adjacentBonus": 0.2
+      },
+      "unlockCondition": null
+    },
+    "linkage_ultimate_gather": {
+      "id": "linkage_ultimate_gather",
+      "name": "终极采集",
+      "description": "采集与生产联动，提升采集和品质。",
+      "branch": "linkage",
+      "tier": 5,
+      "cost": 25000,
+      "prerequisites": [
+        "gather_t4a",
+        "production_t4b"
+      ],
+      "effects": {
+        "gatherSpeed": 0.4,
+        "qualityBonus": 0.2
+      },
+      "unlockCondition": null
+    },
+    "linkage_ultimate_combat": {
+      "id": "linkage_ultimate_combat",
+      "name": "终极战斗",
+      "description": "战斗与建筑联动，提高防御塔和技能输出。",
+      "branch": "linkage",
+      "tier": 5,
+      "cost": 25000,
+      "prerequisites": [
+        "combat_t4a",
+        "building_t4a"
+      ],
+      "effects": {
+        "defenseTowerDmg": 1,
+        "skillDmg": 0.2
+      },
+      "unlockCondition": null
+    },
+    "linkage_ultimate_economy": {
+      "id": "linkage_ultimate_economy",
+      "name": "终极经济",
+      "description": "经济与采集联动，提高灵石和掉落收益。",
+      "branch": "linkage",
+      "tier": 5,
+      "cost": 25000,
+      "prerequisites": [
+        "economy_t4a",
+        "gather_t4b"
+      ],
+      "effects": {
+        "spiritStoneGain": 0.5,
+        "dropRate": 0.2
+      },
+      "unlockCondition": null
+    },
+    "linkage_dimension_jump": {
+      "id": "linkage_dimension_jump",
+      "name": "维度跳跃",
+      "description": "探索与采集联动，提升稀有资源和探索效率。",
+      "branch": "linkage",
+      "tier": 6,
+      "cost": 60000,
+      "prerequisites": [
+        "exploration_t4a",
+        "gather_t4a"
+      ],
+      "effects": {
+        "rareResourceChance": 0.3,
+        "exploreSpeed": 0.3
+      },
+      "unlockCondition": null
+    },
+    "infinite_gather": {
+      "id": "infinite_gather",
+      "name": "无限采集",
+      "description": "每级提升采集效率。",
+      "branch": "infinite",
+      "tier": 99,
+      "cost": 0,
+      "prerequisites": [
+        "gather_t6"
+      ],
+      "effects": {
+        "gatherSpeed": 0.02
+      },
+      "unlockCondition": null,
+      "repeatable": true,
+      "maxLevel": null,
+      "costCrystal": "red",
+      "costBase": 10,
+      "costGrowth": 1.2
+    },
+    "infinite_production": {
+      "id": "infinite_production",
+      "name": "无限生产",
+      "description": "每级提升生产效率。",
+      "branch": "infinite",
+      "tier": 99,
+      "cost": 0,
+      "prerequisites": [
+        "production_t6"
+      ],
+      "effects": {
+        "produceSpeed": 0.02
+      },
+      "unlockCondition": null,
+      "repeatable": true,
+      "maxLevel": null,
+      "costCrystal": "red",
+      "costBase": 10,
+      "costGrowth": 1.2
+    },
+    "infinite_exploration": {
+      "id": "infinite_exploration",
+      "name": "无限探索",
+      "description": "每级提升探索行动效率。",
+      "branch": "infinite",
+      "tier": 99,
+      "cost": 0,
+      "prerequisites": [
+        "exploration_t6"
+      ],
+      "effects": {
+        "exploreSpeed": 0.02
+      },
+      "unlockCondition": null,
+      "repeatable": true,
+      "maxLevel": null,
+      "costCrystal": "red",
+      "costBase": 10,
+      "costGrowth": 1.2
+    },
+    "infinite_combat": {
+      "id": "infinite_combat",
+      "name": "无限战斗",
+      "description": "每级提升全战斗属性。",
+      "branch": "infinite",
+      "tier": 99,
+      "cost": 0,
+      "prerequisites": [
+        "combat_t6"
+      ],
+      "effects": {
+        "allStats": 0.02
+      },
+      "unlockCondition": null,
+      "repeatable": true,
+      "maxLevel": null,
+      "costCrystal": "red",
+      "costBase": 10,
+      "costGrowth": 1.2
+    },
+    "infinite_building": {
+      "id": "infinite_building",
+      "name": "无限建筑",
+      "description": "每级提升建筑效率。",
+      "branch": "infinite",
+      "tier": 99,
+      "cost": 0,
+      "prerequisites": [
+        "building_t6"
+      ],
+      "effects": {
+        "adjacentBonus": 0.02
+      },
+      "unlockCondition": null,
+      "repeatable": true,
+      "maxLevel": null,
+      "costCrystal": "red",
+      "costBase": 10,
+      "costGrowth": 1.2
+    },
+    "infinite_economy": {
+      "id": "infinite_economy",
+      "name": "无限经济",
+      "description": "每级提升经济收益。",
+      "branch": "infinite",
+      "tier": 99,
+      "cost": 0,
+      "prerequisites": [
+        "economy_t6"
+      ],
+      "effects": {
+        "starCoinGain": 0.02
+      },
+      "unlockCondition": null,
+      "repeatable": true,
+      "maxLevel": null,
+      "costCrystal": "red",
+      "costBase": 10,
+      "costGrowth": 1.2
+    }
   }
 }

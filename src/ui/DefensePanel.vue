@@ -1,61 +1,43 @@
 <template>
   <div class="defense-panel">
-    <h3>防御设施</h3>
+    <h3>旧防御设施</h3>
 
-    <!-- 设施列表 -->
+    <div class="compat-notice">
+      旧多设施防御仅用于旧档兼容展示；正式入侵防御请在星球地图建造统一防御塔。
+    </div>
+
     <div class="facility-list">
       <div v-for="config in configs" :key="config.id" class="facility-card">
         <div class="facility-header">
           <span class="facility-name">{{ config.name }}</span>
-          <span class="facility-count">{{ getCount(config.id) }}/{{ config.maxCount }}</span>
+          <span class="facility-count">旧档数量 {{ getCount(config.id) }}/{{ config.maxCount }}</span>
         </div>
         <div class="facility-desc">{{ config.description }}</div>
         <div class="facility-stats">
-          <span v-if="config.baseAttack > 0" class="stat">攻击: {{ config.baseAttack }}</span>
-          <span v-if="config.baseRange > 0" class="stat">射程: {{ config.baseRange }}</span>
-          <span class="stat">耐久: {{ config.baseDurability }}</span>
+          <span v-if="config.baseAttack > 0" class="stat">旧攻击 {{ config.baseAttack }}</span>
+          <span v-if="config.baseRange > 0" class="stat">旧射程 {{ config.baseRange }}</span>
+          <span class="stat">旧耐久 {{ config.baseDurability }}</span>
         </div>
-        <div class="facility-cost">
-          <span v-for="(amount, matId) in config.baseCost" :key="matId" class="cost-item">
-            {{ getItemName(matId) }}: {{ amount }}
+        <div class="legacy-cost">
+          旧建造消耗：
+          <span v-for="(amount, matId) in config.baseCost" :key="matId">
+            {{ matId }} ×{{ amount }}
           </span>
         </div>
-        <button
-          class="btn btn-place"
-          :disabled="getCount(config.id) >= config.maxCount || !canAfford(config)"
-          @click="$emit('place', config.id)"
-        >
-          放置
-        </button>
       </div>
     </div>
 
-    <!-- 已放置设施 -->
     <div v-if="facilities.length > 0" class="placed-section">
-      <h4>已放置设施</h4>
+      <h4>旧档设施快照</h4>
       <div class="placed-list">
         <div v-for="f in facilities" :key="f.id" class="placed-item">
           <span class="placed-name">{{ getFacilityName(f.type) }}</span>
           <span class="placed-level">Lv.{{ f.level }}</span>
           <div class="durability-bar">
-            <div class="durability-fill" :style="{ width: (f.durability / f.maxDurability * 100) + '%' }"></div>
+            <div class="durability-fill" :style="{ width: getDurabilityPercent(f) + '%' }"></div>
           </div>
           <span class="durability-text">{{ f.durability }}/{{ f.maxDurability }}</span>
-          <button
-            v-if="f.level < 5"
-            class="btn btn-upgrade"
-            :disabled="!canUpgrade(f)"
-            @click="$emit('upgrade', f.id)"
-          >
-            升级
-          </button>
-          <button
-            v-if="f.durability < f.maxDurability"
-            class="btn btn-repair"
-            @click="$emit('repair', f.id)"
-          >
-            修复
-          </button>
+          <span class="readonly-tag">只读</span>
         </div>
       </div>
     </div>
@@ -63,8 +45,6 @@
 </template>
 
 <script setup lang="ts">
-import { getItemName } from '../utils/names';
-
 interface FacilityConfig {
   id: string;
   name: string;
@@ -87,36 +67,26 @@ interface FacilityInstance {
 const props = defineProps<{
   configs: FacilityConfig[];
   facilities: FacilityInstance[];
-  inventory: Record<string, { quantity: number }>;
-  starCoins: number;
-}>();
-
-defineEmits<{
-  place: [type: string];
-  upgrade: [facilityId: string];
-  repair: [facilityId: string];
 }>();
 
 function getCount(type: string): number {
   return props.facilities.filter(f => f.type === type).length;
 }
 
-function canAfford(config: FacilityConfig): boolean {
-  for (const [matId, amount] of Object.entries(config.baseCost)) {
-    if ((props.inventory[matId]?.quantity ?? 0) < amount) return false;
-  }
-  return true;
-}
-
-function canUpgrade(facility: FacilityInstance): boolean {
-  const cost = Math.floor(1000 * Math.pow(1.5, facility.level));
-  return props.starCoins >= cost;
+function getDurabilityPercent(facility: FacilityInstance): number {
+  if (facility.maxDurability <= 0) return 0;
+  return Math.max(0, Math.min(100, (facility.durability / facility.maxDurability) * 100));
 }
 
 function getFacilityName(type: string): string {
   const names: Record<string, string> = {
-    arrow_tower: '箭塔', flame_tower: '火焰塔', ice_tower: '冰冻塔',
-    thunder_tower: '雷电塔', shield_generator: '护盾发生器', wall: '围墙', trap: '陷阱',
+    arrow_tower: '箭塔',
+    flame_tower: '火焰塔',
+    ice_tower: '冰冻塔',
+    thunder_tower: '雷电塔',
+    shield_generator: '护盾发生器',
+    wall: '围墙',
+    trap: '陷阱',
   };
   return names[type] ?? type;
 }
@@ -125,6 +95,17 @@ function getFacilityName(type: string): string {
 <style scoped>
 .defense-panel {
   padding: 12px;
+}
+
+.compat-notice {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-gold);
+  border-radius: 6px;
+  background: var(--bg-warning-deep);
+  color: var(--color-gold);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .facility-list {
@@ -143,6 +124,7 @@ function getFacilityName(type: string): string {
 .facility-header {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   align-items: center;
 }
 
@@ -154,6 +136,7 @@ function getFacilityName(type: string): string {
 .facility-count {
   color: var(--text-dimmer);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .facility-desc {
@@ -162,8 +145,10 @@ function getFacilityName(type: string): string {
   margin: 4px 0;
 }
 
-.facility-stats {
+.facility-stats,
+.legacy-cost {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 4px 0;
 }
@@ -173,43 +158,9 @@ function getFacilityName(type: string): string {
   color: var(--color-success-light);
 }
 
-.facility-cost {
-  display: flex;
-  gap: 6px;
-  margin: 4px 0;
-}
-
-.cost-item {
+.legacy-cost {
   font-size: 11px;
   color: var(--text-dim);
-}
-
-.btn {
-  padding: 4px 12px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.btn-place {
-  background: var(--bg-success-stronger);
-  color: var(--color-success-light);
-}
-
-.btn-upgrade {
-  background: var(--border-alt);
-  color: var(--color-mana);
-}
-
-.btn-repair {
-  background: var(--bg-warning-strong);
-  color: var(--color-purity);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .placed-section {
@@ -265,5 +216,13 @@ function getFacilityName(type: string): string {
   color: var(--text-dimmer);
   min-width: 50px;
   text-align: right;
+}
+
+.readonly-tag {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-size: 10px;
 }
 </style>

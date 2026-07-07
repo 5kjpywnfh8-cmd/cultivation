@@ -240,12 +240,11 @@ export class ResourceSystem implements GameSystem {
    * @param offlineSeconds 离线时长（秒），调用方已按境界上限裁剪
    * @returns 离线收益
    */
-  calculateOfflineEarnings(offlineSeconds: number): Record<string, number> {
+  calculateOfflineEarnings(offlineSeconds: number, rewardScale = this.getOfflineRewardScale()): Record<string, number> {
     // 调用方（SaveSystem）已按 maxOfflineSeconds 裁剪，此处不再重复裁剪
     if (offlineSeconds < 60) return {};
 
     const minutes = offlineSeconds / 60;
-    const blueprintMultiplier = this.state.offlineConfig.offlineMultiplier;
     const earnings: Record<string, number> = {};
 
     for (const planetId of this.state.offlineConfig.autoCollectPlanets) {
@@ -261,9 +260,9 @@ export class ResourceSystem implements GameSystem {
         const rate = resConfig.autoRate;
         const gatherSpeedBonus = this.getAutoCollectSpeedBonus();
         const planetMultiplier = this.getPlanetGatherMultiplier(planetId as PlanetId);
-        // 公式：自动速率 × 分钟数 × 蓝图倍率 × 采集速度 × 星球倍率 × 离线系数50%
+        // 公式：自动速率 × 分钟数 × 采集速度 × 星球倍率 × 离线系数50% × 后置缩放
         const amount = Math.floor(
-          rate * minutes * blueprintMultiplier * gatherSpeedBonus * planetMultiplier * GATHER_OFFLINE_COEFF,
+          rate * minutes * gatherSpeedBonus * planetMultiplier * GATHER_OFFLINE_COEFF * rewardScale,
         );
         if (amount > 0) {
           earnings[resourceId] = (earnings[resourceId] ?? 0) + amount;
@@ -272,6 +271,11 @@ export class ResourceSystem implements GameSystem {
     }
 
     return earnings;
+  }
+
+  private getOfflineRewardScale(): number {
+    const scale = this.state.offlineConfig.offlineMultiplier;
+    return Number.isFinite(scale) ? Math.max(0, Math.min(1, scale)) : 1;
   }
 
   /**

@@ -5,9 +5,9 @@
  * 负责整体布局：顶栏、侧边导航、内容区、底栏。
  * 集成所有系统，管理游戏状态。
  */
-import { ref, reactive, onMounted, onUnmounted, computed } from 'vue';
+import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue';
 import { createNewPlayerState } from './core/GameState';
-import type { PlayerState, DeviceType } from './core/GameState';
+import type { PlayerState, DeviceType, PlanetId, ResearchCrystalType } from './core/GameState';
 import { EventBus } from './core/EventBus';
 import { GameLoop } from './core/GameLoop';
 
@@ -32,7 +32,7 @@ import TutorialPanel from './ui/TutorialPanel.vue';
 import AdminPanel from './ui/AdminPanel.vue';
 
 // 引导系统
-import { TutorialSystem } from './systems/TutorialSystem';
+import { TutorialSystem, type SystemGuideBubble } from './systems/TutorialSystem';
 // 天气系统
 import { WeatherSystem } from './systems/WeatherSystem';
 // 生产系统
@@ -65,8 +65,6 @@ import InvasionPanel from './ui/InvasionPanel.vue';
 // 每日任务系统
 import { DailyQuestSystem } from './systems/DailyQuestSystem';
 import DailyQuestPanel from './ui/DailyQuestPanel.vue';
-// 套装面板
-import SetBonusPanel from './ui/SetBonusPanel.vue';
 // 成就系统
 import { AchievementSystem } from './systems/AchievementSystem';
 import AchievementPanel from './ui/AchievementPanel.vue';
@@ -80,7 +78,7 @@ import EndlessPanel from './ui/EndlessPanel.vue';
 // 全流程试玩测试系统
 import { PlaytestSystem } from './systems/PlaytestSystem';
 // 地图系统
-import { MapSystem } from './systems/MapSystem';
+import { MapSystem, type BuildingType } from './systems/MapSystem';
 import MapPanel from './ui/MapPanel.vue';
 // 随机星球系统
 import { RandomPlanetSystem } from './systems/RandomPlanetSystem';
@@ -133,6 +131,7 @@ import titleConfig from './config/title-config.json';
 import setBonusConfig from './config/set-bonus.json';
 import planetMapsConfig from './config/planet-maps.json';
 import type { PlanetConfigData, MonsterTemplatesData, EnhanceConfigData } from './config/types';
+import { displayValue } from './utils/ScientificNumber';
 
 // 冻结配置对象，防止意外修改
 Object.freeze(realmStatsData);
@@ -170,6 +169,7 @@ const equipmentSystem = new EquipmentSystem(
   affixSystem,
   setBonusSystem,
 );
+realmSystem.recalculateFinalStats = () => equipmentSystem.recalculatePlayerStats();
 const enhanceSystem = new EnhanceSystem(state.value, events, enhanceData);
 const combatSystem = reactive(new CombatSystem(
   state.value, events,
@@ -195,6 +195,7 @@ const productionSystem = new ProductionSystem(
 // 灵田系统
 const farmSystem = new FarmSystem(state.value, events);
 	const saveSystem = new SaveSystem(state.value, events, resourceSystem, farmSystem);
+saveSystem.setBeforeSaveHook(() => gameLoop.notifyBeforeSave());
 // 任务系统
 const questSystem = new QuestSystem(
   state.value, events,
@@ -203,13 +204,14 @@ const questSystem = new QuestSystem(
 // 科技树系统
 const techTreeSystem = new TechTreeSystem(
   state.value, events,
-  (techTreeConfig as { nodes: Record<string, { id: string; name: string; branch: 'gather' | 'produce' | 'explore' | 'combat' | 'building' | 'economy' | 'linkage'; tier: number; cost: number; prerequisites: string[]; effects: Record<string, number> }> }).nodes,
+  (techTreeConfig as { nodes: Record<string, { id: string; name: string; description: string; branch: 'gather' | 'production' | 'exploration' | 'combat' | 'building' | 'economy' | 'linkage' | 'infinite'; tier: number; cost: number; prerequisites: string[]; effects: Record<string, number>; unlockCondition: Record<string, unknown> | null; repeatable?: boolean; maxLevel?: number | null; costCrystal?: ResearchCrystalType; costBase?: number; costGrowth?: number }> }).nodes,
 );
 resourceSystem.setTechBonusProvider((effectType: string) => techTreeSystem.getTechBonus(effectType));
 combatSystem.setTechBonusProvider((effectType: string) => techTreeSystem.getTechBonus(effectType));
 shopSystem.setTechBonusProvider((effectType: string) => techTreeSystem.getTechBonus(effectType));
 // 注入科技树系统到生产系统（用于生产速度加成）
 productionSystem.setTechTreeSystem(techTreeSystem);
+productionSystem.setEquipmentSystem(equipmentSystem);
 // 技能系统
 const skillSystem = new SkillSystem(
   state.value, events,
@@ -240,10 +242,10 @@ equipmentSystem.getPassiveBonus = (effectType: string) =>
   skillSystem.getPassiveBonus(effectType) + (achievementSystem.getTitleBonus()[effectType] ?? 0);
 realmSystem.getSetBonus = (effectType: string) => {
   const stats = setBonusSystem.getSetBonusStats();
-  return (stats[effectType] ?? 0)
-    + (achievementSystem.getTitleBonus()[effectType] ?? 0)
-    + techTreeSystem.getTechBonus(effectType);
+  return stats[effectType] ?? 0;
 };
+realmSystem.getTitleBonus = (effectType: string) => achievementSystem.getTitleBonus()[effectType] ?? 0;
+realmSystem.getTechBonus = (effectType: string) => techTreeSystem.getTechBonus(effectType);
 // 二周目系统
 const cycleSystem = new CycleSystem(state.value, events);
 // 无尽模式系统
@@ -274,12 +276,15 @@ new PlaytestSystem(state.value, events);
 // ==================== UI 状态 ====================
 
 const currentRoute = ref('realm');
+const mapBuildMode = ref<string | null>(null);
 const showAdmin = ref(false);
 const isLoading = ref(true);
 const showPlanetMap = ref(false);
 const showOfflineRewards = ref(false);
-const offlineRewards = ref<{ offlineMinutes: number; rawOfflineMinutes: number; starCoins: number; starYuan: number; resources: Record<string, number> } | null>(null);
+type OfflineRewardPreview = NonNullable<ReturnType<typeof saveSystem.calculateOfflineRewards>>;
+const offlineRewards = ref<OfflineRewardPreview | null>(null);
 const toastMessages = ref<{ id: number; text: string; type: 'info' | 'success' | 'error' | 'warning' }[]>([]);
+const activeSystemGuideBubble = ref<SystemGuideBubble | null>(null);
 let toastId = 0;
 
 // 管理员系统
@@ -290,7 +295,6 @@ const routes = [
   { id: 'planet', icon: '🌍', label: '星球' },
   { id: 'equipment', icon: '🛡', label: '装备' },
   { id: 'enhance', icon: '🔨', label: '强化' },
-  { id: 'setBonus', icon: '💎', label: '套装' },
   { id: 'production', icon: '🏭', label: '生产' },
   { id: 'farm', icon: '🌱', label: '灵田' },
   { id: 'combat', icon: '⚔', label: '战斗' },
@@ -321,6 +325,8 @@ const realmDisplay = computed(() => {
   const r = state.value.realm;
   return `${r.realm}${r.tier}阶`;
 });
+
+const totalPower = computed(() => equipmentSystem.getTotalPower());
 
 // 存档时间追踪
 const saveTimeDisplay = ref('');
@@ -363,6 +369,11 @@ function handleEquip(equipmentId: string) {
   equipmentSystem.equip(equipmentId);
 }
 
+function handleEquipBest() {
+  const result = equipmentSystem.equipBest();
+  showToast(result.message, result.equippedCount > 0 ? 'success' : 'info');
+}
+
 function handleUnequip(slot: string) {
   equipmentSystem.unequip(slot as 'weapon' | 'helmet' | 'armor' | 'gauntlet' | 'boot' | 'talisman');
 }
@@ -373,6 +384,10 @@ function handleDismantle(equipmentId: string) {
 
 function handleSellEquipment(equipmentId: string) {
   equipmentSystem.sell(equipmentId);
+}
+
+function handleOpenEquipmentForge() {
+  currentRoute.value = 'production';
 }
 
 function handleEnhance(equipmentId: string) {
@@ -448,15 +463,22 @@ function handleMapTeleport(x: number, y: number) {
   }
 }
 
-function handleMapBuild(x: number, y: number, buildingType: 'miner' | 'farm_building' | 'defense_tower') {
+function handleMapBuild(x: number, y: number, buildingType: BuildingType) {
   const planetId = planetSystem.getCurrentPlanet();
   const result = mapSystem.buildStructure(planetId, x, y, buildingType);
   if (result.success) {
+    mapBuildMode.value = null;
     showToast(result.message, 'success');
   } else {
     showToast(result.message, 'error');
   }
 }
+
+watch(currentRoute, (routeId) => {
+  if (!tutorialSystem.isCompleted()) return;
+  const bubble = tutorialSystem.triggerSystemGuide(routeId);
+  if (bubble) activeSystemGuideBubble.value = bubble;
+});
 
 function handleCollectAll() {
   const planetId = planetSystem.getCurrentPlanet();
@@ -636,19 +658,23 @@ const currentBuildingData = computed(() => {
   mapSystem.version;
   const planetId = planetSystem.getCurrentPlanet();
   const buildings = mapSystem.getBuildingsOnPlanet(planetId);
-  const result: Record<string, { hp: number; maxHp: number; storedResources: Record<string, number>; type: string; level: number; productionPerMin: Record<string, number> }> = {};
+  const result: Record<string, { hp: number; maxHp: number; storedResources: Record<string, number>; storageCapacities: Record<string, number>; type: string; level: number; productionPerMin: Record<string, number> }> = {};
   for (const b of buildings) {
-    const config = mapSystem.getBuildingConfig(b.type);
     result[`${planetId}:${b.x}:${b.y}`] = {
       hp: b.hp,
       maxHp: b.maxHp,
       storedResources: { ...b.storedResources },
+      storageCapacities: mapSystem.getBuildingStorageCapacities(b),
       type: b.type,
       level: b.level,
-      productionPerMin: config?.productionPerMin ?? {},
+      productionPerMin: mapSystem.getBuildingProductionPerMin(b),
     };
   }
   return result;
+});
+const currentBuildingConfigs = computed(() => {
+  mapSystem.version;
+  return mapSystem.getAllBuildingConfigs();
 });
 
 function handleShopBuy(itemId: string, count: number) {
@@ -658,6 +684,10 @@ function handleShopBuy(itemId: string, count: number) {
   } else {
     showToast('购买失败', 'error');
   }
+}
+
+function handleOpenTechTree() {
+  currentRoute.value = 'tech';
 }
 
 function handleDaoYunBuy(itemId: string) {
@@ -673,15 +703,6 @@ function handleShopSell(itemId: string, count: number) {
   const success = shopSystem.sell(itemId, count);
   if (success) {
     showToast('出售成功', 'success');
-  }
-}
-
-function handleCraft(templateId: string) {
-  const result = equipmentSystem.craft(templateId);
-  if (result) {
-    showToast(`打造成功：${result.name}`, 'success');
-  } else {
-    showToast('打造失败：材料不足', 'error');
   }
 }
 
@@ -708,6 +729,13 @@ function handleProduce(recipeId: string) {
   } else {
     showToast('需要先在地图建造并修复对应生产建筑', 'error');
   }
+}
+
+function handleGoBuild(buildingType: string, planetId: PlanetId) {
+  handleSwitchPlanet(planetId);
+  mapBuildMode.value = buildingType;
+  currentRoute.value = 'planet';
+  showToast('已切到星球地图，请选择相邻空地建造', 'info');
 }
 
 function handleCollect(deviceType: string) {
@@ -791,7 +819,7 @@ function handleUnlockTech(nodeId: string) {
   if (success) {
     showToast('科技研发成功', 'success');
   } else {
-    showToast('研发失败：研究点不足或前置未解锁', 'error');
+    showToast('研发失败：需要研究台、灵晶或前置科技', 'error');
   }
 }
 
@@ -827,8 +855,10 @@ function handleTrainSkill(skillId: string) {
 // ==================== 新手引导 ====================
 
 function handleTutorialSkip() {
-  tutorialSystem.skip();
-  showToast('已跳过新手引导', 'info');
+  const success = tutorialSystem.skip({ reason: 'player_skip' });
+  if (success) {
+    showToast('已跳过新手引导，可随时点击顶栏引导按钮重播', 'info');
+  }
 }
 
 function handleTutorialNext() {
@@ -840,7 +870,16 @@ function handleTutorialNext() {
 
 function handleTutorialReplay() {
   tutorialSystem.reset();
+  activeSystemGuideBubble.value = null;
   showToast('重新开始新手引导', 'info');
+}
+
+function handleTutorialNavigate(routeId: string) {
+  currentRoute.value = routeId;
+}
+
+function handleDismissSystemGuide() {
+  activeSystemGuideBubble.value = null;
 }
 
 // ==================== 管理员模式 ====================
@@ -863,6 +902,7 @@ function handleNewSave() {
   saveSystem.clearAll();
   const fresh = createNewPlayerState();
   Object.assign(state.value, fresh);
+  equipmentSystem.recalculatePlayerStats();
   saveSystem.save();
   showToast('新存档已创建', 'success');
 }
@@ -950,15 +990,7 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
-// ==================== 手动保存 ====================
-
-function prepareSave() {
-  state.value.lastOnlineAt = Date.now();
-  gameLoop.notifyBeforeSave();
-}
-
 function handleManualSave() {
-  prepareSave();
   const success = saveSystem.save();
   if (success) {
     showToast('手动保存成功', 'success');
@@ -1081,6 +1113,7 @@ function calculateAndShowOfflineRewards() {
   if (rewards && rewards.offlineMinutes >= 1) {
     offlineRewards.value = rewards;
     showOfflineRewards.value = true;
+    mapSystem.afterLoad?.();
   }
 }
 
@@ -1089,6 +1122,10 @@ function handleClaimOfflineRewards() {
   showOfflineRewards.value = false;
   offlineRewards.value = null;
   showToast('离线收益已领取', 'success');
+}
+
+function handleClearDrops() {
+  state.value.combat.lastDropItems = [];
 }
 
 function handleCloseOfflineRewards() {
@@ -1158,10 +1195,9 @@ onMounted(() => {
 
     // 设置自动保存（每30秒）
     gameLoop.onAutoSave = () => {
-      prepareSave();
       saveSystem.save();
     };
-    saveSystem.bindAutoSaveEvents(prepareSave);
+    saveSystem.bindAutoSaveEvents();
 
     // 连接游戏事件到任务进度
     const questData = questConfig as { quests: Record<string, { objectives: { type: string; target: string }[] }> };
@@ -1197,6 +1233,16 @@ onMounted(() => {
     events.on('combat:victory', (data: unknown) => {
       const d = data as { targetId: string };
       tryUpdateQuestProgress('kill', d.targetId);
+    });
+
+    events.on('map:built', (data: unknown) => {
+      const d = data as { buildingId: string; instant?: boolean };
+      if (d.instant) tryUpdateQuestProgress('build', d.buildingId);
+    });
+
+    events.on('map:buildCompleted', (data: unknown) => {
+      const d = data as { buildingId: string };
+      tryUpdateQuestProgress('build', d.buildingId);
     });
 
     // 每日任务进度事件
@@ -1264,7 +1310,6 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
   if (saveTimeTimer) clearInterval(saveTimeTimer);
-  prepareSave();
   saveSystem.save();
   gameLoop.stop();
 });
@@ -1277,6 +1322,7 @@ onUnmounted(() => {
       <h1 class="game-title">星渊仙途</h1>
       <div class="topbar-info">
         <span class="realm-badge">{{ realmDisplay }}</span>
+        <span class="currency combat-power">总战力 {{ displayValue(totalPower.total) }}</span>
         <span class="currency">💰 {{ state.currency.starCoins }}</span>
         <span class="currency spirit">💎 {{ state.currency.spiritStones }}</span>
         <span class="currency dao">✨ {{ state.currency.daoYun }}</span>
@@ -1317,6 +1363,7 @@ onUnmounted(() => {
         :state="state"
         :realmSystem="realmSystem"
         :equipmentSystem="equipmentSystem"
+        :activeSetBonuses="setBonusSystem.getActiveBonuses()"
         @breakthrough="handleBreakthrough"
       />
       <MapPanel
@@ -1331,6 +1378,9 @@ onUnmounted(() => {
         :planetNames="Object.fromEntries(Object.entries(state.planets).map(([id, p]) => [id, p.name]))"
         :adjacencyLines="currentAdjacencyLines"
         :buildingData="currentBuildingData"
+        :buildingConfigs="currentBuildingConfigs"
+        :inventoryItems="state.inventory.items"
+        :buildMode="mapBuildMode"
         @move="handleMapMove"
         @collect="handleMapCollect"
         @destroy="handleMapDestroy"
@@ -1341,17 +1391,24 @@ onUnmounted(() => {
         @demolish="handleMapDemolish"
         @repair="handleMapRepair"
         @collectBuilding="handleMapCollectBuilding"
+        @openTechTree="handleOpenTechTree"
+        @open-tech-tree="handleOpenTechTree"
+        @exitBuildMode="mapBuildMode = null"
       />
       <EquipmentPanel
         v-if="currentRoute === 'equipment'"
         :state="state"
         :equipmentSystem="equipmentSystem"
-        :equipmentTemplates="equipmentTemplates.templates as Record<string, { id: string; name: string; slot: string; realm: string; requiredMaterials: Record<string, number>; requiredStarCoins: number; requiredBlueprint?: string }>"
+        :enhanceSystem="enhanceSystem"
+        :activeSetBonuses="setBonusSystem.getActiveBonuses()"
+        :allSetConfigs="setBonusSystem.getAllSetConfigs()"
         @equip="handleEquip"
+        @equipBest="handleEquipBest"
         @unequip="handleUnequip"
         @dismantle="handleDismantle"
         @sell="handleSellEquipment"
-        @craft="handleCraft"
+        @enhance="handleEnhance"
+        @openForge="handleOpenEquipmentForge"
       />
       <EnhancePanel
         v-if="currentRoute === 'enhance'"
@@ -1367,6 +1424,8 @@ onUnmounted(() => {
         :mapSystem="mapSystem"
         :currentPlanet="planetSystem.getCurrentPlanet()"
         :planetNames="Object.fromEntries(Object.entries(state.planets).map(([id, p]) => [id, p.name]))"
+        :equipmentTemplates="equipmentTemplates.templates"
+        @goBuild="handleGoBuild"
         @produce="handleProduce"
         @collect="handleCollect"
         @upgrade="handleUpgradeDevice"
@@ -1385,6 +1444,7 @@ onUnmounted(() => {
         v-if="currentRoute === 'combat'"
         :state="state"
         :combatSystem="combatSystem"
+        :equipmentSystem="equipmentSystem"
         :bossTemplates="monsterData.bosses"
         @challengeBoss="handleChallengeBoss"
       />
@@ -1392,6 +1452,7 @@ onUnmounted(() => {
         v-if="currentRoute === 'dungeon'"
         :state="state"
         :dungeonSystem="dungeonSystem"
+        :equipmentSystem="equipmentSystem"
         @challenge="handleChallengeDungeon"
       />
       <QuestPanel
@@ -1438,11 +1499,6 @@ onUnmounted(() => {
         :nextRefreshTime="dailyQuestSystem.getNextRefreshTime()"
         @claimReward="(id) => dailyQuestSystem.claimReward(id)"
         @abandonQuest="(id) => dailyQuestSystem.abandonQuest(id)"
-      />
-      <SetBonusPanel
-        v-if="currentRoute === 'setBonus'"
-        :activeBonuses="setBonusSystem.getActiveBonuses()"
-        :allSets="setBonusSystem.getAllSetConfigs()"
       />
       <AchievementPanel
         v-if="currentRoute === 'achievement'"
@@ -1617,7 +1673,7 @@ onUnmounted(() => {
       <CombatLog v-if="currentRoute === 'combat'" :log="combatSystem.structuredLog" />
       <!-- 伤害飘字（仅战斗页面可见，叠加在内容区上层） -->
       <DamageNumbers v-if="currentRoute === 'combat'" :events="events" :visible="state.settings.showDamageNumbers" />
-      <DropPanel v-if="currentRoute === 'drop'" :state="state" />
+      <DropPanel v-if="currentRoute === 'drop'" :state="state" @clearDrops="handleClearDrops" />
       <EventPanel v-if="currentRoute === 'event'" :eventSystem="eventSystem" @triggerEvent="handleTriggerEvent" />
       </div>
       </Transition>
@@ -1642,10 +1698,19 @@ onUnmounted(() => {
     </footer>
 
     <!-- 新手引导 -->
+    <Transition name="tutorial">
+      <div v-if="activeSystemGuideBubble" class="system-guide-bubble">
+        <div class="system-guide-title">系统提示</div>
+        <p>{{ activeSystemGuideBubble.message }}</p>
+        <button class="system-guide-action" @click="handleDismissSystemGuide">知道了</button>
+      </div>
+    </Transition>
+
     <TutorialPanel
       :tutorialSystem="tutorialSystem"
       @skip="handleTutorialSkip"
       @next="handleTutorialNext"
+      @navigate="handleTutorialNavigate"
     />
 
     <!-- 管理员面板 -->
@@ -1668,6 +1733,7 @@ onUnmounted(() => {
       :starCoins="offlineRewards?.starCoins ?? 0"
       :starYuan="offlineRewards?.starYuan ?? 0"
       :resources="offlineRewards?.resources ?? {}"
+      :breakdown="offlineRewards?.breakdown"
       :rawOfflineMinutes="offlineRewards?.rawOfflineMinutes"
       :realmName="state.realm.realm"
       :realmLevel="state.realm.level"
@@ -1783,6 +1849,44 @@ onUnmounted(() => {
 .btn-new-save:hover {
   background: var(--bg-warning);
   border-color: var(--accent-gold);
+}
+
+.system-guide-bubble {
+  position: fixed;
+  right: 24px;
+  bottom: 76px;
+  z-index: 1002;
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.system-guide-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  margin-bottom: 6px;
+}
+
+.system-guide-bubble p {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.system-guide-action {
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent-primary);
+  color: var(--bg-body);
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .sidebar {

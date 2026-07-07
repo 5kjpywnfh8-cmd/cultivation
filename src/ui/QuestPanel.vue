@@ -89,7 +89,7 @@ const statusLabel: Record<string, string> = {
   active: '🔵 进行中',
   completed: '✅ 已完成',
   claimed: '🎁 已领取',
-  skipped: '⏭ 已跳过',
+  skipped: '🛠 调试跳过',
 };
 
 const statusClass: Record<string, string> = {

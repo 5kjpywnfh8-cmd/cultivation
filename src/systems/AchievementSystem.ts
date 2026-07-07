@@ -26,6 +26,7 @@ interface AchievementConfig {
   category: 'cultivation' | 'combat' | 'production' | 'exploration' | 'collection' | 'enhance' | 'challenge';
   /** 星球归属：用于“完成某星球全部成就”的组合称号 */
   planet?: string;
+  planetId?: string;
   /** 阶段阈值 [铜, 银, 金] */
   thresholds: [number, number, number];
   /** 每阶段奖励属性加成百分比 */
@@ -36,7 +37,13 @@ interface AchievementConfig {
 
 type TitleAchievementGroupCondition = {
   type: 'planet';
-  planet: string;
+  planetId?: string;
+  planet?: string;
+} | {
+  type: 'category';
+  category: AchievementConfig['category'];
+} | {
+  type: 'all';
 };
 
 /** 称号配置 */
@@ -50,6 +57,8 @@ interface TitleConfig {
   requiredAchievementGroup?: TitleAchievementGroupCondition;
   /** 属性加成 */
   bonus: Record<string, number>;
+  /** 历史称号：仅保留旧档兼容，不作为新正式称号解锁入口 */
+  legacy?: boolean;
 }
 
 /** 成就状态 */
@@ -70,11 +79,11 @@ interface TitleState {
 /** 成就配置表 */
 const ACHIEVEMENT_CONFIGS: AchievementConfig[] = [
   // 修炼类
-  { id: 'cult_1', name: '初入修途', description: '达到筑基期', icon: '🌱', category: 'cultivation', thresholds: [1, 1, 1], rewardPerStage: 0.05, statField: 'maxRealm' },
-  { id: 'cult_2', name: '金丹大道', description: '达到金丹期', icon: '💎', category: 'cultivation', thresholds: [1, 1, 1], rewardPerStage: 0.08, statField: 'maxRealm' },
-  { id: 'cult_3', name: '元婴老祖', description: '达到元婴期', icon: '👻', category: 'cultivation', thresholds: [1, 1, 1], rewardPerStage: 0.10, statField: 'maxRealm' },
-  { id: 'cult_4', name: '化神大能', description: '达到化神期', icon: '🌟', category: 'cultivation', thresholds: [1, 1, 1], rewardPerStage: 0.12, statField: 'maxRealm' },
-  { id: 'cult_5', name: '渡劫飞升', description: '达到渡劫期', icon: '⚡', category: 'cultivation', thresholds: [1, 1, 1], rewardPerStage: 0.15, statField: 'maxRealm' },
+  { id: 'cult_1', name: '初入修途', description: '达到筑基/金丹/元婴', icon: '🌱', category: 'cultivation', thresholds: [2, 3, 4], rewardPerStage: 0.05, statField: 'maxRealm' },
+  { id: 'cult_2', name: '金丹大道', description: '达到金丹期', icon: '💎', category: 'cultivation', thresholds: [3, 3, 3], rewardPerStage: 0.08, statField: 'maxRealm' },
+  { id: 'cult_3', name: '元婴老祖', description: '达到元婴期', icon: '👻', category: 'cultivation', thresholds: [4, 4, 4], rewardPerStage: 0.10, statField: 'maxRealm' },
+  { id: 'cult_4', name: '化神大能', description: '达到化神期', icon: '🌟', category: 'cultivation', thresholds: [5, 5, 5], rewardPerStage: 0.12, statField: 'maxRealm' },
+  { id: 'cult_5', name: '渡劫飞升', description: '达到渡劫期', icon: '⚡', category: 'cultivation', thresholds: [6, 6, 6], rewardPerStage: 0.15, statField: 'maxRealm' },
   { id: 'cult_6', name: '星元积累I', description: '累计获得1万星元', icon: '✨', category: 'cultivation', thresholds: [10000, 100000, 1000000], rewardPerStage: 0.03, statField: 'totalStarYuan' },
   { id: 'cult_7', name: '星元积累II', description: '累计获得1亿星元', icon: '💫', category: 'cultivation', thresholds: [100000000, 1000000000, 10000000000], rewardPerStage: 0.05, statField: 'totalStarYuan' },
 
@@ -85,6 +94,12 @@ const ACHIEVEMENT_CONFIGS: AchievementConfig[] = [
   { id: 'combat_4', name: 'Boss猎手', description: '击杀5个Boss', icon: '👹', category: 'combat', thresholds: [5, 20, 50], rewardPerStage: 0.05, statField: 'totalBossKills' },
   { id: 'combat_5', name: '暴击大师', description: '触发100次暴击', icon: '💥', category: 'combat', thresholds: [100, 500, 2000], rewardPerStage: 0.03, statField: 'totalCrits' },
   { id: 'combat_6', name: '闪避达人', description: '闪避50次攻击', icon: '💨', category: 'combat', thresholds: [50, 200, 1000], rewardPerStage: 0.03, statField: 'totalDodges' },
+  { id: 'combat_huoshan', name: '炎狱征服者', description: '击败火山星Boss', icon: '👑', category: 'combat', planet: 'huoshan', planetId: 'huoshan', thresholds: [1, 1, 1], rewardPerStage: 0.03, statField: 'bossKill_huoshan' },
+  { id: 'combat_bingfeng', name: '冰封破阵者', description: '击败冰封星Boss', icon: '❄️', category: 'combat', planet: 'bingfeng', planetId: 'bingfeng', thresholds: [1, 1, 1], rewardPerStage: 0.03, statField: 'bossKill_bingfeng' },
+  { id: 'combat_fukong', name: '浮空镇守者', description: '击败浮空星Boss', icon: '☁️', category: 'combat', planet: 'fukong', planetId: 'fukong', thresholds: [1, 1, 1], rewardPerStage: 0.08, statField: 'bossKill_fukong' },
+  { id: 'combat_shenyuan', name: '深渊平定者', description: '击败深渊星Boss', icon: '🌌', category: 'combat', planet: 'shenyuan', planetId: 'shenyuan', thresholds: [1, 1, 1], rewardPerStage: 0.08, statField: 'bossKill_shenyuan' },
+  { id: 'combat_shenyu', name: '神域审判者', description: '击败神域星Boss', icon: '🔮', category: 'combat', planet: 'shenyu', planetId: 'shenyu', thresholds: [1, 1, 1], rewardPerStage: 0.05, statField: 'bossKill_shenyu' },
+  { id: 'combat_xuming', name: '虚明定界者', description: '击败虚明星Boss', icon: '🌈', category: 'combat', planet: 'xuming', planetId: 'xuming', thresholds: [1, 1, 1], rewardPerStage: 0.03, statField: 'bossKill_xuming' },
 
   // 生产类
   { id: 'prod_1', name: '初学炼器', description: '打造10件装备', icon: '🔨', category: 'production', thresholds: [10, 50, 200], rewardPerStage: 0.03, statField: 'totalCrafts' },
@@ -115,14 +130,22 @@ const ACHIEVEMENT_CONFIGS: AchievementConfig[] = [
 
 /** 称号配置表 */
 const TITLE_CONFIGS: TitleConfig[] = [
-  { id: 'title_1', name: '矿脉征服者', description: '击杀矿脉巨兽', requiredAchievements: ['combat_4'], bonus: { attackPct: 0.05 } },
-  { id: 'title_2', name: '灵植大师', description: '种植100次', requiredAchievements: ['prod_5'], bonus: { hpPct: 0.05 } },
-  { id: 'title_3', name: '星际旅者', description: '解锁所有星球', requiredAchievements: ['explore_1'], bonus: { gatherSpeed: 0.10 } },
-  { id: 'title_4', name: '装备大师', description: '打造200件装备', requiredAchievements: ['prod_2'], bonus: { defensePct: 0.05 } },
-  { id: 'title_5', name: '功法宗师', description: '学会16个技能', requiredAchievements: ['collect_2'], bonus: { attackPct: 0.08 } },
-  { id: 'title_6', name: '挑战之王', description: '通关渡劫副本', requiredAchievements: ['explore_3'], bonus: { allStatsPct: 0.10 } },
-  { id: 'title_7', name: '修仙传说', description: '达到渡劫期', requiredAchievements: ['cult_5'], bonus: { allStatsPct: 0.15 } },
-  { id: 'title_8', name: '日常达人', description: '连续30天每日任务', requiredAchievements: ['challenge_3'], bonus: { starYuanGain: 0.20 } },
+  { id: 'title_1', name: '矿脉征服者', description: '完成玄铁星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'xuantie' }, bonus: { planetGather_xuantie: 0.30 } },
+  { id: 'title_2', name: '灵植大师', description: '完成灵植星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'lingzhi' }, bonus: { planetGather_lingzhi: 0.30 } },
+  { id: 'title_3', name: '幽冥行者', description: '完成幽冥星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'youming' }, bonus: { planetGather_youming: 0.30 } },
+  { id: 'title_4', name: '雷域战神', description: '完成天晶星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'tianjing' }, bonus: { planetGather_tianjing: 0.30 } },
+  { id: 'title_5', name: '混沌主宰', description: '完成混沌星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'hundun' }, bonus: { planetGather_hundun: 0.30 } },
+  { id: 'title_huoshan_master', name: '炎狱镇守', description: '完成火山星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'huoshan' }, bonus: { planetGather_huoshan: 0.30 } },
+  { id: 'title_bingfeng_master', name: '冰封破境', description: '完成冰封星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'bingfeng' }, bonus: { planetGather_bingfeng: 0.30 } },
+  { id: 'title_fukong_master', name: '浮空巡天', description: '完成浮空星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'fukong' }, bonus: { planetGather_fukong: 0.30 } },
+  { id: 'title_shenyuan_master', name: '深渊平定者', description: '完成深渊星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'shenyuan' }, bonus: { planetGather_shenyuan: 0.30 } },
+  { id: 'title_shenyu_master', name: '神域审判者', description: '完成神域星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'shenyu' }, bonus: { planetGather_shenyu: 0.30 } },
+  { id: 'title_xuming_master', name: '虚明定界者', description: '完成虚明星全部成就', requiredAchievementGroup: { type: 'planet', planetId: 'xuming' }, bonus: { planetGather_xuming: 0.30 } },
+  { id: 'title_6', name: '星际旅者', description: '完成全部探索成就', requiredAchievementGroup: { type: 'category', category: 'exploration' }, bonus: { planetGather_all: 0.20 } },
+  { id: 'title_equipment_master', name: '装备大师', description: '完成全部强化成就', requiredAchievementGroup: { type: 'category', category: 'enhance' }, bonus: { allStatsPct: 0.10 } },
+  { id: 'title_skill_grandmaster', name: '功法宗师', description: '完成全部修炼成就', requiredAchievementGroup: { type: 'category', category: 'cultivation' }, bonus: { starYuanGain: 0.15 } },
+  { id: 'title_challenge_king', name: '挑战之王', description: '完成全部挑战成就', requiredAchievementGroup: { type: 'category', category: 'challenge' }, bonus: { allStatsPct: 0.20 } },
+  { id: 'title_legend', name: '修仙传说', description: '完成全部成就', requiredAchievementGroup: { type: 'all' }, bonus: { allStatsPct: 0.30, planetGather_all: 0.20 } },
 ];
 
 export class AchievementSystem implements GameSystem {
@@ -166,8 +189,9 @@ export class AchievementSystem implements GameSystem {
   private initAchievements(): void {
     const configs = this.externalAchievements ?? ACHIEVEMENT_CONFIGS;
     for (const config of configs) {
+      const normalized = this.normalizeAchievementConfig(config);
       this.achievements.set(config.id, {
-        config,
+        config: normalized,
         progress: 0,
         stage: 0,
         completed: false,
@@ -181,12 +205,46 @@ export class AchievementSystem implements GameSystem {
   private initTitles(): void {
     const configs = this.externalTitles ?? TITLE_CONFIGS;
     for (const config of configs) {
-      this.titles.set(config.id, {
-        config,
+      const normalized = this.normalizeTitleConfig(config);
+      this.titles.set(normalized.id, {
+        config: normalized,
         unlocked: false,
         equipped: false,
       });
     }
+  }
+
+  private normalizeAchievementConfig(config: AchievementConfig): AchievementConfig {
+    const category = config.category ?? this.inferAchievementCategory(config.id);
+    const planetId = config.planetId ?? config.planet;
+    return {
+      ...config,
+      category,
+      ...(planetId ? { planetId, planet: planetId } : {}),
+    };
+  }
+
+  private inferAchievementCategory(id: string): AchievementConfig['category'] {
+    if (id.startsWith('cult_')) return 'cultivation';
+    if (id.startsWith('combat_')) return 'combat';
+    if (id.startsWith('prod_')) return 'production';
+    if (id.startsWith('explore_')) return 'exploration';
+    if (id.startsWith('collect_')) return 'collection';
+    if (id.startsWith('enhance_')) return 'enhance';
+    if (id.startsWith('challenge_')) return 'challenge';
+    return 'challenge';
+  }
+
+  private normalizeTitleConfig(config: TitleConfig): TitleConfig {
+    const group = config.requiredAchievementGroup;
+    if (group?.type === 'planet') {
+      const planetId = group.planetId ?? group.planet;
+      return {
+        ...config,
+        requiredAchievementGroup: { type: 'planet', planetId, planet: planetId },
+      };
+    }
+    return config;
   }
 
   /**
@@ -266,8 +324,14 @@ export class AchievementSystem implements GameSystem {
       case 'totalBossKills': return Object.values(combat.bossKillCounts ?? {}).reduce((a: number, b: number) => a + b, 0);
       case 'bossKill_xuantie': return combat.bossKillCounts?.xuantie_behemoth ?? 0;
       case 'bossKill_lingzhi': return combat.bossKillCounts?.lingzhi_tree ?? 0;
-      case 'bossKill_youming': return combat.bossKillCounts?.youming_guard ?? 0;
-      case 'bossKill_tianjing': return combat.bossKillCounts?.tianjing_thunder ?? 0;
+      case 'bossKill_youming': return (combat.bossKillCounts?.youming_guardian ?? 0) + (combat.bossKillCounts?.youming_guard ?? 0);
+      case 'bossKill_tianjing': return (combat.bossKillCounts?.tianjing_thunderlord ?? 0) + (combat.bossKillCounts?.tianjing_thunder ?? 0);
+      case 'bossKill_huoshan': return combat.bossKillCounts?.huoshan_lord ?? 0;
+      case 'bossKill_bingfeng': return combat.bossKillCounts?.bingfeng_dragon ?? 0;
+      case 'bossKill_fukong': return combat.bossKillCounts?.fukong_titan ?? 0;
+      case 'bossKill_shenyuan': return combat.bossKillCounts?.shenyuan_abyssal ?? 0;
+      case 'bossKill_shenyu': return combat.bossKillCounts?.shenyu_supreme ?? 0;
+      case 'bossKill_xuming': return combat.bossKillCounts?.xuming_voidlord ?? 0;
       case 'bossKill_hundun': return combat.bossKillCounts?.hundun_lord ?? 0;
       case 'uniqueBossKills': return Object.keys(combat.bossKillCounts ?? {}).filter(k => (combat.bossKillCounts ?? {})[k]! > 0).length;
 
@@ -353,6 +417,8 @@ export class AchievementSystem implements GameSystem {
   }
 
   private isTitleUnlockConditionMet(config: TitleConfig): boolean {
+    if (config.legacy) return false;
+
     const requiredAchievements = config.requiredAchievements ?? [];
     const hasDirectRequirement = requiredAchievements.length > 0;
     const hasGroupRequirement = !!config.requiredAchievementGroup;
@@ -371,12 +437,26 @@ export class AchievementSystem implements GameSystem {
 
   private isAchievementGroupComplete(condition: TitleAchievementGroupCondition): boolean {
     if (condition.type === 'planet') {
-      const planetState = (this.state.planets as Record<string, { unlocked?: boolean }>)[condition.planet];
+      const planetId = condition.planetId ?? condition.planet;
+      if (!planetId) return false;
+
+      const planetState = (this.state.planets as Record<string, { unlocked?: boolean }>)[planetId];
       if (!planetState?.unlocked) return false;
 
       const planetAchievements = Array.from(this.achievements.values())
-        .filter(achievement => achievement.config.planet === condition.planet);
+        .filter(achievement => (achievement.config.planetId ?? achievement.config.planet) === planetId);
       return planetAchievements.length > 0 && planetAchievements.every(achievement => achievement.completed);
+    }
+
+    if (condition.type === 'category') {
+      const categoryAchievements = Array.from(this.achievements.values())
+        .filter(achievement => achievement.config.category === condition.category);
+      return categoryAchievements.length > 0 && categoryAchievements.every(achievement => achievement.completed);
+    }
+
+    if (condition.type === 'all') {
+      const achievements = Array.from(this.achievements.values());
+      return achievements.length > 0 && achievements.every(achievement => achievement.completed);
     }
 
     return false;
@@ -611,7 +691,15 @@ export class AchievementSystem implements GameSystem {
       if (existing) existing.unlocked = true;
     }
 
-    this.equippedTitleId = this.state._equippedTitle ?? null;
+    this.equippedTitleId = this.state._equippedTitle ?? this.state.equippedTitle ?? null;
+    const equippedTitle = this.equippedTitleId ? this.titles.get(this.equippedTitleId) : null;
+    if (equippedTitle?.unlocked) {
+      equippedTitle.equipped = true;
+      this.state.equippedTitle = this.equippedTitleId;
+    } else {
+      this.equippedTitleId = null;
+      this.state.equippedTitle = null;
+    }
 
     // 恢复追踪列表，过滤已完成或不存在的成就
     this.trackedIds.clear();

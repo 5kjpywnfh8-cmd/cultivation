@@ -2,30 +2,35 @@
 /**
  * 装备 UI 面板
  *
- * 功能：装备槽位、打造装备、背包装备列表、穿戴/卸下/分解/出售
+ * 功能：装备槽位、背包装备列表、套装效果、穿戴/卸下/分解/出售
  * 设计参考：04-装备系统.md
  */
 import { computed, ref } from 'vue';
 import type { PlayerState, EquipmentSlot, Equipment, EquipmentQuality, Affix } from '../core/GameState';
-import type { CraftQualityMode, EquipmentSystem } from '../systems/EquipmentSystem';
-import { getItemName } from '../utils/names';
+import type { EquipmentSystem } from '../systems/EquipmentSystem';
+import type { EnhanceSystem } from '../systems/EnhanceSystem';
 import { displayValue } from '../utils/ScientificNumber';
 
-interface EquipmentTemplateForPanel {
+interface ActiveSetBonus {
+  setId: string;
+  name: string;
+  pieces: number;
+  bonus: Record<string, number>;
+  minQuality: string | null;
+}
+
+interface SetConfig {
   id: string;
   name: string;
-  slot: string;
-  realm: string;
-  requiredMaterials: Record<string, number>;
-  requiredStarCoins: number;
-  requiredBlueprint?: string;
+  pieces: Record<number, Record<string, number>>;
 }
 
 const props = defineProps<{
   state: PlayerState;
   equipmentSystem: EquipmentSystem;
-  /** 装备模板配置 */
-  equipmentTemplates?: Record<string, EquipmentTemplateForPanel>;
+  enhanceSystem: EnhanceSystem;
+  activeSetBonuses?: ActiveSetBonus[];
+  allSetConfigs?: SetConfig[];
 }>();
 
 const emit = defineEmits<{
@@ -33,8 +38,9 @@ const emit = defineEmits<{
   unequip: [slot: EquipmentSlot];
   dismantle: [equipmentId: string];
   sell: [equipmentId: string];
-  craft: [templateId: string];
+  enhance: [equipmentId: string];
   equipBest: [];
+  openForge: [];
 }>();
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
@@ -79,10 +85,46 @@ const QUALITY_LABELS: Record<EquipmentQuality, string> = {
   infinite: '无限',
 };
 
-const activeTab = ref<'equipped' | 'craft' | 'inventory'>('equipped');
+const QUALITY_ORDER: Record<EquipmentQuality, number> = {
+  common: 0,
+  fine: 1,
+  rare: 2,
+  epic: 3,
+  legendary: 4,
+  mythic: 5,
+  primordial: 6,
+  ancient: 7,
+  infinite: 8,
+};
+
+type InventorySlotFilter = 'all' | EquipmentSlot;
+type InventorySortMode = 'quality' | 'level' | 'power' | 'acquiredAt';
+type EquipmentOverlayMode = 'detail' | 'compare' | 'growth' | 'sell' | 'dismantle' | null;
+
+const INVENTORY_SLOT_FILTERS: { value: InventorySlotFilter; label: string }[] = [
+  { value: 'all', label: '全部' },
+  ...Object.entries(SLOT_LABELS).map(([value, label]) => ({ value: value as EquipmentSlot, label })),
+];
+
+const INVENTORY_QUALITY_FILTERS: { value: 'all' | EquipmentQuality; label: string }[] = [
+  { value: 'all', label: '全部品质' },
+  ...Object.entries(QUALITY_LABELS).map(([value, label]) => ({ value: value as EquipmentQuality, label })),
+];
+
+const INVENTORY_SORT_OPTIONS: { value: InventorySortMode; label: string }[] = [
+  { value: 'quality', label: '品质↓' },
+  { value: 'level', label: '等级↓' },
+  { value: 'power', label: '战力↓' },
+  { value: 'acquiredAt', label: '获取时间↓' },
+];
+
 const selectedForCompare = ref<string | null>(null);
-const craftNotice = ref<{ type: 'success' | 'error'; text: string } | null>(null);
+const selectedEquipmentId = ref<string | null>(null);
+const activeEquipmentOverlay = ref<EquipmentOverlayMode>(null);
 const qualityUpgradeNotice = ref<{ type: 'success' | 'error'; text: string } | null>(null);
+const inventorySlotFilter = ref<InventorySlotFilter>('all');
+const inventoryQualityFilter = ref<'all' | EquipmentQuality>('all');
+const inventorySortMode = ref<InventorySortMode>('quality');
 
 /** 对比装备 vs 当前穿戴（增强版：含评分、品质、词条差异） */
 const comparison = computed(() => {
@@ -100,10 +142,7 @@ const comparison = computed(() => {
 
   const newScore = getEquipmentScore(newEq);
   const oldScore = oldEq ? getEquipmentScore(oldEq) : 0;
-  const qualityOrder: Record<EquipmentQuality, number> = {
-    common: 0, fine: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, primordial: 6, ancient: 7, infinite: 8,
-  };
-  const qualityDiff = qualityOrder[newEq.quality] - (oldEq ? qualityOrder[oldEq.quality] : -1);
+  const qualityDiff = QUALITY_ORDER[newEq.quality] - (oldEq ? QUALITY_ORDER[oldEq.quality] : -1);
   const enhanceDiff = newEq.enhanceLevel - (oldEq?.enhanceLevel ?? 0);
   const isBetter = newScore > oldScore || qualityDiff > 0;
 
@@ -122,8 +161,74 @@ const comparison = computed(() => {
   };
 });
 
-function selectForCompare(eqId: string) {
-  selectedForCompare.value = selectedForCompare.value === eqId ? null : eqId;
+function selectEquipment(eqId: string) {
+  selectedEquipmentId.value = eqId;
+  openEquipmentOverlay('detail');
+}
+
+const selectedEquipment = computed(() => {
+  if (!selectedEquipmentId.value) return null;
+  return props.state.allEquipment[selectedEquipmentId.value] ?? null;
+});
+
+const selectedEquipmentEnhanceInfo = computed(() => {
+  if (!selectedEquipment.value) return null;
+  return props.enhanceSystem.getEnhanceInfo(selectedEquipment.value.id);
+});
+
+const selectedIsEquipped = computed(() => {
+  if (!selectedEquipment.value) return false;
+  const equippedGear = props.state.equippedGear;
+  return equippedGear[selectedEquipment.value.slot] === selectedEquipment.value.id;
+});
+
+function openEquipmentOverlay(mode: Exclude<EquipmentOverlayMode, null>, equipmentId?: string) {
+  if (equipmentId) {
+    selectedEquipmentId.value = equipmentId;
+  }
+  if (!selectedEquipment.value) return;
+
+  if (mode === 'compare') {
+    selectedForCompare.value = selectedEquipment.value.id;
+  } else {
+    selectedForCompare.value = null;
+  }
+
+  activeEquipmentOverlay.value = mode;
+}
+
+function closeEquipmentOverlay() {
+  activeEquipmentOverlay.value = null;
+  selectedForCompare.value = null;
+}
+
+function handleEnhanceSelected() {
+  if (!selectedEquipment.value) return;
+  emit('enhance', selectedEquipment.value.id);
+  closeEquipmentOverlay();
+}
+
+function handleSelectedEquipToggle() {
+  if (!selectedEquipment.value) return;
+  if (selectedIsEquipped.value) {
+    emit('unequip', selectedEquipment.value.slot);
+    closeEquipmentOverlay();
+    return;
+  }
+  emit('equip', selectedEquipment.value.id);
+  closeEquipmentOverlay();
+}
+
+function handleConfirmSellSelected() {
+  if (!selectedEquipment.value) return;
+  emit('sell', selectedEquipment.value.id);
+  closeEquipmentOverlay();
+}
+
+function handleConfirmDismantleSelected() {
+  if (!selectedEquipment.value) return;
+  emit('dismantle', selectedEquipment.value.id);
+  closeEquipmentOverlay();
 }
 
 /** 每个槽位背包中评分最高的装备 */
@@ -173,6 +278,10 @@ function getEquipmentScore(eq: Equipment): number {
   return Math.floor((base + affixBonus) * coeff);
 }
 
+function getEquipmentPower(eq: Equipment): number {
+  return props.equipmentSystem.getEquipmentPower(eq.id);
+}
+
 /** 已穿戴装备 */
 const equippedItems = computed(() => {
   const result: Record<EquipmentSlot, Equipment | null> = {
@@ -191,61 +300,50 @@ const equippedItems = computed(() => {
 const inventoryEquipments = computed(() => {
   const equippedIds = new Set(Object.values(props.state.equippedGear).filter(Boolean));
   return Object.values(props.state.allEquipment)
-    .filter(eq => !equippedIds.has(eq.id))
-    .sort((a, b) => {
-      const qualityOrder: Record<EquipmentQuality, number> = {
-        common: 0, fine: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, primordial: 6, ancient: 7, infinite: 8,
-      };
-      return qualityOrder[b.quality] - qualityOrder[a.quality];
-    });
+    .filter(eq => !equippedIds.has(eq.id));
 });
 
-/** 可打造的装备列表（需检查蓝图） */
-const craftableItems = computed(() => {
-  if (!props.equipmentTemplates) return [];
-  return Object.values(props.equipmentTemplates)
-    .filter(template => {
-      // 无蓝图要求的装备（如玄铁套装）始终显示
-      if (!template.requiredBlueprint) return true;
-      // 有蓝图要求的装备，检查玩家是否拥有该蓝图
-      const hasBaseBlueprint = (props.state.inventory.items[template.requiredBlueprint]?.quantity ?? 0) > 0;
-      const hasPartMythicBlueprint = props.equipmentSystem.canUseMythicBlueprint(template.id);
-      const hasSetMythicBlueprint = props.equipmentSystem.canUseMythicSetBlueprint(template.id);
-      return hasBaseBlueprint || hasPartMythicBlueprint || hasSetMythicBlueprint;
-    })
-    .map(template => {
-      const canCraft = props.equipmentSystem.canCraft(template.id);
-      const canLegendaryCatalyst = props.equipmentSystem.canCraft(template.id, { qualityMode: 'legendaryCatalyst' });
-      const canMythicCatalyst = props.equipmentSystem.canCraft(template.id, { qualityMode: 'mythicCatalyst' });
-      const canMythicBlueprint = props.equipmentSystem.canCraft(template.id, { qualityMode: 'mythicBlueprint' });
-      const canMythicSetBlueprint = props.equipmentSystem.canCraft(template.id, { qualityMode: 'mythicSetBlueprint' });
-      return {
-        ...template,
-        canCraft,
-        canLegendaryCatalyst,
-        canMythicCatalyst,
-        canMythicBlueprint,
-        canMythicSetBlueprint,
-        craftReason: getCraftReason(template.id),
-        legendaryReason: getCraftReason(template.id, 'legendaryCatalyst'),
-        mythicCatalystReason: getCraftReason(template.id, 'mythicCatalyst'),
-        mythicBlueprintReason: getCraftReason(template.id, 'mythicBlueprint'),
-        mythicSetReason: getCraftReason(template.id, 'mythicSetBlueprint'),
-        showMythicBlueprint: props.equipmentSystem.canUseMythicBlueprint(template.id),
-        showMythicSetBlueprint: props.equipmentSystem.canUseMythicSetBlueprint(template.id),
-      };
-    });
+const visibleInventoryEquipments = computed(() => {
+  const filtered = inventoryEquipments.value.filter(eq => {
+    const slotMatched =
+      inventorySlotFilter.value === 'all'
+      || inventorySlotFilter.value === eq.slot;
+    const qualityMatched = inventoryQualityFilter.value === 'all' || eq.quality === inventoryQualityFilter.value;
+    return slotMatched && qualityMatched;
+  });
+
+  return [...filtered].sort((a, b) => {
+    if (inventorySortMode.value === 'quality') {
+      return QUALITY_ORDER[b.quality] - QUALITY_ORDER[a.quality]
+        || getEquipmentPower(b) - getEquipmentPower(a)
+        || b.acquiredAt - a.acquiredAt;
+    }
+
+    if (inventorySortMode.value === 'level') {
+      return b.enhanceLevel - a.enhanceLevel
+        || getEquipmentPower(b) - getEquipmentPower(a)
+        || QUALITY_ORDER[b.quality] - QUALITY_ORDER[a.quality];
+    }
+
+    if (inventorySortMode.value === 'power') {
+      return getEquipmentPower(b) - getEquipmentPower(a)
+        || QUALITY_ORDER[b.quality] - QUALITY_ORDER[a.quality]
+        || b.enhanceLevel - a.enhanceLevel;
+    }
+
+    return b.acquiredAt - a.acquiredAt
+      || getEquipmentPower(b) - getEquipmentPower(a)
+      || QUALITY_ORDER[b.quality] - QUALITY_ORDER[a.quality];
+  });
 });
 
-const mythicBlueprintStatus = computed(() => props.equipmentSystem.getMythicBlueprintStatus());
-const catalystCount = computed(() => mythicBlueprintStatus.value.catalystCount);
+const equippedCount = computed(() => Object.values(equippedItems.value).filter(Boolean).length);
+const inventoryCount = computed(() => inventoryEquipments.value.length);
+const totalEquippedPower = computed(() =>
+  Object.values(equippedItems.value).reduce((sum, eq) => sum + (eq ? getEquipmentPower(eq) : 0), 0),
+);
 
-function getCraftReason(templateId: string, mode?: CraftQualityMode): string {
-  return props.equipmentSystem.getCraftFailureReason(
-    templateId,
-    mode ? { qualityMode: mode } : false,
-  ) ?? '';
-}
+const allSetConfigs = computed(() => props.allSetConfigs ?? []);
 
 function getQualityColor(quality: EquipmentQuality): string {
   return QUALITY_COLORS[quality] ?? '#aaaaaa';
@@ -274,8 +372,11 @@ function getMaterialQuantity(itemId: string): number {
 }
 
 function getUpgradeMaterialName(itemId: string): string {
-  if (itemId === 'mythic_blueprint_fragment') return '神话图纸碎片';
-  return getItemName(itemId);
+  const names: Record<string, string> = {
+    mythic_blueprint_fragment: '神话图纸碎片',
+    daoYun: '道韵',
+  };
+  return names[itemId] ?? itemId;
 }
 
 function getInfiniteUpgradeCostText(eq: Equipment): string {
@@ -298,18 +399,11 @@ function canUpgradeInfiniteQuality(eq: Equipment): boolean {
 
 function handleEquip(equipmentId: string) {
   emit('equip', equipmentId);
+  closeEquipmentOverlay();
 }
 
 function handleUnequip(slot: EquipmentSlot) {
   emit('unequip', slot);
-}
-
-function handleDismantle(equipmentId: string) {
-  emit('dismantle', equipmentId);
-}
-
-function handleSell(equipmentId: string) {
-  emit('sell', equipmentId);
 }
 
 function getEquipStat(eq: Equipment, stat: 'attack' | 'defense' | 'hp'): number {
@@ -321,37 +415,110 @@ const AFFIX_LABELS: Record<string, string> = {
   atkPct: '攻击', defPct: '防御', hpPct: '生命',
   critRate: '暴击率', critDmg: '暴击伤害', penetration: '穿透',
   dodge: '闪避', starYuanGain: '星元获取', gatherSpeed: '采集速度',
-  prodSpeed: '生产速度', dropRate: '掉率', cdReduction: '冷却缩减',
+  prodSpeed: '生产速度', dropRate: '掉率', cdReduction: '技能冷却',
   skillDmg: '技能伤害', lifeSteal: '吸血', dmgReduction: '减伤',
   allStats: '全属性', berserkerRage: '狂战士之怒', ironWall: '铁壁守护',
   lifeDrain: '生命汲取', critMaster: '暴击大师', gatherMaster: '采集达人',
   prodMaster: '生产大师', luckyStar: '幸运之星', endlessPower: '无尽之力',
 };
 
+interface EquipmentAttributeRow {
+  key: string;
+  label: string;
+  text: string;
+}
+
+const ADVANCED_ATTRIBUTE_DEFS: {
+  key: string;
+  label: string;
+  affixTypes: string[];
+  cooldownReduction?: boolean;
+}[] = [
+  { key: 'critRate', label: '暴击率', affixTypes: ['critRate'] },
+  { key: 'critDmg', label: '暴击伤害', affixTypes: ['critDmg'] },
+  { key: 'penetration', label: '穿透', affixTypes: ['penetration'] },
+  { key: 'dodge', label: '闪避率', affixTypes: ['dodge'] },
+  { key: 'starYuanGain', label: '星元获取', affixTypes: ['starYuanGain'] },
+  { key: 'gatherSpeed', label: '采集速度', affixTypes: ['gatherSpeed'] },
+  { key: 'prodSpeed', label: '生产速度', affixTypes: ['prodSpeed'] },
+  { key: 'dropRate', label: '掉率', affixTypes: ['dropRate'] },
+  { key: 'cdReduction', label: '技能冷却', affixTypes: ['cdReduction'], cooldownReduction: true },
+  { key: 'skillDmg', label: '技能伤害', affixTypes: ['skillDmg'] },
+  { key: 'allStats', label: '全属性', affixTypes: ['allStats'] },
+];
+
+const SET_BONUS_LABELS: Record<string, string> = {
+  atkPct: '攻击',
+  defPct: '防御',
+  hpPct: '生命',
+  allStatsPct: '全属性',
+  starYuanGain: '星元获取',
+  gatherSpeed: '采集速度',
+  prodSpeed: '生产速度',
+  critRate: '暴击率',
+  critDmg: '暴击伤害',
+  penetration: '穿透',
+  cdr: '技能冷却',
+  cdReduction: '技能冷却',
+  skillDmg: '技能伤害',
+  dmgReduction: '减伤',
+  thunderDmg: '雷伤',
+  undeadDmg: '亡灵伤害',
+};
+
+function formatSignedNumber(value: number): string {
+  return `${value >= 0 ? '+' : ''}${displayValue(value)}`;
+}
+
+function formatSignedPercent(value: number, cooldownReduction = false): string {
+  const displayValue = cooldownReduction ? -value : value;
+  const pct = Math.round(displayValue * 100);
+  return `${pct >= 0 ? '+' : ''}${pct}%`;
+}
+
+function getAffixTotal(eq: Equipment, types: string[]): number {
+  return eq.affixes.reduce((sum, affix) => {
+    if (!types.includes(affix.type)) return sum;
+    return sum + (affix.isNegative ? -affix.value : affix.value);
+  }, 0);
+}
+
+function getEquipmentAttributeRows(eq: Equipment): EquipmentAttributeRow[] {
+  const rows: EquipmentAttributeRow[] = [];
+  const attack = getEquipStat(eq, 'attack');
+  const defense = getEquipStat(eq, 'defense');
+  const hp = getEquipStat(eq, 'hp');
+
+  if (attack !== 0) rows.push({ key: 'attack', label: '攻击', text: formatSignedNumber(attack) });
+  if (defense !== 0) rows.push({ key: 'defense', label: '防御', text: formatSignedNumber(defense) });
+  if (hp !== 0) rows.push({ key: 'hp', label: '生命', text: formatSignedNumber(hp) });
+
+  for (const def of ADVANCED_ATTRIBUTE_DEFS) {
+    const total = getAffixTotal(eq, def.affixTypes);
+    if (total !== 0) {
+      rows.push({
+        key: def.key,
+        label: def.label,
+        text: formatSignedPercent(total, def.cooldownReduction),
+      });
+    }
+  }
+
+  return rows;
+}
+
+function getAffixSlots(eq: Equipment): (Affix | null)[] {
+  const slotCount = Math.max(eq.totalAffixSlots || eq.affixes.length || 1, eq.affixes.length);
+  return Array.from({ length: slotCount }, (_, index) => eq.affixes[index] ?? null);
+}
+
 function formatAffix(affix: Affix): string {
   const label = AFFIX_LABELS[affix.type] ?? affix.type;
   const pct = Math.round(affix.value * 100);
-  return `${label} ${affix.isNegative ? '-' : '+'}${pct}%`;
-}
-
-function handleCraft(templateId: string) {
-  emit('craft', templateId);
-}
-
-function handleCraftWithMode(templateId: string, mode: CraftQualityMode) {
-  const result = props.equipmentSystem.craft(templateId, { qualityMode: mode });
-  if (result) {
-    craftNotice.value = { type: 'success', text: `打造成功：${result.name}（${getQualityLabel(result.quality)}）` };
-  } else {
-    craftNotice.value = { type: 'error', text: props.equipmentSystem.getCraftFailureReason(templateId, { qualityMode: mode }) ?? '打造失败' };
+  if (affix.type === 'cdReduction') {
+    return `${label} ${affix.isNegative ? '+' : '-'}${pct}%`;
   }
-}
-
-function handleComposeMythicSetBlueprint() {
-  const success = props.equipmentSystem.composeMythicSetBlueprint();
-  craftNotice.value = success
-    ? { type: 'success', text: '已合成神话套装图纸' }
-    : { type: 'error', text: `神话图纸碎片不足（${mythicBlueprintStatus.value.fragments}/${mythicBlueprintStatus.value.fragmentCost}）` };
+  return `${label} ${affix.isNegative ? '-' : '+'}${pct}%`;
 }
 
 function handleUpgradeInfiniteQuality(equipmentId: string) {
@@ -362,173 +529,195 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
     qualityUpgradeNotice.value = { type: 'error', text: result.reason ?? '无限品质升级失败' };
   }
 }
+
+function formatSetBonusValue(stat: string, value: number): string {
+  const isReduction = stat === 'cdr' || stat === 'cdReduction';
+  const signedValue = isReduction ? -value : value;
+  const pct = Math.round(signedValue * 100);
+  return `${SET_BONUS_LABELS[stat] ?? stat} ${pct >= 0 ? '+' : ''}${pct}%`;
+}
+
+function formatSetBonusLine(bonus: ActiveSetBonus): string {
+  return Object.entries(bonus.bonus)
+    .map(([stat, value]) => formatSetBonusValue(stat, value))
+    .join(' · ');
+}
+
+function formatSetConfigBonus(bonus: Record<string, number> | undefined): string {
+  if (!bonus || Object.keys(bonus).length === 0) return '无';
+  return Object.entries(bonus)
+    .map(([stat, value]) => formatSetBonusValue(stat, value))
+    .join(' · ');
+}
+
+function formatMinQuality(quality: string | null): string {
+  if (!quality) return '无';
+  return getQualityLabel(quality as EquipmentQuality);
+}
+
+function focusSlot(slot: EquipmentSlot) {
+  inventorySlotFilter.value = slot;
+}
 </script>
 
 <template>
   <div class="equipment-panel">
-    <!-- 标签页 -->
-    <div class="tab-bar">
-      <button class="tab" :class="{ active: activeTab === 'equipped' }" @click="activeTab = 'equipped'">已穿戴</button>
-      <button class="tab" :class="{ active: activeTab === 'craft' }" @click="activeTab = 'craft'">锻造台</button>
-      <button class="tab" :class="{ active: activeTab === 'inventory' }" @click="activeTab = 'inventory'">背包</button>
+    <header class="equipment-summary">
+      <div>
+        <h2>装备管理</h2>
+        <p>穿戴、筛选、对比和套装效果集中处理</p>
+      </div>
+      <div class="summary-metrics">
+        <span><strong>{{ equippedCount }}/6</strong> 已穿戴</span>
+        <span><strong>{{ displayValue(totalEquippedPower) }}</strong> 装备战力</span>
+        <span><strong>{{ inventoryCount }}</strong> 背包装备</span>
+      </div>
+      <button class="btn btn-secondary forge-entry" @click="emit('openForge')">前往生产页锻造</button>
+      <button class="btn btn-equip-best" @click="emit('equipBest')">一键穿戴最优</button>
+    </header>
+
+    <div v-if="qualityUpgradeNotice" class="craft-notice" :class="qualityUpgradeNotice.type">
+      {{ qualityUpgradeNotice.text }}
     </div>
 
-    <!-- 已穿戴 -->
-    <div v-if="activeTab === 'equipped'" class="slots-section">
-      <div v-if="qualityUpgradeNotice" class="craft-notice" :class="qualityUpgradeNotice.type">
-        {{ qualityUpgradeNotice.text }}
+    <div class="equipment-workbench">
+    <section class="workbench-loadout">
+      <div class="section-head">
+        <h3>当前穿戴</h3>
+        <span>点击槽位筛选背包</span>
       </div>
       <div class="slots-grid">
         <div
           v-for="(item, slot) in equippedItems"
           :key="slot"
           class="slot-item"
-          :class="{ equipped: !!item }"
-          @click="item && handleUnequip(slot as EquipmentSlot)"
+          :class="{ equipped: !!item, focused: inventorySlotFilter === slot }"
+          role="button"
+          tabindex="0"
+          @click="item ? selectEquipment(item.id) : focusSlot(slot as EquipmentSlot)"
+          @keydown.enter.prevent="item ? selectEquipment(item.id) : focusSlot(slot as EquipmentSlot)"
+          @keydown.space.prevent="item ? selectEquipment(item.id) : focusSlot(slot as EquipmentSlot)"
         >
-          <div class="slot-icon">{{ SLOT_ICONS[slot as EquipmentSlot] }}</div>
-          <div class="slot-label">{{ SLOT_LABELS[slot as EquipmentSlot] }}</div>
+          <div class="slot-topline">
+            <span class="slot-icon">{{ SLOT_ICONS[slot as EquipmentSlot] }}</span>
+            <span class="slot-label">{{ SLOT_LABELS[slot as EquipmentSlot] }}</span>
+          </div>
           <div v-if="item" class="slot-equip-detail">
             <span class="slot-equip-name" :style="{ color: getQualityColor(item.quality) }">
               {{ item.name }}<span v-if="item.enhanceLevel > 0">+{{ item.enhanceLevel }}</span>
             </span>
-            <span v-if="isInfiniteEquipment(item)" class="infinite-quality-line">
-              无限品质 Lv.{{ getInfiniteQualityLevel(item) }}
+            <span class="slot-meta">
+              {{ getEquipmentQualityLabel(item) }} · 战力 {{ displayValue(getEquipmentPower(item)) }}
             </span>
-            <span class="equip-score">评分 {{ getEquipmentScore(item) }}</span>
             <span class="slot-equip-stats">
-              <span v-if="getEquipStat(item, 'attack') > 0">攻+{{ displayValue(getEquipStat(item, 'attack')) }}</span>
-              <span v-if="getEquipStat(item, 'defense') > 0">防+{{ displayValue(getEquipStat(item, 'defense')) }}</span>
-              <span v-if="getEquipStat(item, 'hp') > 0">命+{{ displayValue(getEquipStat(item, 'hp')) }}</span>
-            </span>
-            <button
-              v-if="isInfiniteEquipment(item)"
-              class="btn btn-sm btn-infinite-upgrade"
-              :disabled="!canUpgradeInfiniteQuality(item)"
-              :title="getInfiniteUpgradeHint(item)"
-              @click.stop="handleUpgradeInfiniteQuality(item.id)"
-            >
-              品质+1
-            </button>
-            <div v-if="item.affixes.length > 0" class="slot-equip-affixes">
-              <span v-for="(affix, idx) in item.affixes" :key="idx" class="affix-tag" :class="{ negative: affix.isNegative }">
-                {{ formatAffix(affix) }}
+              <span v-for="attr in getEquipmentAttributeRows(item)" :key="attr.key" class="attribute-pill">
+                {{ attr.label }}{{ attr.text }}
               </span>
+            </span>
+            <div class="slot-actions">
+              <button
+                v-if="isInfiniteEquipment(item)"
+                class="btn btn-sm btn-infinite-upgrade"
+                :disabled="!canUpgradeInfiniteQuality(item)"
+                :title="getInfiniteUpgradeHint(item)"
+                @click.stop="handleUpgradeInfiniteQuality(item.id)"
+              >
+                品质+1
+              </button>
+              <button class="btn btn-sm btn-compare-close" @click.stop="handleUnequip(slot as EquipmentSlot)">
+                卸下
+              </button>
             </div>
           </div>
-          <div v-else class="slot-empty">空</div>
+          <div v-else class="slot-empty">空槽位</div>
         </div>
       </div>
-      <!-- 一键穿戴最优 -->
-      <div class="equip-best-bar">
-        <button class="btn btn-equip-best" @click="emit('equipBest')">一键穿戴最优</button>
-      </div>
-    </div>
 
-    <!-- 锻造台 -->
-    <div v-if="activeTab === 'craft'" class="craft-section">
-      <div class="mythic-tools">
-        <div class="mythic-tool-info">
-          <span class="mythic-tool-title">神话图纸</span>
-          <span class="mythic-tool-detail">
-            碎片 {{ mythicBlueprintStatus.fragments }}/{{ mythicBlueprintStatus.fragmentCost }}
-            · 套装图纸 {{ mythicBlueprintStatus.setBlueprints }}
-            · 催化剂 {{ catalystCount }}
-          </span>
+      <div class="loadout-set-effects">
+        <div class="section-head compact">
+          <h3>套装效果</h3>
+          <span>{{ activeSetBonuses?.length ?? 0 }} 项激活</span>
         </div>
-        <button
-          class="btn btn-mythic"
-          :disabled="!mythicBlueprintStatus.canCompose"
-          :title="mythicBlueprintStatus.canCompose ? '消耗碎片合成神话套装图纸' : '神话图纸碎片不足'"
-          @click="handleComposeMythicSetBlueprint"
-        >
-          合成套装图纸
-        </button>
-      </div>
-      <div v-if="craftNotice" class="craft-notice" :class="craftNotice.type">
-        {{ craftNotice.text }}
-      </div>
-      <div class="craft-list">
-        <div
-          v-for="template in craftableItems"
-          :key="template.id"
-          class="craft-item"
-          :class="{ disabled: !template.canCraft }"
-        >
-          <div class="craft-info">
-            <span class="craft-name">{{ template.name }}</span>
-            <span class="craft-slot">{{ SLOT_LABELS[template.slot as EquipmentSlot] }}</span>
-            <span v-if="template.requiredBlueprint" class="blueprint-state">
-              图纸：{{ getItemName(template.requiredBlueprint) }}
-            </span>
-          </div>
-          <div class="craft-cost">
-            <span v-for="(amount, matId) in template.requiredMaterials" :key="matId" class="cost-item">
-              {{ getItemName(matId) }}: {{ displayValue(props.state.inventory.items[matId]?.quantity ?? 0) }}/{{ amount }}
-            </span>
-            <span class="cost-item">💰 {{ displayValue(template.requiredStarCoins) }}</span>
-          </div>
-          <div class="craft-actions">
-            <button
-              class="btn btn-craft"
-              :disabled="!template.canCraft"
-              :title="template.craftReason || '随机品质打造'"
-              @click="handleCraft(template.id)"
-            >
-              随机打造
-            </button>
-            <button
-              class="btn btn-craft btn-legendary"
-              :disabled="!template.canLegendaryCatalyst"
-              :title="template.legendaryReason || '消耗1个催化剂，100%传说品质'"
-              @click="handleCraftWithMode(template.id, 'legendaryCatalyst')"
-            >
-              传说催化
-            </button>
-            <button
-              class="btn btn-craft btn-mythic-catalyst"
-              :disabled="!template.canMythicCatalyst"
-              :title="template.mythicCatalystReason || '消耗3个催化剂，100%神话品质'"
-              @click="handleCraftWithMode(template.id, 'mythicCatalyst')"
-            >
-              神话催化
-            </button>
-            <button
-              v-if="template.showMythicBlueprint"
-              class="btn btn-craft btn-mythic"
-              :disabled="!template.canMythicBlueprint"
-              :title="template.mythicBlueprintReason || '使用对应部位神话图纸，100%神话品质'"
-              @click="handleCraftWithMode(template.id, 'mythicBlueprint')"
-            >
-              神话图纸
-            </button>
-            <button
-              v-if="template.showMythicSetBlueprint"
-              class="btn btn-craft btn-mythic"
-              :disabled="!template.canMythicSetBlueprint"
-              :title="template.mythicSetReason || '使用神话套装图纸，100%神话品质'"
-              @click="handleCraftWithMode(template.id, 'mythicSetBlueprint')"
-            >
-              神话套装
-            </button>
+        <div v-if="activeSetBonuses?.length" class="set-effect-list">
+          <div v-for="bonus in activeSetBonuses" :key="`${bonus.setId}-${bonus.pieces}`" class="set-effect-row">
+            <div class="set-effect-title">
+              <strong>{{ bonus.name }}</strong>
+              <span>{{ bonus.pieces }}件 · 最低{{ formatMinQuality(bonus.minQuality) }}</span>
+            </div>
+            <p>{{ formatSetBonusLine(bonus) }}</p>
           </div>
         </div>
-        <div v-if="craftableItems.length === 0" class="empty-state">
-          暂无可用图纸
-        </div>
+        <div v-else class="empty-state compact">暂未激活套装效果</div>
       </div>
-    </div>
 
-    <!-- 背包装备列表 -->
-    <div v-if="activeTab === 'inventory'" class="inventory-section">
-      <div v-if="qualityUpgradeNotice" class="craft-notice" :class="qualityUpgradeNotice.type">
-        {{ qualityUpgradeNotice.text }}
+      <details class="set-codex-collapse">
+        <summary>
+          <span>套装图鉴</span>
+          <small>{{ allSetConfigs.length }} 套</small>
+        </summary>
+        <div class="set-codex-list">
+          <article v-for="set in allSetConfigs" :key="set.id" class="set-codex-card">
+            <h4>{{ set.name }}</h4>
+            <div class="set-codex-bonuses">
+              <p><strong>2件</strong>{{ formatSetConfigBonus(set.pieces[2]) }}</p>
+              <p><strong>4件</strong>{{ formatSetConfigBonus(set.pieces[4]) }}</p>
+              <p><strong>6件</strong>{{ formatSetConfigBonus(set.pieces[6]) }}</p>
+            </div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <section class="workbench-inventory">
+      <div class="section-head">
+        <h3>背包与对比</h3>
+        <span>{{ visibleInventoryEquipments.length }} 件匹配</span>
+      </div>
+      <div class="inventory-toolbar">
+        <div class="toolbar-row">
+          <span class="toolbar-label">筛选</span>
+          <button
+            v-for="option in INVENTORY_SLOT_FILTERS"
+            :key="option.value"
+            class="filter-chip"
+            :class="{ active: inventorySlotFilter === option.value }"
+            @click="inventorySlotFilter = option.value"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+        <label class="toolbar-row toolbar-select-row">
+          <span class="toolbar-label">品质筛选</span>
+          <select v-model="inventoryQualityFilter" class="toolbar-select">
+            <option v-for="option in INVENTORY_QUALITY_FILTERS" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <div class="toolbar-row">
+          <span class="toolbar-label">排序</span>
+          <button
+            v-for="option in INVENTORY_SORT_OPTIONS"
+            :key="option.value"
+            class="filter-chip sort-chip"
+            :class="{ active: inventorySortMode === option.value }"
+            @click="inventorySortMode = option.value"
+          >
+            {{ option.label }}
+          </button>
+        </div>
       </div>
       <div class="equip-list">
         <div
-          v-for="eq in inventoryEquipments"
+          v-for="eq in visibleInventoryEquipments"
           :key="eq.id"
           class="equip-item"
+          :class="{ selected: selectedEquipmentId === eq.id }"
+          role="button"
+          tabindex="0"
+          @click="selectEquipment(eq.id)"
+          @keydown.enter.prevent="selectEquipment(eq.id)"
+          @keydown.space.prevent="selectEquipment(eq.id)"
         >
           <div class="equip-info">
             <span class="equip-name" :style="{ color: getQualityColor(eq.quality) }">
@@ -540,40 +729,118 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
               下级消耗：{{ getInfiniteUpgradeCostText(eq) }}
             </span>
             <span class="equip-score">评分 {{ getEquipmentScore(eq) }}</span>
+            <span class="equip-power">战力 {{ displayValue(getEquipmentPower(eq)) }}</span>
             <span class="equip-slot">{{ SLOT_LABELS[eq.slot] }}</span>
             <span
               class="recommend-badge"
               :class="getRecommendLevel(eq)"
             >{{ getRecommendLabel(getRecommendLevel(eq)) }}</span>
             <span class="equip-stats">
-              <span v-if="getEquipStat(eq, 'attack') > 0">攻+{{ displayValue(getEquipStat(eq, 'attack')) }}</span>
-              <span v-if="getEquipStat(eq, 'defense') > 0">防+{{ displayValue(getEquipStat(eq, 'defense')) }}</span>
-              <span v-if="getEquipStat(eq, 'hp') > 0">命+{{ displayValue(getEquipStat(eq, 'hp')) }}</span>
+              <span v-for="attr in getEquipmentAttributeRows(eq)" :key="attr.key" class="attribute-pill">
+                {{ attr.label }}{{ attr.text }}
+              </span>
             </span>
           </div>
-          <div class="equip-actions">
-            <button
-              v-if="isInfiniteEquipment(eq)"
-              class="btn btn-sm btn-infinite-upgrade"
-              :disabled="!canUpgradeInfiniteQuality(eq)"
-              :title="getInfiniteUpgradeHint(eq)"
-              @click="handleUpgradeInfiniteQuality(eq.id)"
-            >
-              品质+1
-            </button>
-            <button class="btn btn-sm btn-compare" :class="{ active: selectedForCompare === eq.id }" @click="selectForCompare(eq.id)">对比</button>
-            <button class="btn btn-sm btn-equip" @click="handleEquip(eq.id)">穿戴</button>
-            <button class="btn btn-sm btn-sell" @click="handleSell(eq.id)">出售</button>
-            <button class="btn btn-sm btn-dismantle" @click="handleDismantle(eq.id)">分解</button>
-          </div>
         </div>
-        <div v-if="inventoryEquipments.length === 0" class="empty-state">
-          暂无装备
+        <div v-if="visibleInventoryEquipments.length === 0" class="empty-state">
+          <span>暂无符合条件的装备</span>
+          <button class="btn btn-secondary forge-entry" @click="emit('openForge')">前往生产页锻造</button>
         </div>
       </div>
 
-      <!-- 对比面板（增强版） -->
-      <div v-if="comparison" class="comparison-panel">
+      <div
+        v-if="activeEquipmentOverlay"
+        class="equipment-modal-backdrop"
+        @click.self="closeEquipmentOverlay"
+      >
+      <div v-if="activeEquipmentOverlay === 'detail' && selectedEquipment" class="equipment-detail-modal equipment-modal">
+        <div class="modal-title-row">
+          <div>
+            <h4>装备详情</h4>
+            <span>{{ SLOT_LABELS[selectedEquipment.slot] }} · {{ getEquipmentQualityLabel(selectedEquipment) }}</span>
+          </div>
+          <button class="modal-close" @click="closeEquipmentOverlay">×</button>
+        </div>
+
+        <div class="equipment-detail-layout">
+          <aside
+            class="equipment-card-preview"
+            :style="{ borderColor: getQualityColor(selectedEquipment.quality), '--quality-color': getQualityColor(selectedEquipment.quality) }"
+          >
+            <span class="equipment-card-slot">{{ SLOT_LABELS[selectedEquipment.slot] }}</span>
+            <span class="equipment-card-icon">{{ SLOT_ICONS[selectedEquipment.slot] }}</span>
+            <strong>{{ getEquipmentQualityLabel(selectedEquipment) }}</strong>
+            <span>+{{ selectedEquipment.enhanceLevel }}</span>
+            <small v-if="selectedEquipment.sourcePlanet">来源 {{ selectedEquipment.sourcePlanet }}</small>
+            <small v-else>套装/词条</small>
+          </aside>
+
+          <div class="equipment-detail-body">
+            <div class="selected-equipment-main">
+              <div>
+                <strong :style="{ color: getQualityColor(selectedEquipment.quality) }">{{ selectedEquipment.name }}</strong>
+                <span>{{ SLOT_LABELS[selectedEquipment.slot] }} · +{{ selectedEquipment.enhanceLevel }}</span>
+              </div>
+              <span
+                class="recommend-badge"
+                :class="getRecommendLevel(selectedEquipment)"
+              >{{ getRecommendLabel(getRecommendLevel(selectedEquipment)) }}</span>
+            </div>
+
+            <div class="equipment-core-stat-grid">
+              <div class="core-stat">
+                <span>战力</span>
+                <strong>{{ displayValue(getEquipmentPower(selectedEquipment)) }}</strong>
+              </div>
+              <div class="core-stat">
+                <span>评分</span>
+                <strong>{{ getEquipmentScore(selectedEquipment) }}</strong>
+              </div>
+              <div class="core-stat">
+                <span>品质</span>
+                <strong>{{ getEquipmentQualityLabel(selectedEquipment) }}</strong>
+              </div>
+              <div class="core-stat">
+                <span>部位</span>
+                <strong>{{ SLOT_LABELS[selectedEquipment.slot] }}</strong>
+              </div>
+              <div
+                v-for="attr in getEquipmentAttributeRows(selectedEquipment)"
+                :key="attr.key"
+                class="core-stat"
+              >
+                <span>{{ attr.label }}</span>
+                <strong>{{ attr.text }}</strong>
+              </div>
+            </div>
+
+            <div class="equipment-affix-slots">
+              <span class="compare-affix-title">词条槽 {{ selectedEquipment.affixes.length }}/{{ getAffixSlots(selectedEquipment).length }}</span>
+              <div class="affix-list">
+                <span
+                  v-for="(affix, idx) in getAffixSlots(selectedEquipment)"
+                  :key="idx"
+                  class="affix-tag"
+                  :class="{ empty: !affix, negative: affix?.isNegative }"
+                >
+                  {{ affix ? formatAffix(affix) : `空槽 ${idx + 1}` }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="selected-equipment-action-grid">
+          <button class="btn detail-action btn-compare" @click="openEquipmentOverlay('compare')">对比</button>
+          <button class="btn detail-action btn-equip" @click="handleSelectedEquipToggle">
+            {{ selectedIsEquipped ? '卸下' : '穿戴' }}
+          </button>
+          <button class="btn detail-action btn-growth-entry" @click="openEquipmentOverlay('growth')">装备养成</button>
+          <button class="btn detail-action btn-sell" @click="openEquipmentOverlay('sell')">出售</button>
+          <button class="btn detail-action btn-dismantle" @click="openEquipmentOverlay('dismantle')">分解</button>
+        </div>
+      </div>
+      <div v-else-if="activeEquipmentOverlay === 'compare' && comparison" class="comparison-panel equipment-modal">
         <div class="compare-header-bar">
           <h4>装备对比</h4>
           <span class="compare-verdict" :class="{ better: comparison.isBetter, worse: !comparison.isBetter }">
@@ -666,9 +933,80 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
         </div>
         <div class="compare-actions">
           <button class="btn btn-equip" @click="handleEquip(comparison.newEq.id)">穿戴此装备</button>
-          <button class="btn btn-compare-close" @click="selectedForCompare = null">取消</button>
+          <button class="btn btn-compare-close" @click="closeEquipmentOverlay">取消</button>
         </div>
       </div>
+      <div v-else-if="activeEquipmentOverlay === 'growth' && selectedEquipment" class="equipment-growth-modal equipment-modal">
+        <div class="modal-title-row">
+          <h4>装备养成</h4>
+          <button class="modal-close" @click="closeEquipmentOverlay">×</button>
+        </div>
+        <div class="selected-equipment-main">
+          <strong :style="{ color: getQualityColor(selectedEquipment.quality) }">{{ selectedEquipment.name }}</strong>
+          <span>{{ getEquipmentQualityLabel(selectedEquipment) }} · +{{ selectedEquipment.enhanceLevel }}</span>
+        </div>
+        <div v-if="selectedEquipmentEnhanceInfo" class="enhance-details">
+          <span class="detail">成功率 {{ Math.round(selectedEquipmentEnhanceInfo.successRate * 1000) / 10 }}%</span>
+          <span class="detail">
+            消耗 {{ displayValue(selectedEquipmentEnhanceInfo.cost.stones) }}强化石 + {{ displayValue(selectedEquipmentEnhanceInfo.cost.starCoins) }}星币
+          </span>
+          <span v-if="selectedEquipmentEnhanceInfo.failurePenalty > 0" class="detail warning">
+            失败降{{ selectedEquipmentEnhanceInfo.failurePenalty }}级
+          </span>
+        </div>
+        <div v-if="isInfiniteEquipment(selectedEquipment)" class="enhance-details">
+          <span class="detail">无限品质 Lv.{{ getInfiniteQualityLevel(selectedEquipment) }}</span>
+          <span class="detail">{{ getInfiniteUpgradeHint(selectedEquipment) }}</span>
+        </div>
+        <div class="compare-actions">
+          <button
+            class="btn btn-primary btn-enhance-selected"
+            :disabled="!selectedEquipmentEnhanceInfo?.canEnhance"
+            @click="handleEnhanceSelected"
+          >
+            强化选中装备
+          </button>
+          <button
+            v-if="isInfiniteEquipment(selectedEquipment)"
+            class="btn btn-infinite-upgrade"
+            :disabled="!canUpgradeInfiniteQuality(selectedEquipment)"
+            :title="getInfiniteUpgradeHint(selectedEquipment)"
+            @click="handleUpgradeInfiniteQuality(selectedEquipment.id)"
+          >
+            品质+1
+          </button>
+        </div>
+      </div>
+      <div v-else-if="activeEquipmentOverlay === 'sell' && selectedEquipment" class="equipment-modal confirm-equipment-modal">
+        <div class="modal-title-row">
+          <h4>确认出售</h4>
+          <button class="modal-close" @click="closeEquipmentOverlay">×</button>
+        </div>
+        <p>
+          出售 <strong :style="{ color: getQualityColor(selectedEquipment.quality) }">{{ selectedEquipment.name }}</strong>
+          后将由装备系统按品质结算星币，并从装备库移除。
+        </p>
+        <div class="compare-actions">
+          <button class="btn btn-sell" @click="handleConfirmSellSelected">确认出售</button>
+          <button class="btn btn-compare-close" @click="closeEquipmentOverlay">取消</button>
+        </div>
+      </div>
+      <div v-else-if="activeEquipmentOverlay === 'dismantle' && selectedEquipment" class="equipment-modal confirm-equipment-modal">
+        <div class="modal-title-row">
+          <h4>确认分解</h4>
+          <button class="modal-close" @click="closeEquipmentOverlay">×</button>
+        </div>
+        <p>
+          分解 <strong :style="{ color: getQualityColor(selectedEquipment.quality) }">{{ selectedEquipment.name }}</strong>
+          后将返还部分打造材料；已强化装备还会按系统规则返还强化石。
+        </p>
+        <div class="compare-actions">
+          <button class="btn btn-dismantle" @click="handleConfirmDismantleSelected">确认分解</button>
+          <button class="btn btn-compare-close" @click="closeEquipmentOverlay">取消</button>
+        </div>
+      </div>
+      </div>
+    </section>
     </div>
   </div>
 </template>
@@ -940,6 +1278,56 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
   background: rgba(255, 68, 68, 0.12);
 }
 
+.inventory-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toolbar-label {
+  min-width: 60px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.filter-chip,
+.toolbar-select {
+  min-height: 28px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-body);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.filter-chip {
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+.filter-chip.active {
+  border-color: var(--accent-cyan);
+  background: var(--bg-success-strong);
+  color: var(--accent-cyan);
+}
+
+.toolbar-select {
+  padding: 4px 8px;
+}
+
 .equip-list {
   display: flex;
   flex-direction: column;
@@ -950,20 +1338,28 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
   background: var(--bg-card);
   padding: 12px;
   border-radius: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  border: 1px solid transparent;
+  display: block;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.equip-item.selected {
+  border-color: var(--accent-blue);
+  background: var(--bg-info);
 }
 
 .equip-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) repeat(4, auto);
+  align-items: center;
+  gap: 6px 10px;
 }
 
 .equip-name {
   font-size: 16px;
   font-weight: bold;
+  min-width: 0;
 }
 
 .equip-quality {
@@ -977,23 +1373,29 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
   font-weight: 600;
 }
 
+.equip-power {
+  font-size: 12px;
+  color: var(--accent-cyan);
+  font-weight: 600;
+}
+
 .equip-slot {
   font-size: 12px;
   color: var(--text-secondary);
 }
 
 .equip-stats {
+  grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 12px;
   color: var(--accent-cyan);
 }
 
-.equip-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
+.attribute-pill {
+  line-height: 1.45;
+  white-space: nowrap;
 }
 
 .btn-sm {
@@ -1031,6 +1433,9 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
 }
 
 .empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
   text-align: center;
   padding: 24px;
   color: var(--text-secondary);
@@ -1091,13 +1496,243 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
   opacity: 0.9;
 }
 
+.btn-secondary.forge-entry {
+  padding: 8px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btn-secondary.forge-entry:hover {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
 /* 对比面板（增强版） */
 .comparison-panel {
-  margin-top: 16px;
   padding: 16px;
   background: var(--bg-card);
   border: 1px solid var(--accent-blue);
   border-radius: 10px;
+}
+
+.selected-equipment-action-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.detail-action,
+.btn-growth-entry {
+  min-height: 38px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-growth-entry {
+  padding: 8px 14px;
+  background: var(--bg-body);
+  border-color: var(--border-default);
+  color: var(--accent-gold);
+}
+
+.selected-equipment-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.selected-equipment-stats,
+.enhance-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.detail {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-header);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.detail.warning {
+  color: var(--color-warning, #f59e0b);
+}
+
+.btn-enhance-selected {
+  justify-self: start;
+}
+
+.equipment-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.56);
+}
+
+.equipment-modal {
+  width: min(840px, calc(100vw - 36px));
+  max-height: min(760px, calc(100dvh - 24px));
+  overflow: auto;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.36);
+}
+
+.equipment-detail-modal,
+.equipment-growth-modal,
+.confirm-equipment-modal {
+  padding: 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+}
+
+.equipment-detail-modal {
+  display: grid;
+  gap: 14px;
+  border-color: rgba(74, 144, 226, 0.45);
+}
+
+.equipment-detail-layout {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.equipment-card-preview {
+  min-height: 214px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px;
+  border: 2px solid var(--quality-color, var(--accent-blue));
+  border-radius: 8px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--bg-body);
+  color: var(--text-light);
+  box-shadow: inset 0 0 24px color-mix(in srgb, var(--quality-color, #4a90e2) 28%, transparent);
+}
+
+.equipment-card-slot {
+  align-self: start;
+  justify-self: stretch;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.equipment-card-icon {
+  font-size: 46px;
+  line-height: 1;
+}
+
+.equipment-card-preview strong {
+  color: var(--quality-color, var(--accent-blue));
+}
+
+.equipment-card-preview small {
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.equipment-detail-body {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.selected-equipment-main > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.equipment-core-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.core-stat {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  background: rgba(10, 14, 26, 0.5);
+  display: grid;
+  gap: 3px;
+}
+
+.core-stat span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.core-stat strong {
+  color: var(--text-light);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.equipment-affix-slots {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-body);
+}
+
+.affix-tag.empty {
+  color: var(--text-secondary);
+  border-color: var(--border-default);
+  background: transparent;
+}
+
+.modal-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.modal-title-row h4 {
+  margin: 0;
+  color: var(--text-light);
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-body);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.confirm-equipment-modal p {
+  margin: 0 0 14px;
+  color: var(--text-secondary);
+  line-height: 1.65;
 }
 
 .compare-header-bar {
@@ -1297,9 +1932,290 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
   color: var(--text-light);
 }
 
+.equipment-panel {
+  max-width: 1180px;
+}
+
+.equipment-summary {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(74, 144, 226, 0.12), rgba(240, 192, 64, 0.08));
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+
+.equipment-summary h2,
+.section-head h3 {
+  margin: 0;
+  color: var(--text-light);
+}
+
+.equipment-summary h2 {
+  font-size: 20px;
+}
+
+.equipment-summary p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.summary-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.summary-metrics span {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 86px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  background: rgba(10, 14, 26, 0.48);
+}
+
+.summary-metrics strong {
+  color: var(--accent-gold);
+  font-size: 14px;
+}
+
+.equipment-workbench {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(460px, 1.35fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.workbench-loadout,
+.workbench-inventory {
+  min-width: 0;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.section-head h3 {
+  font-size: 15px;
+}
+
+.section-head span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.section-head.compact {
+  margin-bottom: 8px;
+}
+
+.equipment-workbench .slots-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.equipment-workbench .slot-item {
+  min-height: 132px;
+  padding: 10px;
+  text-align: left;
+  border-width: 1px;
+}
+
+.slot-item.focused {
+  border-color: var(--accent-gold);
+  background: rgba(240, 192, 64, 0.08);
+}
+
+.slot-topline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.slot-topline .slot-icon {
+  margin: 0;
+  font-size: 18px;
+}
+
+.slot-topline .slot-label {
+  margin: 0;
+  color: var(--text-light);
+  font-weight: 700;
+}
+
+.slot-meta {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.loadout-set-effects {
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+
+.set-effect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-effect-row {
+  padding: 9px 10px;
+  border: 1px solid rgba(240, 192, 64, 0.24);
+  border-radius: 6px;
+  background: rgba(240, 192, 64, 0.07);
+}
+
+.set-effect-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.set-effect-title strong {
+  color: var(--accent-gold);
+  font-size: 13px;
+}
+
+.set-effect-title span,
+.set-effect-row p {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.set-effect-row p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.empty-state.compact {
+  padding: 12px;
+}
+
+.set-codex-collapse {
+  margin-top: 14px;
+  background: rgba(15, 15, 35, 0.44);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.set-codex-collapse summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+  color: var(--text-light);
+  font-weight: 700;
+}
+
+.set-codex-collapse summary::marker {
+  color: var(--accent-gold);
+}
+
+.set-codex-collapse summary small {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.set-codex-list {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.set-codex-card {
+  padding: 10px;
+  border: 1px solid rgba(74, 144, 226, 0.22);
+  border-radius: 6px;
+  background: rgba(74, 144, 226, 0.06);
+}
+
+.set-codex-card h4 {
+  margin: 0 0 8px;
+  color: var(--accent-cyan);
+  font-size: 13px;
+}
+
+.set-codex-bonuses {
+  display: grid;
+  gap: 5px;
+}
+
+.set-codex-bonuses p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.set-codex-bonuses strong {
+  display: inline-block;
+  min-width: 34px;
+  color: var(--accent-gold);
+}
+
+.workbench-inventory .equip-list {
+  max-height: 520px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
 @media (max-width: 768px) {
+  .equipment-summary,
+  .equipment-workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .equipment-summary {
+    align-items: stretch;
+  }
+
+  .summary-metrics {
+    justify-content: stretch;
+  }
+
+  .summary-metrics span {
+    flex: 1 1 90px;
+  }
+
   .slots-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .toolbar-row,
+  .toolbar-select-row {
+    align-items: stretch;
+  }
+
+  .toolbar-label {
+    width: 100%;
   }
 
   .craft-item {
@@ -1319,9 +2235,53 @@ function handleUpgradeInfiniteQuality(equipmentId: string) {
   }
 
   .equip-item {
-    flex-direction: column;
+    padding: 10px;
+  }
+
+  .equip-info {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .equip-quality,
+  .equip-score,
+  .equip-power,
+  .equip-slot {
+    font-size: 11px;
+  }
+
+  .recommend-badge {
+    justify-self: start;
+  }
+
+  .selected-equipment-main,
+  .compare-header-bar {
     align-items: flex-start;
-    gap: 8px;
+    flex-direction: column;
+  }
+
+  .selected-equipment-action-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .equipment-modal-backdrop {
+    padding: 10px;
+  }
+
+  .equipment-modal {
+    width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+
+  .equipment-detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .equipment-card-preview {
+    min-height: 148px;
+  }
+
+  .equipment-core-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .compare-names {

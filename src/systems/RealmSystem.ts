@@ -13,6 +13,7 @@
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, RealmName } from '../core/GameState';
+import { addCappedStarYuan } from '../utils/realmProgress';
 
 /** 境界属性数据 */
 export interface RealmStats {
@@ -58,6 +59,12 @@ export class RealmSystem implements GameSystem {
   private baseStarYuanRate = 1;
   /** 套装加成回调（由外部注入） */
   getSetBonus: ((effectType: string) => number) | null = null;
+  /** 称号/成就加成回调（由外部注入） */
+  getTitleBonus: ((effectType: string) => number) | null = null;
+  /** 科技加成回调（由外部注入） */
+  getTechBonus: ((effectType: string) => number) | null = null;
+  /** 最终属性重算回调（由装备/套装/称号等聚合系统注入） */
+  recalculateFinalStats: (() => void) | null = null;
 
   constructor(state: PlayerState, events: EventBus, realmData: RealmLevelData[]) {
     this.state = state;
@@ -72,7 +79,7 @@ export class RealmSystem implements GameSystem {
     const rate = this.getStarYuanRate();
     const gain = rate * dt;
 
-    this.state.realm.starYuan += gain;
+    addCappedStarYuan(this.state.realm, gain);
 
     // 检查是否可以突破（仅提示，不自动突破）
     if (this.state.realm.starYuan >= this.state.realm.starYuanToNext) {
@@ -139,13 +146,12 @@ export class RealmSystem implements GameSystem {
   /**
    * 获取星元获取速率（每秒）
    *
-   * 公式：(基础速率 + 境界加成) × (1 + 功法加成) × (1 + 套装加成) × (1 + 科技加成) × 周目倍率
+   * 公式：基础速率 × (1 + 境界加成) × (1 + 功法加成) × (1 + 套装加成)
+   *   × (1 + 称号/成就加成) × (1 + 科技加成) × 周目倍率
    */
   getStarYuanRate(): number {
-    let rate = this.baseStarYuanRate;
-
-    // 境界等级影响基础速率
-    rate += this.state.realm.level * 0.5;
+    const realmMultiplier = 1 + this.state.realm.level * 0.5;
+    let rate = this.baseStarYuanRate * realmMultiplier;
 
     // 功法加成（乘法叠加）
     const cultivationSkills = [
@@ -167,6 +173,12 @@ export class RealmSystem implements GameSystem {
     // 套装加成（星元获取词条）
     const starYuanGainBonus = this.getSetBonus ? this.getSetBonus('starYuanGain') : 0;
     rate *= (1 + starYuanGainBonus);
+
+    const titleBonus = this.getTitleBonus ? this.getTitleBonus('starYuanGain') : 0;
+    rate *= (1 + titleBonus);
+
+    const techBonus = this.getTechBonus ? this.getTechBonus('starYuanGain') : 0;
+    rate *= (1 + techBonus);
 
     // 周目星元倍率
     rate *= this.state.cycle.starYuanMultiplier;
@@ -193,8 +205,8 @@ export class RealmSystem implements GameSystem {
       return false;
     }
 
-    // 消耗星元
-    realm.starYuan -= realm.starYuanToNext;
+    // 消耗当前进度；星元满额后不保留溢出到下一阶。
+    realm.starYuan = 0;
 
     // 提升等级
     const oldLevel = realm.level;
@@ -274,6 +286,7 @@ export class RealmSystem implements GameSystem {
 
     // 重算最终属性
     this.applyFinalStats();
+    this.recalculateFinalStats?.();
   }
 
   /**

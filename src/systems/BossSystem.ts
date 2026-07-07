@@ -115,6 +115,7 @@ export class BossSystem implements GameSystem {
     // 设置Boss属性到状态效果系统（用于DoT计算）
     this.statusEffectSystem.setBossStats(config.stats.hp, config.stats.attack);
 
+    this.events.emit('boss:started', { bossId, bossName: config.name });
     this.events.emit('combat:bossStart', { bossId, bossName: config.name });
     return true;
   }
@@ -204,6 +205,7 @@ export class BossSystem implements GameSystem {
 
     // 检查玩家是否死亡
     if (this.state.stats.currentHp <= 0) {
+      this.events.emit('boss:defeated', { bossId: battle.bossId, bossName: config.name });
       this.events.emit('combat:defeat', { bossId: battle.bossId });
       this.currentBattle = null;
       return { playerDamage, bossDamage: playerDamageTaken, bossAction, drops: {} };
@@ -272,6 +274,7 @@ export class BossSystem implements GameSystem {
     }
 
     this.currentBattle = null;
+    this.events.emit('boss:killed', { bossId, bossName: config?.name ?? bossId, drops });
     this.events.emit('combat:victory', { bossId, drops, isBoss: true });
   }
 
@@ -359,10 +362,10 @@ export class BossSystem implements GameSystem {
   }> = {
     hidden_mineral_god: {
       name: '矿脉之神',
-      planetId: 'planet_1',
+      planetId: 'xuantie',
       trigger: (state) => {
         // 连续击杀10次矿脉Boss不死亡
-        const killCount = state.combat.bossKillCounts['boss_planet_1'] ?? 0;
+        const killCount = state.combat.bossKillCounts['xuantie_behemoth'] ?? 0;
         return killCount >= 10;
       },
       stats: { hp: 5000000, attack: 150000, defense: 80000 },
@@ -370,21 +373,17 @@ export class BossSystem implements GameSystem {
     },
     hidden_vine_queen: {
       name: '万藤女皇',
-      planetId: 'planet_2',
+      planetId: 'lingzhi',
       trigger: (state) => {
-        // 种满12块灵田（累计算所有星球）
-        let farmCount = 0;
-        for (const planet of Object.values(state.planets)) {
-          farmCount += planet.farmPlots?.length ?? 0;
-        }
-        return farmCount >= 12;
+        // 在灵植星种满12块灵田
+        return (state.planets.lingzhi?.farmPlots?.length ?? 0) >= 12;
       },
       stats: { hp: 6000000, attack: 180000, defense: 90000 },
       drops: { mythic_blueprint_2: 1, chaos_origin: 3, spiritStones: 1500 },
     },
     hidden_undead_king: {
       name: '冥王真身',
-      planetId: 'planet_3',
+      planetId: 'youming',
       trigger: (state) => {
         // 收集100幽冥火
         const ghostFire = state.inventory.items['ghost_fire']?.quantity ?? 0;
@@ -395,21 +394,23 @@ export class BossSystem implements GameSystem {
     },
     hidden_thunder_god: {
       name: '雷神本尊',
-      planetId: 'planet_4',
+      planetId: 'tianjing',
       trigger: (state) => {
-        // 使用雷属性技能100次
-        const thunderUses = state.stats_log?.thunderSkillUses ?? 0;
-        return thunderUses >= 100;
+        // 在雷暴天气击杀雷狱天君
+        const thunderWeather = state.weather.currentWeathers.tianjing === 'thunderstorm'
+          || state.planets.tianjing?.currentWeather === 'thunderstorm';
+        const thunderLordKills = state.combat.bossKillCounts['tianjing_thunderlord'] ?? 0;
+        return thunderWeather && thunderLordKills >= 1;
       },
       stats: { hp: 8000000, attack: 250000, defense: 120000 },
       drops: { mythic_blueprint_4: 1, thunder_blood: 3, spiritStones: 2500 },
     },
     hidden_chaos_lord: {
       name: '混沌之主',
-      planetId: 'planet_5',
+      planetId: 'hundun',
       trigger: (state) => {
-        // 通关五周目
-        return (state.cycle?.currentCycle ?? 1) >= 5;
+        // 收集50个道韵碎片
+        return (state.inventory.items['dao_fragment']?.quantity ?? 0) >= 50;
       },
       stats: { hp: 10000000, attack: 300000, defense: 150000 },
       drops: { mythic_blueprint_5: 1, life_essence: 3, daoYun: 50, spiritStones: 5000 },
@@ -464,6 +465,7 @@ export class BossSystem implements GameSystem {
       weakenedUntil: 0,
     };
 
+    this.events.emit('boss:started', { bossId, bossName: config.name, isHidden: true });
     this.events.emit('combat:bossStart', { bossId, bossName: config.name, isHidden: true });
     return true;
   }

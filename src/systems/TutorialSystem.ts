@@ -24,6 +24,14 @@ export interface TutorialStep {
   hint?: string;
 }
 
+/** 首次进入系统时显示的轻量引导气泡 */
+export interface SystemGuideBubble {
+  id: string;
+  routeId: string;
+  message: string;
+  target: string;
+}
+
 /** 引导状态 */
 export type TutorialStatus = 'active' | 'completed' | 'skipped';
 
@@ -36,6 +44,11 @@ export interface TutorialReward {
   description: string;
 }
 
+export interface TutorialSkipOptions {
+  debug?: boolean;
+  reason?: string;
+}
+
 /** 引导完成奖励配置 */
 const TUTORIAL_REWARD: TutorialReward = {
   starCoins: 5000,
@@ -43,6 +56,27 @@ const TUTORIAL_REWARD: TutorialReward = {
   daoYun: 10,
   description: '完成新手引导奖励：星币×5000、灵石×50、道韵×10',
 };
+
+const SYSTEM_GUIDE_BUBBLES: SystemGuideBubble[] = [
+  {
+    id: 'production_intro',
+    routeId: 'production',
+    message: '这里可以建造建筑生产材料',
+    target: '[data-route="production"]',
+  },
+  {
+    id: 'map_intro',
+    routeId: 'planet',
+    message: '点击格子移动，探索星球',
+    target: '[data-route="planet"]',
+  },
+  {
+    id: 'enhance_intro',
+    routeId: 'enhance',
+    message: '消耗强化石提升装备属性',
+    target: '[data-route="enhance"]',
+  },
+];
 
 export class TutorialSystem implements GameSystem {
   readonly name = 'Tutorial';
@@ -60,10 +94,12 @@ export class TutorialSystem implements GameSystem {
   rewardClaimed = false;
   /** 完成奖励配置 */
   readonly reward: TutorialReward = TUTORIAL_REWARD;
+  private seenSystemGuideIds = new Set<string>();
 
   constructor(state: PlayerState, events: EventBus) {
     this.state = state;
     this.events = events;
+    this.seenSystemGuideIds = new Set(state.tutorialSystemGuideSeen ?? []);
     this.initSteps();
   }
 
@@ -111,10 +147,10 @@ export class TutorialSystem implements GameSystem {
       {
         id: 4,
         title: '打造装备',
-        description: '前往装备面板的"锻造台"，消耗材料打造你的第一件装备。',
-        target: '[data-route="equipment"]',
-        action: '切换到装备面板，打造一件装备',
-        hint: '装备品质随机，运气好可出稀有装备',
+        description: '前往生产页的"装备锻造"，消耗材料和图纸打造你的第一件装备。',
+        target: '.equipment-forge-section',
+        action: '切换到生产页，选择可打造装备并点击手作或机器打造',
+        hint: '手作不需要锻造台，自动打造需要先去星球建造并修复锻造台',
         completed: false,
       },
       {
@@ -171,6 +207,7 @@ export class TutorialSystem implements GameSystem {
       if (this.currentStepIndex >= this.steps.length) {
         this.status = 'completed';
         this.state.tutorialCompleted = true;
+        this.state.tutorialCompletedBy = 'progress';
         this.claimReward();
         this.events.emit('tutorial:completed', { reward: this.reward });
       } else {
@@ -183,13 +220,18 @@ export class TutorialSystem implements GameSystem {
   }
 
   /**
-   * 跳过引导（跳过也发放奖励）
+   * 跳过引导：正式跳过只关闭引导，不发放完成奖励；debug 跳过保留可审计标记。
    */
-  skip(): void {
+  skip(options: TutorialSkipOptions = {}): boolean {
     this.status = 'skipped';
     this.state.tutorialCompleted = true;
-    this.claimReward();
-    this.events.emit('tutorial:skipped', { reward: this.reward });
+    this.state.tutorialCompletedBy = options.debug ? 'debug-skip' : 'skip';
+    this.events.emit('tutorial:skipped', {
+      debug: Boolean(options.debug),
+      rewardGranted: false,
+      reason: options.reason ?? (options.debug ? 'debug' : 'player_skip'),
+    });
+    return true;
   }
 
   /**
@@ -210,6 +252,21 @@ export class TutorialSystem implements GameSystem {
     return this.status === 'completed' || this.status === 'skipped';
   }
 
+  getSystemGuideBubbles(): SystemGuideBubble[] {
+    return SYSTEM_GUIDE_BUBBLES.map(bubble => ({ ...bubble }));
+  }
+
+  triggerSystemGuide(routeId: string): SystemGuideBubble | null {
+    const bubble = SYSTEM_GUIDE_BUBBLES.find(item => item.routeId === routeId);
+    if (!bubble || this.seenSystemGuideIds.has(bubble.id)) return null;
+
+    this.seenSystemGuideIds.add(bubble.id);
+    this.state.tutorialSystemGuideSeen = [...this.seenSystemGuideIds];
+    const payload = { ...bubble };
+    this.events.emit('tutorial:systemGuide', payload);
+    return payload;
+  }
+
   /**
    * 获取进度百分比
    */
@@ -223,6 +280,7 @@ export class TutorialSystem implements GameSystem {
    */
   beforeSave(): void {
     this.state.tutorialStep = this.currentStepIndex;
+    this.state.tutorialSystemGuideSeen = [...this.seenSystemGuideIds];
   }
 
   /**
@@ -230,9 +288,15 @@ export class TutorialSystem implements GameSystem {
    */
   afterLoad(): void {
     if (this.state.tutorialCompleted) {
-      this.status = 'completed';
-      this.currentStepIndex = this.steps.length;
-      this.steps.forEach(s => s.completed = true);
+      this.seenSystemGuideIds = new Set(this.state.tutorialSystemGuideSeen ?? []);
+      if (this.state.tutorialCompletedBy === 'debug-skip') {
+        this.status = 'skipped';
+        this.currentStepIndex = Math.min(this.state.tutorialStep, this.steps.length - 1);
+      } else {
+        this.status = 'completed';
+        this.currentStepIndex = this.steps.length;
+        this.steps.forEach(s => s.completed = true);
+      }
     } else if (this.state.tutorialStep > 0) {
       // 恢复中间进度
       this.status = 'active';
@@ -246,6 +310,11 @@ export class TutorialSystem implements GameSystem {
   reset(): void {
     this.status = 'active';
     this.currentStepIndex = 0;
+    this.state.tutorialCompleted = false;
+    this.state.tutorialCompletedBy = undefined;
+    this.state.tutorialStep = 0;
+    this.seenSystemGuideIds.clear();
+    this.state.tutorialSystemGuideSeen = [];
     this.initSteps();
   }
 }

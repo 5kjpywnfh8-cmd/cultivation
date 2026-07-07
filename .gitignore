@@ -6,5 +6,6 @@ dist/
 .env.*.local
 *.log
 scripts/artifacts/screenshot.png
+/screenshot*.png
 设计方案/.git/
 设计方案/.mimo/

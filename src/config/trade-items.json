@@ -34,8 +34,19 @@
       { "id": "trade_ghostfire", "name": "幽冥火种", "type": "rare_material", "giveItem": "ghost_fire", "giveAmount": 3, "wantItem": "spiritStones", "wantAmount": 80, "rarity": "rare" },
       { "id": "trade_arcstone", "name": "电弧石", "type": "rare_material", "giveItem": "arc_stone", "giveAmount": 3, "wantItem": "spiritStones", "wantAmount": 120, "rarity": "rare" },
       { "id": "trade_voidvine", "name": "虚空藤蔓", "type": "rare_material", "giveItem": "void_vine", "giveAmount": 5, "wantItem": "spiritStones", "wantAmount": 100, "rarity": "rare" },
+      { "id": "trade_earthfire", "name": "地心火", "type": "rare_material", "giveItem": "earth_fire", "giveAmount": 1, "wantItem": "spiritStones", "wantAmount": 160, "rarity": "epic" },
+      { "id": "trade_frostessence", "name": "寒霜精华", "type": "rare_material", "giveItem": "frost_essence", "giveAmount": 1, "wantItem": "spiritStones", "wantAmount": 180, "rarity": "epic" },
+      { "id": "trade_skywater", "name": "天空之水", "type": "rare_material", "giveItem": "sky_water", "giveAmount": 1, "wantItem": "spiritStones", "wantAmount": 220, "rarity": "epic" },
+      { "id": "trade_abyssstone", "name": "深渊石", "type": "rare_material", "giveItem": "abyss_stone", "giveAmount": 1, "wantItem": "spiritStones", "wantAmount": 260, "rarity": "epic" },
       { "id": "trade_daofragment", "name": "道韵碎片", "type": "rare_material", "giveItem": "dao_fragment", "giveAmount": 1, "wantItem": "spiritStones", "wantAmount": 300, "rarity": "epic" },
-      { "id": "trade_chaosorigin", "name": "混沌本源", "type": "rare_material", "giveItem": "chaos_origin", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 5, "rarity": "legendary" }
+      { "id": "trade_chaosorigin", "name": "混沌本源", "type": "rare_material", "giveItem": "chaos_origin", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 5, "rarity": "legendary" },
+      { "id": "trade_voidessence", "name": "虚空精华", "type": "rare_material", "giveItem": "void_essence", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 6, "rarity": "legendary" },
+      { "id": "trade_divinecrystal", "name": "神晶", "type": "rare_material", "giveItem": "divine_crystal", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 6, "rarity": "legendary" },
+      { "id": "trade_sacredessence", "name": "神圣精华", "type": "rare_material", "giveItem": "sacred_essence", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 7, "rarity": "legendary" },
+      { "id": "trade_divinespark", "name": "神火", "type": "rare_material", "giveItem": "divine_spark", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 8, "rarity": "legendary" },
+      { "id": "trade_xumingstone", "name": "虚明石", "type": "rare_material", "giveItem": "xuming_stone", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 7, "rarity": "legendary" },
+      { "id": "trade_originpower", "name": "本源之力", "type": "rare_material", "giveItem": "origin_power", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 8, "rarity": "legendary" },
+      { "id": "trade_xuminglight", "name": "虚明神光", "type": "rare_material", "giveItem": "xuming_light", "giveAmount": 1, "wantItem": "daoYun", "wantAmount": 10, "rarity": "legendary" }
     ]
   }
 }

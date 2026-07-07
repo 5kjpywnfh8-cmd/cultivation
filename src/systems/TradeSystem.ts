@@ -158,10 +158,21 @@ const SELL_PRICE_TABLE: Record<string, SellPriceConfig> = {
   ghost_fire:    { currency: 'spiritStones', basePrice: 3,   sellRatio: 0.50 },
   arc_stone:     { currency: 'spiritStones', basePrice: 4,   sellRatio: 0.50 },
   void_vine:     { currency: 'spiritStones', basePrice: 3,   sellRatio: 0.50 },
+  earth_fire:    { currency: 'spiritStones', basePrice: 5,   sellRatio: 0.50 },
+  frost_essence: { currency: 'spiritStones', basePrice: 6,   sellRatio: 0.50 },
+  sky_water:     { currency: 'spiritStones', basePrice: 7,   sellRatio: 0.50 },
   // 顶级资源（50%回收，灵石/道韵）
   chaos_stone:   { currency: 'starCoins',    basePrice: 5000,  sellRatio: 0.50 },
   dao_fragment:  { currency: 'spiritStones', basePrice: 8,     sellRatio: 0.50 },
   chaos_origin:  { currency: 'daoYun',       basePrice: 5,     sellRatio: 0.50 },
+  abyss_stone:   { currency: 'daoYun',       basePrice: 5,     sellRatio: 0.50 },
+  void_essence:  { currency: 'daoYun',       basePrice: 6,     sellRatio: 0.50 },
+  divine_crystal:{ currency: 'daoYun',       basePrice: 6,     sellRatio: 0.50 },
+  sacred_essence:{ currency: 'daoYun',       basePrice: 7,     sellRatio: 0.50 },
+  divine_spark:  { currency: 'daoYun',       basePrice: 8,     sellRatio: 0.50 },
+  xuming_stone:  { currency: 'daoYun',       basePrice: 7,     sellRatio: 0.50 },
+  origin_power:  { currency: 'daoYun',       basePrice: 8,     sellRatio: 0.50 },
+  xuming_light:  { currency: 'daoYun',       basePrice: 10,    sellRatio: 0.50 },
   // 精炼/特殊材料
   refined_iron:  { currency: 'starCoins', basePrice: 100,  sellRatio: 0.40 },
   refined_copper:{ currency: 'starCoins', basePrice: 100,  sellRatio: 0.40 },
@@ -194,9 +205,6 @@ const NPC_NAMES: Record<TradeNpcType, string[]> = {
   spiritPavilion: ['灵石阁掌柜', '灵石阁管事', '灵石阁分店', '灵石阁执事', '灵石阁使者'],
   mysticMerchant: ['神秘商人', '虚空旅者', '时空贩子', '天外来客', '命运商人', '混沌商人'],
 };
-
-/** 核心星球列表（灵石阁分店常驻） */
-const CORE_PLANETS: string[] = ['origin', 'xuantie', 'lingzhi', 'youming', 'tianjing'];
 
 /** 灵石阁分店固定库存大小 */
 const PAVILION_INVENTORY_SIZE = 6;
@@ -392,14 +400,18 @@ export class TradeSystem implements GameSystem {
   }
 
   /**
-   * 确保核心星球上有灵石阁分店（常驻）
+   * 确保已解锁星球上有灵石阁分店（常驻）
    *
-   * 核心星球：origin, xuantie, lingzhi, youming, tianjing
+   * 星球覆盖从当前存档状态派生，避免后期星球解锁后仍没有交易入口。
    * 灵石阁分店不过期，固定商品，不可刷新
    */
   ensurePavilionBranches(): void {
     const now = Date.now();
-    for (const planetId of CORE_PLANETS) {
+    const unlockedPlanetIds = Object.entries(this.state.planets)
+      .filter(([, planet]) => planet?.unlocked)
+      .map(([planetId]) => planetId);
+
+    for (const planetId of unlockedPlanetIds) {
       const existing = this.npcs.find(
         n => n.planetId === planetId && n.type === 'spiritPavilion',
       );
@@ -445,11 +457,9 @@ export class TradeSystem implements GameSystem {
    * 获取随机已解锁星球
    */
   private getRandomUnlockedPlanet(): string | null {
-    const allPlanets = ['origin', 'xuantie', 'lingzhi', 'youming', 'tianjing', 'huoshan', 'bingfeng', 'hundun', 'fukong', 'shenyuan'] as const;
-    const unlocked = allPlanets.filter(id => {
-      const planet = this.state.planets[id];
-      return planet?.unlocked;
-    });
+    const unlocked = Object.entries(this.state.planets)
+      .filter(([, planet]) => planet?.unlocked)
+      .map(([id]) => id);
     if (unlocked.length === 0) return null;
     return unlocked[Math.floor(Math.random() * unlocked.length)]!;
   }
@@ -782,10 +792,21 @@ export class TradeSystem implements GameSystem {
       sky_crystal: '天晶',
       thunder_marrow: '雷髓',
       arc_stone: '弧石',
+      earth_fire: '地心火',
+      frost_essence: '寒霜精华',
+      sky_water: '天空之水',
       chaos_stone: '混沌石',
       void_vine: '虚藤',
       dao_fragment: '道碎片',
+      abyss_stone: '深渊石',
       chaos_origin: '混沌本源',
+      void_essence: '虚空精华',
+      divine_crystal: '神晶',
+      sacred_essence: '神圣精华',
+      divine_spark: '神火',
+      xuming_stone: '虚明石',
+      origin_power: '本源之力',
+      xuming_light: '虚明神光',
       refined_iron: '精炼铁',
       skill_fragment: '功法残页',
       protection_charm: '强化保护符',

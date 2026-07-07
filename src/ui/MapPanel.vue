@@ -17,6 +17,20 @@
 
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import type { MapTile, TileType, BuildingConfig } from '../systems/MapSystem';
+import { getItemName } from '../utils/names';
+
+interface BuildingPanelData {
+  hp: number;
+  maxHp: number;
+  storedResources: Record<string, number>;
+  storageCapacities: Record<string, number>;
+  type: string;
+  level: number;
+  productionPerMin: Record<string, number>;
+  paused?: boolean;
+  autoCollect?: boolean;
+  constructionEndsAt?: number;
+}
 
 const props = defineProps<{
   tiles: MapTile[][];
@@ -28,7 +42,7 @@ const props = defineProps<{
   unlockedPlanets: string[];
   planetNames: Record<string, string>;
   adjacencyLines?: Array<{ from: { x: number; y: number }; to: { x: number; y: number }; desc: string; strength: number }>;
-  buildingData?: Record<string, { hp: number; maxHp: number; storedResources: Record<string, number>; type: string; level: number; productionPerMin: Record<string, number>; paused?: boolean; autoCollect?: boolean; constructionEndsAt?: number }>;
+  buildingData?: Record<string, BuildingPanelData>;
   buildingConfigs?: Record<string, BuildingConfig>;
   inventoryItems?: Record<string, { quantity: number }>;
   /** 建造模式：当前选中的建筑类型（null=非建造模式） */
@@ -47,22 +61,50 @@ const emit = defineEmits<{
   (e: 'repair', x: number, y: number): void;
   (e: 'collectBuilding', x: number, y: number): void;
   (e: 'exitBuildMode'): void;
+  (e: 'openTechTree'): void;
+  (e: 'open-tech-tree'): void;
 }>();
 
 const showBuildMenu = ref(false);
 
-/** 完整建筑选项（12种，对应设计文档13-建筑系统设计.md 1.1节） */
+type BuildPosition = 'mine' | 'farm' | 'empty';
+type BuildCategory = 'production' | 'defense' | 'utility';
+
+/** 建筑选项（配置来自 MapSystem，UI 只保留图标/摆放/分类元数据） */
 interface BuildOption {
   type: string;
   icon: string;
   name: string;
   desc: string;
   cost: Record<string, number>;
-  buildPosition: 'mine' | 'farm' | 'empty';
-  category: 'production' | 'defense' | 'utility';
+  buildPosition: BuildPosition;
+  category: BuildCategory;
 }
 
-const ALL_BUILDING_OPTIONS: BuildOption[] = [
+interface BuildingUiMeta {
+  icon: string;
+  buildPosition: BuildPosition;
+  category: BuildCategory;
+  order: number;
+}
+
+const BUILDING_UI_META: Record<string, BuildingUiMeta> = {
+  miner: { icon: '⛏', buildPosition: 'mine', category: 'production', order: 10 },
+  farm_building: { icon: '🌾', buildPosition: 'farm', category: 'production', order: 20 },
+  smelter: { icon: '🔥', buildPosition: 'empty', category: 'production', order: 30 },
+  distiller: { icon: '💧', buildPosition: 'empty', category: 'production', order: 40 },
+  extractor: { icon: '⚗', buildPosition: 'empty', category: 'production', order: 50 },
+  alchemy_furnace: { icon: '🧪', buildPosition: 'empty', category: 'production', order: 60 },
+  refining_station: { icon: '💎', buildPosition: 'empty', category: 'production', order: 70 },
+  forging_station: { icon: '⚒', buildPosition: 'empty', category: 'production', order: 80 },
+  research_bench: { icon: '🔬', buildPosition: 'empty', category: 'utility', order: 90 },
+  defense_tower: { icon: '🏰', buildPosition: 'empty', category: 'defense', order: 100 },
+  teleport_pad: { icon: '🌀', buildPosition: 'empty', category: 'utility', order: 110 },
+  warehouse: { icon: '📦', buildPosition: 'empty', category: 'utility', order: 120 },
+  watchtower: { icon: '🔭', buildPosition: 'empty', category: 'utility', order: 130 },
+};
+
+const FALLBACK_BUILDING_OPTIONS: BuildOption[] = [
   { type: 'miner', icon: '⛏', name: '矿机', desc: '自动采集矿脉资源', cost: { iron_ore: 15, copper_ore: 10 }, buildPosition: 'mine', category: 'production' },
   { type: 'farm_building', icon: '🌾', name: '灵田设施', desc: '自动种植收获', cost: { wood_crystal: 10, spirit_liquid: 5 }, buildPosition: 'farm', category: 'production' },
   { type: 'smelter', icon: '🔥', name: '熔炼炉', desc: '加工矿石→锭材', cost: { iron_ore: 20, copper_ore: 15 }, buildPosition: 'empty', category: 'production' },
@@ -71,13 +113,66 @@ const ALL_BUILDING_OPTIONS: BuildOption[] = [
   { type: 'alchemy_furnace', icon: '🧪', name: '炼丹炉', desc: '炼制丹药', cost: { wood_crystal: 20, spirit_liquid: 15 }, buildPosition: 'empty', category: 'production' },
   { type: 'refining_station', icon: '💎', name: '精炼台', desc: '精炼高级材料', cost: { alloy_ingot: 10, sky_crystal: 5 }, buildPosition: 'empty', category: 'production' },
   { type: 'forging_station', icon: '⚒', name: '锻造台', desc: '锻造装备核心', cost: { alloy_ingot: 15, refined_iron: 10 }, buildPosition: 'empty', category: 'production' },
+  { type: 'research_bench', icon: '🔬', name: '研究台', desc: '制造灵晶并打开科技树', cost: { iron_ore: 20, copper_ore: 15, wood_crystal: 10 }, buildPosition: 'empty', category: 'utility' },
   { type: 'defense_tower', icon: '🏰', name: '防御塔', desc: '保护3x3区域，攻击怪物', cost: { iron_ore: 20, alloy_ingot: 5 }, buildPosition: 'empty', category: 'defense' },
   { type: 'teleport_pad', icon: '🌀', name: '传送阵', desc: '创建传送点，跨星球物流', cost: { chaos_stone: 3, star_dust: 50 }, buildPosition: 'empty', category: 'utility' },
   { type: 'warehouse', icon: '📦', name: '仓库', desc: '扩大资源暂存容量+2小时', cost: { wood_crystal: 15, iron_ore: 10 }, buildPosition: 'empty', category: 'utility' },
   { type: 'watchtower', icon: '🔭', name: '瞭望塔', desc: '扩大视野范围+1格', cost: { iron_ore: 12, copper_ore: 8 }, buildPosition: 'empty', category: 'utility' },
 ];
 
-const BUILDING_OPTIONS = ALL_BUILDING_OPTIONS.filter(b => ['miner', 'farm_building', 'defense_tower'].includes(b.type));
+const allBuildingOptions = computed<BuildOption[]>(() => {
+  const configs = props.buildingConfigs;
+  if (!configs || Object.keys(configs).length === 0) return FALLBACK_BUILDING_OPTIONS;
+
+  return Object.entries(configs)
+    .map(([type, config]) => {
+      const meta = BUILDING_UI_META[type] ?? {
+        icon: '🏗',
+        buildPosition: 'empty' as BuildPosition,
+        category: 'utility' as BuildCategory,
+        order: 999,
+      };
+      return {
+        type,
+        icon: meta.icon,
+        name: config.name,
+        desc: config.desc,
+        cost: config.cost,
+        buildPosition: meta.buildPosition,
+        category: meta.category,
+      };
+    })
+    .sort((a, b) => (BUILDING_UI_META[a.type]?.order ?? 999) - (BUILDING_UI_META[b.type]?.order ?? 999));
+});
+
+const mineralReserveRows = computed(() => {
+  const rows = new Map<string, { resId: string; current: number; max: number; tiles: number }>();
+
+  for (const row of props.tiles) {
+    for (const tile of row) {
+      if (tile.type !== 'mine' || !tile.resourceId) continue;
+      const current = tile.resourceAmount ?? 0;
+      const max = tile.maxResourceAmount ?? current;
+      const existing = rows.get(tile.resourceId) ?? { resId: tile.resourceId, current: 0, max: 0, tiles: 0 };
+      existing.current += current;
+      existing.max += max;
+      existing.tiles += 1;
+      rows.set(tile.resourceId, existing);
+    }
+  }
+
+  return [...rows.values()]
+    .map(row => ({
+      ...row,
+      percent: row.max > 0 ? Math.round((row.current / row.max) * 100) : 0,
+    }))
+    .sort((a, b) => getItemName(a.resId).localeCompare(getItemName(b.resId), 'zh-Hans-CN'));
+});
+
+function buildingIcon(buildingId?: string): string {
+  if (!buildingId) return '';
+  return BUILDING_UI_META[buildingId]?.icon ?? '🏗';
+}
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const selectedTile = ref<{ x: number; y: number } | null>(null);
@@ -85,6 +180,7 @@ const tileSize = 40;
 
 /** 建造模式状态 */
 const hoveredCell = ref<{ x: number; y: number } | null>(null);
+const draggingBuildType = ref<string | null>(null);
 const showConfirmDialog = ref(false);
 const pendingBuild = ref<{ x: number; y: number; type: string } | null>(null);
 
@@ -126,6 +222,29 @@ const TILE_NAMES: Record<string, string> = {
 
 const canvasWidth = computed(() => (props.tiles[0]?.length ?? 0) * tileSize);
 const canvasHeight = computed(() => props.tiles.length * tileSize);
+const mapColumns = computed(() => props.tiles[0]?.length ?? 0);
+const mapRows = computed(() => props.tiles.length);
+const revealedTileCount = computed(() => props.tiles.flat().filter(tile => tile.status !== 'hidden').length);
+const buildingTileCount = computed(() => props.tiles.flat().filter(tile => tile.buildingId).length);
+const activeBuildOption = computed(() => props.buildMode ? getBuildOption(props.buildMode) : null);
+
+function getCanvasCellFromEvent(event: MouseEvent | DragEvent): { x: number; y: number } | null {
+  const canvas = canvasRef.value;
+  if (!canvas) return null;
+
+  const rect = canvas.getBoundingClientRect();
+  const cols = props.tiles[0]?.length ?? 0;
+  const rows = props.tiles.length;
+  if (cols <= 0 || rows <= 0 || rect.width <= 0 || rect.height <= 0) return null;
+
+  const internalX = (event.clientX - rect.left) * (canvas.width / rect.width);
+  const internalY = (event.clientY - rect.top) * (canvas.height / rect.height);
+  const x = Math.floor(internalX / tileSize);
+  const y = Math.floor(internalY / tileSize);
+
+  if (x < 0 || x >= cols || y < 0 || y >= rows) return null;
+  return { x, y };
+}
 
 /** 绘制地图 */
 function drawMap() {
@@ -139,6 +258,7 @@ function drawMap() {
 
   const tiles = props.tiles;
   if (!tiles.length) return;
+  const activeBuildType = props.buildMode ?? draggingBuildType.value;
 
   for (let y = 0; y < tiles.length; y++) {
     const row = tiles[y];
@@ -178,6 +298,24 @@ function drawMap() {
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#fff';
         ctx.fillText(TILE_ICONS[tile.type] ?? '', px + tileSize / 2, py + tileSize / 2);
+      }
+
+      if (tile.status !== 'hidden' && tile.buildingId) {
+        ctx.strokeStyle = '#64ffda';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px + 3, py + 3, tileSize - 7, tileSize - 7);
+
+        ctx.fillStyle = 'rgba(9, 14, 20, 0.9)';
+        ctx.fillRect(px + tileSize - 19, py + 2, 17, 17);
+        ctx.strokeStyle = 'rgba(100, 255, 218, 0.85)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px + tileSize - 19, py + 2, 17, 17);
+
+        ctx.font = '13px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(buildingIcon(tile.buildingId), px + tileSize - 10.5, py + 10.5);
       }
 
       // 绘制玩家位置
@@ -232,8 +370,8 @@ function drawMap() {
       }
 
       // ===== 建造模式格子高亮 =====
-      if (props.buildMode && tile.status !== 'hidden') {
-        const buildable = canBuildHere(x, y, props.buildMode);
+      if (activeBuildType && tile.status !== 'hidden') {
+        const buildable = canBuildHere(x, y, activeBuildType);
         // 半透明覆盖层
         if (buildable) {
           ctx.fillStyle = 'rgba(76, 175, 80, 0.25)';
@@ -252,15 +390,15 @@ function drawMap() {
   }
 
   // ===== 建造模式悬停预览 =====
-  if (props.buildMode && hoveredCell.value) {
+  if (activeBuildType && hoveredCell.value) {
     const hx = hoveredCell.value.x;
     const hy = hoveredCell.value.y;
     const tile = props.tiles[hy]?.[hx];
     if (tile && tile.status !== 'hidden') {
       const px = hx * tileSize;
       const py = hy * tileSize;
-      const buildable = canBuildHere(hx, hy, props.buildMode);
-      const option = getBuildOption(props.buildMode);
+      const buildable = canBuildHere(hx, hy, activeBuildType);
+      const option = getBuildOption(activeBuildType);
 
       // 高亮边框
       ctx.strokeStyle = buildable ? '#4caf50' : '#f44336';
@@ -333,15 +471,9 @@ function drawMap() {
 
 /** 点击格子 */
 function handleClick(event: MouseEvent) {
-  const canvas = canvasRef.value;
-  if (!canvas) return;
-
-  const rect = canvas.getBoundingClientRect();
-  const x = Math.floor((event.clientX - rect.left) / tileSize);
-  const y = Math.floor((event.clientY - rect.top) / tileSize);
-
-  const outOfBounds = x < 0 || x >= (props.tiles[0]?.length ?? 0) || y < 0 || y >= props.tiles.length;
-  if (outOfBounds) return;
+  const cell = getCanvasCellFromEvent(event);
+  if (!cell) return;
+  const { x, y } = cell;
 
   // 建造模式：点击确认放置位置
   if (props.buildMode) {
@@ -389,7 +521,7 @@ function teleportToSelected() {
 
 /** 获取建筑选项配置 */
 function getBuildOption(buildingType: string): BuildOption | undefined {
-  return ALL_BUILDING_OPTIONS.find(b => b.type === buildingType);
+  return allBuildingOptions.value.find(b => b.type === buildingType);
 }
 
 /** 检查指定格子是否可以放置指定类型的建筑 */
@@ -416,6 +548,13 @@ function canBuildHere(x: number, y: number, buildingType: string): boolean {
 
   return true;
 }
+
+const selectedBuildOptions = computed(() => {
+  if (!selectedTile.value) return [];
+  return allBuildingOptions.value.filter(option =>
+    canBuildHere(selectedTile.value!.x, selectedTile.value!.y, option.type)
+  );
+});
 
 /** 建造确认对话框信息 */
 const confirmBuildInfo = computed(() => {
@@ -458,35 +597,61 @@ function handleBuildCancel() {
 
 /** 鼠标移动处理（建造模式下追踪hover格子） */
 function handleMouseMove(event: MouseEvent) {
-  if (!props.buildMode) return;
-  const canvas = canvasRef.value;
-  if (!canvas) return;
+  if (!props.buildMode && !draggingBuildType.value) return;
+  hoveredCell.value = getCanvasCellFromEvent(event);
+}
 
-  const rect = canvas.getBoundingClientRect();
-  const x = Math.floor((event.clientX - rect.left) / tileSize);
-  const y = Math.floor((event.clientY - rect.top) / tileSize);
-
-  if (x >= 0 && x < (props.tiles[0]?.length ?? 0) && y >= 0 && y < props.tiles.length) {
-    hoveredCell.value = { x, y };
-  } else {
-    hoveredCell.value = null;
+function handleBuildDragStart(event: DragEvent, buildingType: string) {
+  draggingBuildType.value = buildingType;
+  event.dataTransfer?.setData('application/x-building-type', buildingType);
+  event.dataTransfer?.setData('text/plain', buildingType);
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'copy';
   }
+  nextTick(drawMap);
+}
+
+function handleBuildDragEnd() {
+  draggingBuildType.value = null;
+  hoveredCell.value = null;
+  nextTick(drawMap);
+}
+
+function handleCanvasDragOver(event: DragEvent) {
+  hoveredCell.value = getCanvasCellFromEvent(event);
+  event.dataTransfer!.dropEffect = 'copy';
+  nextTick(drawMap);
+}
+
+function handleCanvasDrop(event: DragEvent) {
+  const buildingType = event.dataTransfer?.getData('application/x-building-type')
+    || event.dataTransfer?.getData('text/plain')
+    || draggingBuildType.value;
+  const cell = hoveredCell.value;
+
+  draggingBuildType.value = null;
+  hoveredCell.value = null;
+  if (!buildingType || !cell) {
+    nextTick(drawMap);
+    return;
+  }
+
+  const { x, y } = cell;
+  if (canBuildHere(x, y, buildingType)) {
+    pendingBuild.value = { x, y, type: buildingType };
+    showConfirmDialog.value = true;
+  }
+  nextTick(drawMap);
 }
 
 /** 右键处理：打开快捷建造菜单 */
 function handleRightClick(event: MouseEvent) {
   event.preventDefault();
-  const canvas = canvasRef.value;
-  if (!canvas) return;
+  const cell = getCanvasCellFromEvent(event);
+  if (!cell) return;
 
-  const rect = canvas.getBoundingClientRect();
-  const x = Math.floor((event.clientX - rect.left) / tileSize);
-  const y = Math.floor((event.clientY - rect.top) / tileSize);
-
-  if (x >= 0 && x < (props.tiles[0]?.length ?? 0) && y >= 0 && y < props.tiles.length) {
-    selectedTile.value = { x, y };
-    showBuildMenu.value = true;
-  }
+  selectedTile.value = cell;
+  showBuildMenu.value = true;
 }
 
 /** 键盘处理：Esc取消建造模式 */
@@ -495,6 +660,12 @@ function handleKeyDown(event: KeyboardEvent) {
     emit('exitBuildMode');
   }
 }
+
+function openTechTree() {
+  emit('openTechTree');
+  emit('open-tech-tree');
+}
+
 const BUILDING_NAMES: Record<string, string> = {
   miner: '矿机',
   farm_building: '灵田设施',
@@ -504,6 +675,7 @@ const BUILDING_NAMES: Record<string, string> = {
   alchemy_furnace: '炼丹炉',
   refining_station: '精炼台',
   forging_station: '锻造台',
+  research_bench: '研究台',
   defense_tower: '防御塔',
   teleport_pad: '传送阵',
   warehouse: '仓库',
@@ -527,6 +699,8 @@ const selectedTileInfo = computed(() => {
   const isAdjacent = props.playerPos
     ? Math.abs(selectedTile.value.x - props.playerPos.x) + Math.abs(selectedTile.value.y - props.playerPos.y) === 1
     : false;
+  const isPlayerHere = props.playerPos?.x === selectedTile.value.x && props.playerPos?.y === selectedTile.value.y;
+  const canOperate = isAdjacent || isPlayerHere;
 
   const isTeleport = props.unlockedTeleports.some(
     t => t.x === selectedTile.value!.x && t.y === selectedTile.value!.y
@@ -571,8 +745,9 @@ const selectedTileInfo = computed(() => {
   return {
     tile,
     isAdjacent,
+    canOperate,
     isTeleport,
-    isPlayerHere: props.playerPos?.x === selectedTile.value.x && props.playerPos?.y === selectedTile.value.y,
+    isPlayerHere,
     building,
     buildingName: tile.buildingId ? (BUILDING_NAMES[tile.buildingId] ?? tile.buildingId) : null,
     adjacencyBonuses,
@@ -605,15 +780,37 @@ function constructionPercent(endTime: number): number {
 
 /** 材料ID转显示名称 */
 function materialName(matId: string): string {
-  const names: Record<string, string> = {
-    iron_ore: '铁矿', copper_ore: '铜矿', wood_crystal: '木晶',
-    spirit_liquid: '灵液', star_dust: '星尘', alloy_ingot: '合金锭',
-    refined_iron: '精铁', sky_crystal: '天晶', chaos_stone: '混沌石',
-    essence: '精华', enhancement_stone: '强化石', dark_moss: '暗苔',
-    herb: '灵草', life_pill: '生命丹', equipment_core: '装备核心',
-    refined_alloy: '精炼合金',
-  };
-  return names[matId] ?? matId;
+  return getItemName(matId);
+}
+
+function formatCooldown(endTime?: number): string {
+  if (!endTime || Date.now() >= endTime) return '无';
+
+  const remainingSec = Math.ceil((endTime - Date.now()) / 1000);
+  if (remainingSec < 60) return `${remainingSec}秒`;
+
+  const minutes = Math.floor(remainingSec / 60);
+  const seconds = remainingSec % 60;
+  if (minutes < 60) return seconds > 0 ? `${minutes}分${seconds}秒` : `${minutes}分`;
+
+  const hours = Math.floor(minutes / 60);
+  const restMinutes = minutes % 60;
+  return restMinutes > 0 ? `${hours}时${restMinutes}分` : `${hours}时`;
+}
+
+function storageRows(building: BuildingPanelData): Array<{ resId: string; amount: number; capacity: number }> {
+  const ids = new Set<string>();
+  Object.keys(building.productionPerMin ?? {}).forEach(id => ids.add(id));
+  Object.keys(building.storageCapacities ?? {}).forEach(id => ids.add(id));
+  Object.keys(building.storedResources ?? {}).forEach(id => ids.add(id));
+
+  return [...ids]
+    .map(resId => ({
+      resId,
+      amount: building.storedResources[resId] ?? 0,
+      capacity: building.storageCapacities[resId] ?? 0,
+    }))
+    .filter(row => row.amount > 0 || row.capacity > 0);
 }
 
 // 监听变化重绘
@@ -635,129 +832,140 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="map-panel">
-    <div class="map-header">
-      <div class="planet-selector">
-        <button
-          v-for="pid in unlockedPlanets"
-          :key="pid"
-          class="planet-tab"
-          :class="{ active: pid === selectedPlanet }"
-          @click="emit('switchPlanet', pid)"
-        >
-          {{ planetNames[pid] ?? pid }}
-        </button>
+  <div class="map-panel planet-console">
+    <div class="planet-toolbar">
+      <div class="planet-toolbar-main">
+        <div class="planet-title-block">
+          <span class="planet-kicker">星球控制台</span>
+          <strong class="planet-title">{{ planetName }}</strong>
+        </div>
+
+        <div class="planet-selector">
+          <button
+            v-for="pid in unlockedPlanets"
+            :key="pid"
+            class="planet-tab"
+            :class="{ active: pid === selectedPlanet }"
+            @click="emit('switchPlanet', pid)"
+          >
+            {{ planetNames[pid] ?? pid }}
+          </button>
+        </div>
       </div>
+
       <button class="btn-collect-all" @click="emit('collectAll')" title="收取所有建筑资源">
         📦 一键收取
       </button>
     </div>
 
-    <div class="map-content">
-      <!-- 建造模式提示条 -->
-      <div v-if="buildMode" class="build-mode-bar">
-        <span class="build-mode-icon">{{ getBuildOption(buildMode)?.icon ?? '🏗' }}</span>
-        <span class="build-mode-text">
-          建造模式：<strong>{{ getBuildOption(buildMode)?.name ?? buildMode }}</strong>
-        </span>
-        <span class="build-mode-desc">{{ getBuildOption(buildMode)?.desc ?? '' }}</span>
-        <span class="build-mode-hint">点击绿色格子放置 | Esc 取消</span>
-        <button class="build-mode-exit" @click="emit('exitBuildMode')">✕</button>
-      </div>
-
-      <canvas
-        ref="canvasRef"
-        :width="canvasWidth"
-        :height="canvasHeight"
-        class="map-canvas"
-        :class="{ 'build-mode-cursor': !!buildMode }"
-        @click="handleClick"
-        @mousemove="handleMouseMove"
-        @contextmenu="handleRightClick"
-      />
-
-      <!-- 格子信息面板 -->
-      <div v-if="selectedTileInfo" class="tile-info">
-        <div class="tile-header">
-          <span class="tile-icon">{{ TILE_ICONS[selectedTileInfo.tile.type] }}</span>
-          <span class="tile-name">{{ TILE_NAMES[selectedTileInfo.tile.type] }}</span>
-          <span class="tile-pos">({{ selectedTile?.x }}, {{ selectedTile?.y }})</span>
+    <div class="planet-console-body map-content">
+      <section class="map-stage map-board">
+        <div class="map-stage-header">
+          <div>
+            <span class="map-stage-label">星图矩阵</span>
+            <strong class="map-stage-title">{{ planetName }}</strong>
+          </div>
+          <div class="map-stage-meta">
+            <span>{{ mapColumns }}×{{ mapRows }}</span>
+            <span>{{ revealedTileCount }}/{{ mapColumns * mapRows }} 已探索</span>
+            <span>视野 {{ visionRange * 2 + 1 }}×{{ visionRange * 2 + 1 }}</span>
+            <span>建筑 {{ buildingTileCount }}</span>
+          </div>
         </div>
 
-        <div v-if="selectedTileInfo.tile.status === 'hidden'" class="tile-status">
-          🔒 未探索
+        <div v-if="buildMode" class="build-mode-bar">
+          <span class="build-mode-icon">{{ activeBuildOption?.icon ?? '🏗' }}</span>
+          <span class="build-mode-text">
+            建造模式：<strong>{{ activeBuildOption?.name ?? buildMode }}</strong>
+          </span>
+          <span class="build-mode-desc">{{ activeBuildOption?.desc ?? '' }}</span>
+          <span class="build-mode-hint">待放置</span>
+          <button class="build-mode-exit" @click="emit('exitBuildMode')">✕</button>
         </div>
 
-        <div v-else class="tile-details">
-          <div v-if="selectedTileInfo.tile.resourceId" class="tile-resource">
-            资源: {{ selectedTileInfo.tile.resourceAmount ?? 0 }}
+        <div class="canvas-shell">
+          <canvas
+            ref="canvasRef"
+            :width="canvasWidth"
+            :height="canvasHeight"
+            class="map-canvas"
+            :class="{ 'build-mode-cursor': !!buildMode }"
+            @click="handleClick"
+            @mousemove="handleMouseMove"
+            @dragover.prevent="handleCanvasDragOver"
+            @drop.prevent="handleCanvasDrop"
+            @contextmenu="handleRightClick"
+          />
+        </div>
+      </section>
+
+      <aside class="planet-inspector map-side-panel">
+        <section class="inspector-section mineral-reserve-panel">
+          <div class="inspector-section-header">
+            <span class="inspector-label">资源扫描</span>
+            <strong class="mineral-reserve-title">矿物总储量</strong>
+          </div>
+          <div v-if="mineralReserveRows.length === 0" class="mineral-reserve-empty">暂无矿脉</div>
+          <div v-else class="mineral-reserve-list">
+            <div v-for="row in mineralReserveRows" :key="row.resId" class="mineral-reserve-row">
+              <div class="reserve-row-main">
+                <span class="reserve-name">{{ getItemName(row.resId) }}</span>
+                <span class="reserve-value">{{ row.current }}/{{ row.max }}</span>
+              </div>
+              <div class="reserve-meter" aria-hidden="true">
+                <span :style="{ width: row.percent + '%' }"></span>
+              </div>
+              <div class="reserve-row-meta">
+                <span>{{ row.tiles }}处矿脉</span>
+                <span>{{ row.percent }}%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="selectedTileInfo" class="inspector-section tile-info">
+          <div class="tile-header">
+            <span class="tile-icon">{{ TILE_ICONS[selectedTileInfo.tile.type] }}</span>
+            <div class="tile-heading">
+              <span class="tile-name">{{ TILE_NAMES[selectedTileInfo.tile.type] }}</span>
+              <span class="tile-pos">({{ selectedTile?.x }}, {{ selectedTile?.y }})</span>
+            </div>
           </div>
 
-          <div v-if="selectedTileInfo.tile.cooldownEndsAt && Date.now() < selectedTileInfo.tile.cooldownEndsAt" class="tile-cooldown">
-            ⏳ 冷却中
+          <div v-if="selectedTileInfo.tile.status === 'hidden'" class="tile-status">
+            🔒 未探索
           </div>
 
-          <div class="tile-actions">
-            <button
-              v-if="selectedTileInfo.isAdjacent && selectedTileInfo.tile.type !== 'obstacle'"
-              class="btn btn-move"
-              @click="moveToSelected"
-            >
-              移动
-            </button>
+          <div v-else class="tile-details">
+            <div class="tile-stat-grid">
+              <div v-if="selectedTileInfo.tile.resourceId" class="tile-stat tile-resource">
+                <span>资源: {{ getItemName(selectedTileInfo.tile.resourceId) }}</span>
+              </div>
 
-            <button
-              v-if="selectedTileInfo.isAdjacent && (selectedTileInfo.tile.type === 'mine' || selectedTileInfo.tile.type === 'farm' || selectedTileInfo.tile.type === 'nest')"
-              class="btn btn-collect"
-              @click="collectSelected"
-            >
-              {{ selectedTileInfo.tile.type === 'nest' ? '清剿' : '采集' }}
-            </button>
+              <div v-if="selectedTileInfo.tile.resourceId" class="tile-stat tile-reserve">
+                <span>储量: {{ selectedTileInfo.tile.resourceAmount ?? 0 }}/{{ selectedTileInfo.tile.maxResourceAmount ?? selectedTileInfo.tile.resourceAmount ?? 0 }}</span>
+              </div>
 
-            <button
-              v-if="selectedTileInfo.isAdjacent && selectedTileInfo.tile.type === 'obstacle'"
-              class="btn btn-destroy"
-              @click="destroySelected"
-            >
-              破坏
-            </button>
-
-            <div
-              v-if="selectedTileInfo.isAdjacent && (selectedTileInfo.tile.type === 'empty' || selectedTileInfo.tile.type === 'mine' || selectedTileInfo.tile.type === 'farm') && !selectedTileInfo.tile.buildingId"
-              class="build-section"
-            >
-              <button
-                class="btn btn-build"
-                @click="showBuildMenu = !showBuildMenu"
-              >
-                建造设施 ▾
-              </button>
-              <div v-if="showBuildMenu" class="build-menu">
-                <button
-                  v-for="opt in BUILDING_OPTIONS"
-                  :key="opt.type"
-                  class="build-option"
-                  @click="emit('build', selectedTile!.x, selectedTile!.y, opt.type); showBuildMenu = false"
-                >
-                  <span class="build-opt-icon">{{ opt.icon }}</span>
-                  <span class="build-opt-name">{{ opt.name }}</span>
-                  <span class="build-opt-desc">{{ opt.desc }}</span>
-                </button>
+              <div v-if="selectedTileInfo.tile.resourceId" class="tile-stat tile-cooldown">
+                <span>冷却: {{ formatCooldown(selectedTileInfo.tile.cooldownEndsAt) }}</span>
               </div>
             </div>
 
             <div v-if="selectedTileInfo.tile.buildingId" class="building-info">
               <div class="building-header">
                 <span>🏗 {{ selectedTileInfo.buildingName }} Lv{{ selectedTileInfo.building?.level ?? 1 }}</span>
-                <span v-if="selectedTileInfo.building" class="building-hp" :class="{ damaged: selectedTileInfo.building.hp < selectedTileInfo.building.maxHp }">
-                  ❤️ {{ selectedTileInfo.building.hp }}/{{ selectedTileInfo.building.maxHp }}
+                <span
+                  v-if="selectedTileInfo.building"
+                  class="building-hp"
+                  :class="{ damaged: selectedTileInfo.building.hp < selectedTileInfo.building.maxHp }"
+                >
+                  HP {{ selectedTileInfo.building.hp }}/{{ selectedTileInfo.building.maxHp }}
                 </span>
               </div>
 
-              <!-- 建造进度（建造中） -->
               <div v-if="selectedTileInfo.building?.constructionEndsAt && Date.now() < selectedTileInfo.building.constructionEndsAt" class="construction-progress">
                 <div class="construction-label">
-                  <span>🔨 建造中...</span>
+                  <span>建造中</span>
                   <span>{{ formatConstructionTime(selectedTileInfo.building.constructionEndsAt) }}</span>
                 </div>
                 <div class="construction-bar">
@@ -765,7 +973,6 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <!-- 效率详情面板 -->
               <div v-if="selectedTileInfo.building" class="efficiency-panel">
                 <div class="eff-row">
                   <span class="eff-label">基础效率</span>
@@ -785,70 +992,136 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <!-- 相邻加成详情 -->
               <div v-if="selectedTileInfo.adjacencyBonuses.length > 0" class="adjacency-bonus-list">
                 <div class="adjacency-bonus-title">相邻加成</div>
                 <div v-for="(bonus, idx) in selectedTileInfo.adjacencyBonuses" :key="idx" class="adjacency-bonus-item">
-                  <span class="adjacency-bonus-icon">🔗</span>
                   <span class="adjacency-bonus-neighbor">{{ bonus.neighborName }}</span>
                   <span class="adjacency-bonus-desc">{{ bonus.desc }}</span>
                   <span class="adjacency-bonus-value">+{{ Math.round((bonus.strength - 1) * 100) }}%</span>
                 </div>
               </div>
 
-              <!-- 产出预览 -->
               <div v-if="selectedTileInfo.building && Object.keys(selectedTileInfo.building.productionPerMin).length > 0" class="production-preview">
                 <div class="production-title">产出效率</div>
                 <div v-for="(perMin, resId) in selectedTileInfo.building.productionPerMin" :key="resId" class="production-item">
-                  <span class="production-res">{{ resId }}</span>
+                  <span class="production-res">{{ getItemName(resId) }}</span>
                   <span class="production-rate">×{{ (perMin * selectedTileInfo.finalEfficiency / 100).toFixed(1) }}/分钟</span>
                 </div>
               </div>
 
-              <div v-if="selectedTileInfo.building && Object.values(selectedTileInfo.building.storedResources).some(v => v > 0)" class="building-storage">
-                暂存:
-                <span v-for="(amount, resId) in selectedTileInfo.building.storedResources" :key="resId">
-                  <template v-if="amount > 0">{{ resId }} ×{{ amount }} </template>
-                </span>
-              </div>
-              <div class="building-actions">
-                <button
-                  v-if="selectedTileInfo.isAdjacent && selectedTileInfo.building && Object.values(selectedTileInfo.building.storedResources).some(v => v > 0)"
-                  class="btn btn-collect"
-                  @click="emit('collectBuilding', selectedTile!.x, selectedTile!.y)"
-                >
-                  收取
-                </button>
-                <button
-                  v-if="selectedTileInfo.isAdjacent && selectedTileInfo.building && selectedTileInfo.building.hp < selectedTileInfo.building.maxHp"
-                  class="btn btn-repair"
-                  @click="emit('repair', selectedTile!.x, selectedTile!.y)"
-                >
-                  修复
-                </button>
-                <button
-                  v-if="selectedTileInfo.isAdjacent"
-                  class="btn btn-destroy"
-                  @click="emit('demolish', selectedTile!.x, selectedTile!.y)"
-                >
-                  拆除
-                </button>
+              <div v-if="selectedTileInfo.building && storageRows(selectedTileInfo.building).length > 0" class="building-storage">
+                <div class="storage-title">暂存</div>
+                <div v-for="row in storageRows(selectedTileInfo.building)" :key="row.resId" class="storage-row">
+                  <span>{{ getItemName(row.resId) }}</span>
+                  <span>×{{ row.amount }} / 容量{{ row.capacity }}</span>
+                </div>
               </div>
             </div>
 
-            <button
-              v-if="selectedTileInfo.isTeleport && !selectedTileInfo.isPlayerHere"
-              class="btn btn-teleport"
-              @click="teleportToSelected"
-            >
-              传送
-            </button>
+            <div class="tile-actions">
+              <button
+                v-if="selectedTileInfo.isAdjacent && selectedTileInfo.tile.type !== 'obstacle'"
+                class="btn btn-move"
+                @click="moveToSelected"
+              >
+                移动
+              </button>
+
+              <button
+                v-if="selectedTileInfo.canOperate && (selectedTileInfo.tile.type === 'mine' || selectedTileInfo.tile.type === 'farm' || selectedTileInfo.tile.type === 'nest')"
+                class="btn btn-collect"
+                @click="collectSelected"
+              >
+                {{ selectedTileInfo.tile.type === 'nest' ? '清剿' : '采集' }}
+              </button>
+
+              <button
+                v-if="selectedTileInfo.canOperate && selectedTileInfo.tile.type === 'obstacle'"
+                class="btn btn-destroy"
+                @click="destroySelected"
+              >
+                破坏
+              </button>
+
+              <div
+                v-if="selectedTileInfo.canOperate && (selectedTileInfo.tile.type === 'empty' || selectedTileInfo.tile.type === 'mine' || selectedTileInfo.tile.type === 'farm') && !selectedTileInfo.tile.buildingId"
+                class="build-section"
+              >
+                <button
+                  class="btn btn-build"
+                  @click="showBuildMenu = !showBuildMenu"
+                >
+                  建造设施 ▾
+                </button>
+                <div v-if="showBuildMenu" class="build-menu">
+                  <button
+                    v-for="opt in selectedBuildOptions"
+                    :key="opt.type"
+                    class="build-option"
+                    draggable="true"
+                    @dragstart="handleBuildDragStart($event, opt.type)"
+                    @dragend="handleBuildDragEnd"
+                    @click="emit('build', selectedTile!.x, selectedTile!.y, opt.type); showBuildMenu = false"
+                  >
+                    <span class="build-opt-icon">{{ opt.icon }}</span>
+                    <span class="build-opt-name">{{ opt.name }}</span>
+                    <span class="build-opt-desc">{{ opt.desc }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <button
+                v-if="selectedTileInfo.building && selectedTileInfo.building.type === 'research_bench' && !selectedTileInfo.building.constructionEndsAt && selectedTileInfo.building.hp > 0"
+                class="btn btn-build"
+                @click="openTechTree"
+              >
+                打开科技树
+              </button>
+              <button
+                v-if="selectedTileInfo.canOperate && selectedTileInfo.building && Object.values(selectedTileInfo.building.storedResources).some(v => v > 0)"
+                class="btn btn-collect"
+                @click="emit('collectBuilding', selectedTile!.x, selectedTile!.y)"
+              >
+                收取
+              </button>
+              <button
+                v-if="selectedTileInfo.canOperate && selectedTileInfo.building && selectedTileInfo.building.hp < selectedTileInfo.building.maxHp"
+                class="btn btn-repair"
+                @click="emit('repair', selectedTile!.x, selectedTile!.y)"
+              >
+                修复
+              </button>
+              <button
+                v-if="selectedTileInfo.canOperate && selectedTileInfo.tile.buildingId"
+                class="btn btn-destroy"
+                @click="emit('demolish', selectedTile!.x, selectedTile!.y)"
+              >
+                拆除
+              </button>
+
+              <button
+                v-if="selectedTileInfo.isTeleport && !selectedTileInfo.isPlayerHere"
+                class="btn btn-teleport"
+                @click="teleportToSelected"
+              >
+                传送
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
+        </section>
+
+        <section v-else class="inspector-section tile-info tile-info-empty">
+          <div class="tile-header">
+            <span class="tile-icon">◇</span>
+            <div class="tile-heading">
+              <span class="tile-name">未选择格子</span>
+              <span class="tile-pos">等待扫描</span>
+            </div>
+          </div>
+        </section>
+      </aside>
     </div>
 
-    <!-- 建造确认对话框 -->
     <div v-if="showConfirmDialog && confirmBuildInfo" class="confirm-overlay" @click.self="handleBuildCancel">
       <div class="confirm-dialog">
         <div class="confirm-header">
@@ -892,8 +1165,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 图例 -->
-    <div class="map-legend">
+    <div class="map-legend planet-console-legend">
       <div v-for="(color, type) in TILE_COLORS" :key="type" class="legend-item">
         <span class="legend-color" :style="{ backgroundColor: color }"></span>
         <span class="legend-label">{{ TILE_NAMES[type as TileType] }}</span>
@@ -977,16 +1249,100 @@ onUnmounted(() => {
 .map-content {
   display: flex;
   gap: 1rem;
+  align-items: flex-start;
+}
+
+.map-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
 .map-canvas {
   border: 2px solid var(--border-subtle);
   border-radius: 4px;
   cursor: pointer;
+  max-width: 100%;
+  height: auto;
+}
+
+.map-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 240px;
+  width: 280px;
+}
+
+.mineral-reserve-panel {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(100, 255, 218, 0.16);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.mineral-reserve-title {
+  color: var(--text-light);
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 0.6rem;
+}
+
+.mineral-reserve-empty {
+  color: var(--text-dimmer);
+  font-size: 12px;
+}
+
+.mineral-reserve-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.mineral-reserve-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.mineral-reserve-row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.reserve-row-main,
+.reserve-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.reserve-name {
+  color: var(--text-secondary);
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reserve-value {
+  color: var(--accent-cyan);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.reserve-row-meta {
+  color: var(--text-dimmer);
+  font-size: 11px;
 }
 
 .tile-info {
-  min-width: 200px;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 8px;
   padding: 0.75rem;
@@ -1024,7 +1380,8 @@ onUnmounted(() => {
   gap: 0.5rem;
 }
 
-.tile-resource {
+.tile-resource,
+.tile-reserve {
   color: var(--text-dim);
 }
 
@@ -1154,8 +1511,20 @@ onUnmounted(() => {
   font-size: 11px;
   color: var(--accent-cyan);
   background: rgba(100, 255, 218, 0.1);
-  padding: 3px 6px;
+  padding: 5px 6px;
   border-radius: 3px;
+}
+
+.storage-title {
+  margin-bottom: 3px;
+  color: var(--text-light);
+  font-weight: 600;
+}
+
+.storage-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 /* 效率详情面板 */
@@ -1360,5 +1729,828 @@ onUnmounted(() => {
   background: rgba(150, 150, 150, 0.35);
   border-top: 1px dashed rgba(150, 150, 150, 0.5);
   height: 0;
+}
+
+/* Planet console redesign */
+.planet-console {
+  --console-bg: #0a0e1a;
+  --console-panel: rgba(20, 31, 55, 0.92);
+  --console-panel-soft: rgba(15, 24, 43, 0.78);
+  --console-line: rgba(100, 255, 218, 0.18);
+  --console-line-strong: rgba(100, 255, 218, 0.34);
+  --console-gold: var(--color-gold-warm, #f0c040);
+  --console-cyan: var(--accent-cyan, #64ffda);
+  --console-muted: var(--text-secondary, #8892b0);
+  gap: 12px;
+  padding: 14px;
+  background:
+    linear-gradient(180deg, rgba(10, 14, 26, 0.98), rgba(11, 18, 34, 0.96)),
+    var(--bg-body, #1a1a2e);
+  border: 1px solid rgba(100, 255, 218, 0.16);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.planet-toolbar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.planet-toolbar-main {
+  display: grid;
+  grid-template-columns: minmax(128px, auto) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+
+.planet-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(240, 192, 64, 0.18);
+  border-radius: 8px;
+}
+
+.planet-kicker,
+.map-stage-label,
+.inspector-label {
+  color: var(--console-muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.planet-title,
+.map-stage-title {
+  color: var(--text-primary, #ecf0f1);
+  font-size: 16px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planet-console .planet-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px;
+  overflow-x: auto;
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+}
+
+.planet-console .planet-tab {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 7px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text-secondary, #8892b0);
+  font-size: 13px;
+}
+
+.planet-console .planet-tab:hover {
+  background: rgba(74, 144, 226, 0.15);
+  border-color: rgba(74, 144, 226, 0.3);
+  color: var(--text-primary, #ecf0f1);
+}
+
+.planet-console .planet-tab.active {
+  background: rgba(100, 255, 218, 0.12);
+  border-color: var(--console-cyan);
+  color: var(--console-cyan);
+  box-shadow: inset 0 -2px 0 rgba(100, 255, 218, 0.38);
+}
+
+.planet-console .btn-collect-all {
+  align-self: stretch;
+  min-height: 42px;
+  padding: 0 14px;
+  background: linear-gradient(180deg, rgba(240, 192, 64, 0.95), rgba(194, 139, 28, 0.95));
+  border: 1px solid rgba(255, 218, 111, 0.75);
+  border-radius: 8px;
+  color: #111827;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.planet-console .btn-collect-all:hover {
+  background: linear-gradient(180deg, rgba(255, 213, 84, 0.98), rgba(217, 156, 33, 0.98));
+}
+
+.planet-console-body {
+  display: grid;
+  grid-template-columns: minmax(420px, 1fr) minmax(300px, 360px);
+  gap: 12px;
+  align-items: start;
+}
+
+.map-stage {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  background:
+    linear-gradient(180deg, rgba(22, 33, 62, 0.86), rgba(9, 14, 27, 0.9));
+  border: 1px solid var(--console-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.map-stage-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 2px 2px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.map-stage-header > div:first-child {
+  min-width: 0;
+}
+
+.map-stage-meta {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.map-stage-meta span {
+  padding: 4px 7px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(100, 255, 218, 0.13);
+  border-radius: 6px;
+  color: var(--text-secondary, #8892b0);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.canvas-shell {
+  display: grid;
+  place-items: start center;
+  min-width: 0;
+  overflow: auto;
+  padding: 10px;
+  background:
+    linear-gradient(rgba(100, 255, 218, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(100, 255, 218, 0.045) 1px, transparent 1px),
+    radial-gradient(circle at 50% 0%, rgba(74, 144, 226, 0.12), transparent 42%),
+    #070b15;
+  background-size: 28px 28px, 28px 28px, auto, auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+}
+
+.planet-console .map-canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: #10192d;
+  border: 1px solid rgba(100, 255, 218, 0.28);
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.34),
+    0 12px 34px rgba(0, 0, 0, 0.32);
+}
+
+.build-mode-cursor {
+  cursor: crosshair;
+}
+
+.planet-console .build-mode-bar {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 10px;
+  background: rgba(240, 192, 64, 0.1);
+  border: 1px solid rgba(240, 192, 64, 0.35);
+  border-radius: 8px;
+}
+
+.build-mode-icon {
+  font-size: 18px;
+}
+
+.build-mode-text,
+.build-mode-desc {
+  color: var(--text-primary, #ecf0f1);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.build-mode-desc {
+  color: var(--text-secondary, #8892b0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.build-mode-hint {
+  color: var(--console-gold);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.build-mode-exit {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(240, 192, 64, 0.36);
+  border-radius: 6px;
+  color: var(--console-gold);
+  cursor: pointer;
+}
+
+.planet-inspector {
+  min-width: 0;
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inspector-section {
+  min-width: 0;
+  padding: 10px;
+  background: var(--console-panel);
+  border: 1px solid var(--console-line);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.inspector-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.planet-console .mineral-reserve-title {
+  margin: 0;
+  color: var(--text-primary, #ecf0f1);
+  font-size: 14px;
+}
+
+.planet-console .mineral-reserve-empty,
+.tile-info-empty .tile-pos {
+  color: var(--text-dimmer, #888);
+  font-size: 12px;
+}
+
+.planet-console .mineral-reserve-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.planet-console .mineral-reserve-row {
+  gap: 5px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+}
+
+.planet-console .mineral-reserve-row:first-child {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 8px;
+}
+
+.planet-console .reserve-name,
+.planet-console .reserve-value {
+  font-size: 12px;
+}
+
+.planet-console .reserve-name {
+  color: var(--text-primary, #ecf0f1);
+  font-weight: 600;
+}
+
+.planet-console .reserve-value {
+  color: var(--console-cyan);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.reserve-meter {
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.reserve-meter span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: linear-gradient(90deg, var(--console-cyan), var(--console-gold));
+  border-radius: inherit;
+}
+
+.planet-console .reserve-row-meta {
+  color: var(--text-dimmer, #888);
+}
+
+.planet-console .tile-info {
+  background: var(--console-panel);
+}
+
+.planet-console .tile-header {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.tile-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.planet-console .tile-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  background: rgba(100, 255, 218, 0.1);
+  border: 1px solid rgba(100, 255, 218, 0.2);
+  border-radius: 8px;
+  color: var(--console-cyan);
+  font-size: 18px;
+}
+
+.planet-console .tile-name {
+  color: var(--text-primary, #ecf0f1);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.planet-console .tile-pos {
+  color: var(--text-secondary, #8892b0);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.tile-stat-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.tile-stat {
+  padding: 7px 8px;
+  background: var(--console-panel-soft);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  color: var(--text-secondary, #8892b0);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.planet-console .tile-resource,
+.planet-console .tile-reserve {
+  color: var(--text-primary, #ecf0f1);
+}
+
+.planet-console .tile-cooldown {
+  color: var(--console-gold);
+}
+
+.planet-console .tile-status {
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  color: var(--text-dimmer, #888);
+  font-style: normal;
+}
+
+.planet-console .building-info {
+  margin-top: 8px;
+  padding: 10px;
+  background: rgba(100, 255, 218, 0.07);
+  border: 1px solid rgba(100, 255, 218, 0.18);
+  border-radius: 8px;
+  color: var(--text-primary, #ecf0f1);
+  gap: 8px;
+}
+
+.planet-console .building-header {
+  gap: 8px;
+  color: var(--text-primary, #ecf0f1);
+}
+
+.planet-console .building-hp {
+  color: var(--color-success, #6bcb77);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.planet-console .building-hp.damaged {
+  color: var(--accent-orange, #ff9800);
+}
+
+.construction-progress,
+.planet-console .efficiency-panel,
+.planet-console .building-storage {
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+}
+
+.construction-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary, #8892b0);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.construction-bar {
+  height: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.construction-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--console-gold), var(--console-cyan));
+}
+
+.planet-console .eff-row,
+.planet-console .storage-row,
+.planet-console .production-item,
+.planet-console .adjacency-bonus-item {
+  min-width: 0;
+  gap: 8px;
+}
+
+.planet-console .eff-label,
+.planet-console .production-res,
+.planet-console .storage-row span:first-child {
+  color: var(--text-secondary, #8892b0);
+}
+
+.planet-console .eff-value,
+.planet-console .storage-row span:last-child {
+  color: var(--text-primary, #ecf0f1);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.planet-console .eff-final .eff-value,
+.planet-console .production-rate,
+.planet-console .adjacency-bonus-value {
+  color: var(--console-cyan);
+}
+
+.planet-console .adjacency-bonus-title,
+.planet-console .production-title,
+.planet-console .storage-title {
+  color: var(--console-gold);
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+
+.planet-console .adjacency-bonus-item,
+.planet-console .production-item {
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 2px solid rgba(100, 255, 218, 0.45);
+  border-radius: 6px;
+}
+
+.adjacency-bonus-neighbor,
+.adjacency-bonus-desc,
+.production-res {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-actions {
+  margin-top: 10px;
+  gap: 6px;
+}
+
+.planet-console .btn {
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text-primary, #ecf0f1);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.planet-console .btn:hover:not(:disabled) {
+  opacity: 1;
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.planet-console .btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.planet-console .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.planet-console .btn-move,
+.planet-console .btn-collect,
+.planet-console .btn-build {
+  background: rgba(100, 255, 218, 0.12);
+  border-color: rgba(100, 255, 218, 0.34);
+  color: var(--console-cyan);
+}
+
+.planet-console .btn-destroy {
+  background: rgba(255, 107, 107, 0.12);
+  border-color: rgba(255, 107, 107, 0.36);
+  color: var(--color-danger-light, #ff8080);
+}
+
+.planet-console .btn-repair,
+.planet-console .btn-teleport {
+  background: rgba(240, 192, 64, 0.12);
+  border-color: rgba(240, 192, 64, 0.36);
+  color: var(--console-gold);
+}
+
+.build-section {
+  position: relative;
+}
+
+.planet-console .build-menu {
+  left: auto;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: min(320px, 82vw);
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 6px;
+  background: #0d1426;
+  border: 1px solid var(--console-line-strong);
+  border-radius: 8px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45);
+}
+
+.planet-console .build-option {
+  display: grid;
+  grid-template-columns: 22px minmax(70px, auto) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.planet-console .build-option:hover {
+  background: rgba(100, 255, 218, 0.1);
+}
+
+.build-opt-name,
+.build-opt-desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planet-console-legend {
+  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+}
+
+.planet-console .legend-label {
+  color: var(--text-secondary, #8892b0);
+}
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.64);
+}
+
+.confirm-dialog {
+  width: min(420px, 100%);
+  background: #0d1426;
+  border: 1px solid var(--console-line-strong);
+  border-radius: 8px;
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.confirm-header,
+.confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.confirm-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-primary, #ecf0f1);
+  font-weight: 700;
+}
+
+.confirm-close {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  color: var(--text-secondary, #8892b0);
+  cursor: pointer;
+}
+
+.confirm-body {
+  padding: 12px;
+}
+
+.confirm-pos,
+.confirm-cost-title {
+  color: var(--text-secondary, #8892b0);
+  font-size: 13px;
+}
+
+.confirm-costs {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.confirm-cost-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  color: var(--text-primary, #ecf0f1);
+  font-size: 12px;
+}
+
+.confirm-cost-item.insufficient,
+.cost-short {
+  color: var(--color-danger-light, #ff8080);
+}
+
+.confirm-actions {
+  justify-content: flex-end;
+}
+
+.btn-cancel-dlg {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.btn-confirm-dlg {
+  background: rgba(240, 192, 64, 0.18);
+  border-color: rgba(240, 192, 64, 0.45);
+  color: var(--console-gold);
+}
+
+@media (max-width: 900px) {
+  .planet-toolbar {
+    flex-direction: column;
+  }
+
+  .planet-toolbar-main {
+    grid-template-columns: 1fr;
+  }
+
+  .planet-console-body {
+    grid-template-columns: 1fr;
+  }
+
+  .map-stage-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .map-stage-meta {
+    justify-content: flex-start;
+  }
+
+  .planet-inspector {
+    width: 100%;
+  }
+
+  .planet-console .mineral-reserve-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+
+  .planet-console .build-mode-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .build-mode-desc,
+  .build-mode-hint {
+    display: none;
+  }
+
+  .canvas-shell {
+    place-items: start;
+  }
+
+  .map-content {
+    flex-direction: column;
+  }
+
+  .map-board,
+  .map-side-panel {
+    width: 100%;
+  }
+
+  .map-side-panel {
+    min-width: 0;
+  }
+
+  .mineral-reserve-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.5rem 0.75rem;
+  }
+
+  .mineral-reserve-row,
+  .mineral-reserve-row:first-child {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 0.45rem 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .planet-console {
+    padding: 10px;
+  }
+
+  .planet-console .btn-collect-all {
+    width: 100%;
+  }
+
+  .map-stage,
+  .inspector-section {
+    padding: 8px;
+  }
+
+  .planet-console .build-option {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  .build-opt-desc {
+    grid-column: 2;
+  }
+
+  .tile-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tile-actions .build-section,
+  .tile-actions .build-section .btn {
+    width: 100%;
+  }
 }
 </style>

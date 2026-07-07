@@ -13,12 +13,31 @@
 import { computed } from 'vue';
 import { displayValue } from '../utils/ScientificNumber';
 
+interface OfflineRewardBreakdown {
+  coefficients: {
+    autoCombat: number;
+    autoCollect: number;
+    buildingProduction: number;
+    farm: number;
+    starYuan: number;
+  };
+  rewardScale: number;
+  combatStarCoins: number;
+  gatherResources: Record<string, number>;
+  buildingProductionItems: Record<string, number>;
+  legacyProductionItems: Record<string, number>;
+  farmItems: Record<string, number>;
+  realmStarYuan: number;
+  consumedMaterials: Record<string, number>;
+}
+
 const props = defineProps<{
   visible: boolean;
   offlineMinutes: number;
   starCoins: number;
   starYuan: number;
   resources: Record<string, number>;
+  breakdown?: OfflineRewardBreakdown;
   /** 实际离线分钟数（未截断），用于明细展示 */
   rawOfflineMinutes?: number;
   /** 当前境界名称 */
@@ -51,8 +70,16 @@ const resourceNameMap: Record<string, string> = {
   iron_ore: '玄铁矿',
   copper_ore: '赤铜矿',
   spirit_herb: '灵草',
+  herb: '灵草',
   star_dust: '星尘',
   void_crystal: '虚空晶石',
+  spirit_liquid: '灵液',
+  alloy_ingot: '合金锭',
+  essence: '精华',
+  enhancement_stone: '强化石',
+  life_pill: '生命丹',
+  refined_alloy: '精炼合金',
+  equipment_core: '装备核心',
 };
 
 function getResName(id: string): string {
@@ -67,12 +94,62 @@ const isCapped = computed(() => {
   return props.rawOfflineMinutes > props.offlineMinutes;
 });
 
+function formatRate(rate: number): string {
+  return `${Math.round(rate * 100)}%`;
+}
+
+function formatResourceRecord(record: Record<string, number> | undefined): string {
+  const entries = Object.entries(record ?? {}).filter(([, amount]) => amount > 0);
+  if (entries.length === 0) return '无';
+  return entries
+    .map(([id, amount]) => `${getResName(id)} +${displayValue(amount)}`)
+    .join('、');
+}
+
 /** 离线系数 */
-const coefficients = [
-  { label: '战斗收益', value: '20%', icon: '⚔' },
-  { label: '建造收益', value: '50%', icon: '🏗' },
-  { label: '星元收益', value: '30%', icon: '✨' },
-] as const;
+const coefficients = computed(() => {
+  const rates = props.breakdown?.coefficients ?? {
+    autoCombat: 0.2,
+    autoCollect: 0.5,
+    buildingProduction: 0.5,
+    farm: 1.0,
+    starYuan: 0.3,
+  };
+
+  return [
+    { label: '自动战斗', value: formatRate(rates.autoCombat), icon: '⚔' },
+    { label: '自动采集', value: formatRate(rates.autoCollect), icon: '⛏' },
+    { label: '建筑生产', value: formatRate(rates.buildingProduction), icon: '🏗' },
+    { label: '灵田', value: formatRate(rates.farm), icon: '🌱' },
+    { label: '星元', value: formatRate(rates.starYuan), icon: '✨' },
+  ];
+});
+
+const sourceBreakdown = computed(() => {
+  const breakdown = props.breakdown;
+  return [
+    {
+      label: '自动战斗',
+      value: `星币 +${displayValue(breakdown?.combatStarCoins ?? props.starCoins)}`,
+    },
+    {
+      label: '建筑生产',
+      value: formatResourceRecord(breakdown?.buildingProductionItems),
+    },
+    {
+      label: '灵田',
+      value: formatResourceRecord(breakdown?.farmItems),
+    },
+    {
+      label: '星元',
+      value: `星元 +${displayValue(breakdown?.realmStarYuan ?? props.starYuan)}`,
+    },
+    {
+      label: '自动采集',
+      value: formatResourceRecord(breakdown?.gatherResources),
+    },
+  ];
+});
 
 /** 收益明细列表 */
 const details = computed(() => {
@@ -174,6 +251,22 @@ const details = computed(() => {
                 >
                   {{ coeff.icon }} {{ coeff.label }} {{ coeff.value }}
                 </span>
+              </div>
+              <div v-if="breakdown" class="reward-scale">
+                后置缩放 {{ formatRate(breakdown.rewardScale) }}
+              </div>
+            </div>
+            <div class="detail-group">
+              <span class="detail-group-label">分档收益来源</span>
+              <div class="source-breakdown">
+                <div
+                  v-for="source in sourceBreakdown"
+                  :key="source.label"
+                  class="source-row"
+                >
+                  <span>{{ source.label }}</span>
+                  <strong>{{ source.value }}</strong>
+                </div>
               </div>
             </div>
             <!-- 逐条明细 -->
@@ -394,6 +487,38 @@ const details = computed(() => {
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   white-space: nowrap;
+}
+
+.reward-scale {
+  margin-top: var(--space-xs);
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.source-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.source-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: var(--font-xs);
+}
+
+.source-row span {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.source-row strong {
+  color: var(--text-primary);
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .detail-row {

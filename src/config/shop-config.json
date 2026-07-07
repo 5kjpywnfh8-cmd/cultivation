@@ -42,16 +42,12 @@
       "name": "图纸区",
       "items": {
         "alloy_ingot_bp": { "id": "alloy_ingot_bp", "name": "合金锭图纸", "type": "consumable", "giveItems": { "blueprint_alloy_ingot": 1 }, "price": { "starCoins": 5000 }, "unlockCondition": { "level": 5 } },
+        "alloy_set_bp": { "id": "alloy_set_bp", "name": "合金套装图纸", "type": "blueprint", "giveItems": { "blueprint_alloy_set": 1 }, "price": { "starCoins": 8000 }, "unlockCondition": { "level": 11 } },
+        "phantom_set_bp": { "id": "phantom_set_bp", "name": "幽冥套装图纸", "type": "blueprint", "giveItems": { "blueprint_phantom_set": 1 }, "price": { "starCoins": 30000 }, "unlockCondition": { "level": 21 } },
+        "tianjing_set_bp": { "id": "tianjing_set_bp", "name": "天晶套装图纸", "type": "blueprint", "giveItems": { "blueprint_tianjing_set": 1 }, "price": { "starCoins": 100000 }, "unlockCondition": { "level": 31 } },
+        "chaos_set_bp": { "id": "chaos_set_bp", "name": "混沌套装图纸", "type": "blueprint", "giveItems": { "blueprint_chaos_set": 1 }, "price": { "starCoins": 500000 }, "unlockCondition": { "level": 41 } },
         "enhance_stone_bp": { "id": "enhance_stone_bp", "name": "强化石图纸", "type": "consumable", "giveItems": { "blueprint_enhance_stone": 1 }, "price": { "starCoins": 20000 }, "unlockCondition": { "level": 21 } },
         "spirit_pill_bp": { "id": "spirit_pill_bp", "name": "聚灵丹图纸", "type": "consumable", "giveItems": { "blueprint_spirit_pill": 1 }, "price": { "starCoins": 30000 }, "unlockCondition": { "level": 31 } }
-      }
-    },
-    "skill_books": {
-      "name": "功法区",
-      "items": {
-        "skill_book_iron_shield": { "id": "skill_book_iron_shield", "name": "天罡护体秘籍", "type": "skill", "skillId": "iron_shield", "price": { "starCoins": 30000 }, "unlockCondition": { "level": 15 } },
-        "skill_book_void_slash": { "id": "skill_book_void_slash", "name": "破空斩秘籍", "type": "skill", "skillId": "void_slash", "price": { "starCoins": 80000 }, "unlockCondition": { "level": 41 } },
-        "skill_book_immortal_body": { "id": "skill_book_immortal_body", "name": "不灭金身秘籍", "type": "skill", "skillId": "immortal_body", "price": { "starCoins": 100000 }, "unlockCondition": { "level": 41 } }
       }
     },
     "equipment_upgrades": {
@@ -83,12 +79,12 @@
         "mythic_blueprint_fragment": { "id": "mythic_blueprint_fragment", "name": "神话图纸碎片", "type": "material", "giveItems": { "mythic_blueprint_fragment": 1 }, "price": { "daoYun": 2 }, "description": "12个可合成神话套装图纸，碎片路线总价24道韵" },
         "dao_crystal": { "id": "dao_crystal", "name": "道韵结晶", "type": "material", "giveItems": { "dao_crystal": 1 }, "price": { "daoYun": 3 }, "description": "渡劫期装备必备材料" },
         "tiandao_key": { "id": "tiandao_key", "name": "天道之钥", "type": "material", "giveItems": { "tiandao_key": 1 }, "price": { "daoYun": 5 }, "description": "解锁渡劫副本" },
-        "skill_book_immortal_sword_array": { "id": "skill_book_immortal_sword_array", "name": "诛仙剑阵秘籍", "type": "skill", "price": { "daoYun": 8 }, "description": "1000%伤害，破防50%" },
-        "skill_book_tian_dao_reincarnation": { "id": "skill_book_tian_dao_reincarnation", "name": "天道轮回秘籍", "type": "skill", "price": { "daoYun": 10 }, "description": "死亡复活" },
-        "skill_book_chaos_dao": { "id": "skill_book_chaos_dao", "name": "混沌大道秘籍", "type": "skill", "price": { "daoYun": 15 }, "description": "全属性+25%，冷却-20%" },
-        "skill_book_tian_gui_xu": { "id": "skill_book_tian_gui_xu", "name": "天地归虚秘籍", "type": "skill", "price": { "daoYun": 10 }, "description": "无敌5秒+回血20%" },
-        "skill_book_wan_fa_gui_zong": { "id": "skill_book_wan_fa_gui_zong", "name": "万法归宗秘籍", "type": "skill", "price": { "daoYun": 12 }, "description": "复制上一技能" },
-        "skill_book_jing_hua_zhi_guang": { "id": "skill_book_jing_hua_zhi_guang", "name": "净化之光秘籍", "type": "skill", "price": { "daoYun": 5 }, "description": "解控+免疫3秒" },
+        "skill_book_immortal_sword_array": { "id": "skill_book_immortal_sword_array", "name": "诛仙剑阵秘籍", "type": "skill", "skillId": "immortal_sword_array", "price": { "daoYun": 8 }, "description": "1000%伤害，破防50%" },
+        "skill_book_tian_dao_reincarnation": { "id": "skill_book_tian_dao_reincarnation", "name": "天道轮回秘籍", "type": "skill", "skillId": "tian_dao_reincarnation", "price": { "daoYun": 10 }, "description": "死亡复活" },
+        "skill_book_chaos_dao": { "id": "skill_book_chaos_dao", "name": "混沌大道秘籍", "type": "skill", "skillId": "chaos_dao", "price": { "daoYun": 15 }, "description": "全属性+25%，冷却-20%" },
+        "skill_book_tian_gui_xu": { "id": "skill_book_tian_gui_xu", "name": "天地归虚秘籍", "type": "skill", "skillId": "tian_gui_xu", "price": { "daoYun": 10 }, "description": "无敌5秒+回血20%" },
+        "skill_book_wan_fa_gui_zong": { "id": "skill_book_wan_fa_gui_zong", "name": "万法归宗秘籍", "type": "skill", "skillId": "wan_fa_gui_zong", "price": { "daoYun": 12 }, "description": "复制上一技能" },
+        "skill_book_jing_hua_zhi_guang": { "id": "skill_book_jing_hua_zhi_guang", "name": "净化之光秘籍", "type": "skill", "skillId": "jing_hua_zhi_guang", "price": { "daoYun": 5 }, "description": "解控+免疫3秒" },
         "mythic_blueprint": { "id": "mythic_blueprint", "name": "神话武器图纸", "type": "blueprint", "giveItems": { "mythic_blueprint": 1 }, "price": { "daoYun": 10 }, "description": "化神/渡劫期神话武器图纸" },
         "mythic_set_blueprint": { "id": "mythic_set_blueprint", "name": "神话套装图纸", "type": "blueprint", "giveItems": { "mythic_set_blueprint": 1 }, "price": { "daoYun": 25 }, "description": "化神/渡劫期神话套装图纸" },
         "legendary_catalyst": { "id": "legendary_catalyst", "name": "传说品质催化剂", "type": "consumable", "giveItems": { "catalyst": 1 }, "price": { "daoYun": 5 }, "description": "打造时100%产出传说品质" },

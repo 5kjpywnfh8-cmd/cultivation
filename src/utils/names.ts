@@ -79,6 +79,11 @@ const ITEM_INFO: Record<string, { desc: string; usage?: string }> = {
   blueprint_auto_origin: { desc: '起源星自动采集', usage: '解锁自动采集功能' },
   blueprint_auto_xuantie: { desc: '玄铁星自动采集', usage: '解锁自动采集功能' },
   blueprint_batch: { desc: '批量生产技术', usage: '解锁批量生产' },
+  blueprint_alloy_set: { desc: '合金套装图纸', usage: '打造筑基期合金套装' },
+  blueprint_phantom_set: { desc: '幽冥套装图纸', usage: '打造金丹期幽冥套装' },
+  blueprint_tianjing_set: { desc: '天晶套装图纸', usage: '打造元婴期天晶套装' },
+  blueprint_chaos_set: { desc: '混沌套装图纸', usage: '打造化神期混沌套装' },
+  blueprint_tribulation_set: { desc: '天道套装图纸', usage: '打造渡劫期天道套装' },
 
   // 种子
   spirit_grass_seed: { desc: '基础灵草种子', usage: '灵田种植，产出灵草' },
@@ -165,6 +170,11 @@ const ITEM_NAMES: Record<string, string> = {
   blueprint_auto_origin: '起源星自动采集蓝图',
   blueprint_auto_xuantie: '玄铁星自动采集蓝图',
   blueprint_batch: '批量生产蓝图',
+  blueprint_alloy_set: '合金套装图纸',
+  blueprint_phantom_set: '幽冥套装图纸',
+  blueprint_tianjing_set: '天晶套装图纸',
+  blueprint_chaos_set: '混沌套装图纸',
+  blueprint_tribulation_set: '天道套装图纸',
 
   // 种子
   spirit_grass_seed: '灵草种子',

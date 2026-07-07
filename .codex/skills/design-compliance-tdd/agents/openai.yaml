@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Compliance TDD"
+  short_description: "按设计方案审查并用 TDD 修复当前游戏项目"
+  default_prompt: "Use $design-compliance-tdd to review and fix this game project against its design documents."

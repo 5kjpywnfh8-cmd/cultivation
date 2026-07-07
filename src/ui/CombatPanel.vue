@@ -8,13 +8,15 @@
 import { computed, ref } from 'vue';
 import type { PlayerState } from '../core/GameState';
 import type { CombatSystem, CombatResult } from '../systems/CombatSystem';
+import type { EquipmentSystem } from '../systems/EquipmentSystem';
 import { displayValue } from '../utils/ScientificNumber';
 
 const props = defineProps<{
   state: PlayerState;
   combatSystem: CombatSystem;
+  equipmentSystem: EquipmentSystem;
   /** Boss模板配置（从monster-templates.json传入） */
-  bossTemplates?: Record<string, { id: string; name: string; planet: string; unlockCondition?: { level: number } }>;
+  bossTemplates?: Record<string, { id: string; name: string; planet: string; stats?: { attack: number; defense: number; hp: number }; unlockCondition?: { level: number } }>;
 }>();
 
 defineEmits<{
@@ -65,7 +67,7 @@ function handleChallengeBoss(bossId: string) {
 
 const bossList = computed(() => {
   const planetId = props.state.combat.currentPlanet;
-  const bosses: { id: string; name: string; available: boolean; cooldown: number; kills: number }[] = [];
+  const bosses: { id: string; name: string; available: boolean; cooldown: number; kills: number; recommendedPower: number }[] = [];
 
   // 从配置中获取当前星球的Boss
   if (props.bossTemplates) {
@@ -82,12 +84,21 @@ const bossList = computed(() => {
         available: status.available,
         cooldown: status.cooldownRemaining,
         kills: status.killCount,
+        recommendedPower: getBossRecommendedPower(boss),
       });
     }
   }
 
   return bosses;
 });
+
+const currentPower = computed(() => props.equipmentSystem.getTotalPower().total);
+
+function getBossRecommendedPower(boss: { stats?: { attack: number; defense: number; hp: number }; unlockCondition?: { level: number } }): number {
+  if (!boss.stats) return (boss.unlockCondition?.level ?? 1) * 1000;
+  const bossPower = boss.stats.attack * 10 + boss.stats.defense * 5 + boss.stats.hp;
+  return Math.ceil(bossPower * 0.5);
+}
 </script>
 
 <template>
@@ -157,6 +168,9 @@ const bossList = computed(() => {
           <div class="boss-info">
             <span class="boss-name">{{ boss.name }}</span>
             <span class="boss-kills">击杀: {{ boss.kills }}</span>
+            <span class="power-compare">
+              当前战力 {{ displayValue(currentPower) }} / 推荐战力 {{ displayValue(boss.recommendedPower) }}
+            </span>
           </div>
           <button
             class="btn btn-boss"
@@ -347,6 +361,11 @@ const bossList = computed(() => {
 .boss-kills {
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.power-compare {
+  font-size: 12px;
+  color: var(--accent-cyan);
 }
 
 .btn-boss {

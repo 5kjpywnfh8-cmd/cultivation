@@ -6,17 +6,19 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 
 ## 任务清单
 
+> 状态标记口径：`✅` 仅表示当前任务可判定为设计符合；`⚠️` 表示部分符合、需修正或需验证；`❌` 表示不符合或未实现。
+
 ### 3.1 入侵防御系统
 
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
 |------|------|---------|------|------|
 | 3.1.1 | ✅ 编写入侵波次配置表 invasion-waves.json，8个星球入侵怪物表 | src/config/invasion-waves.json | Phase 2.1 | 3h |
-| 3.1.2 | ✅ 编写防御设施配置表 defense-facilities.json，7种设施 | src/config/defense-facilities.json | 无 | 3h |
+| 3.1.2 | ✅ 编写防御设施配置表 defense-facilities.json。**历史实现记录**：旧多设施配置只可用于兼容迁移，正式防御模型为地图统一防御塔 | src/config/defense-facilities.json | 无 | 3h |
 | 3.1.3 | ✅ 实现 InvasionSystem 核心：入侵定时器、入侵类型随机抽取 | src/systems/InvasionSystem.ts | 1.1.2 | 3h |
 | 3.1.4 | ✅ 实现入侵怪物路径AI（简化版，无路径寻路） | src/systems/InvasionSystem.ts | 3.1.3 | 3h |
-| 3.1.5 | ✅ 实现防御设施放置系统：7种设施数量上限 | src/systems/DefenseSystem.ts | 3.1.2 | 3h |
+| 3.1.5 | ✅ 实现防御设施放置系统；旧 `DefenseSystem` 只读兼容，正式入侵读取地图防御塔、建筑 HP 和巢穴，已通过 `tests/design/invasion-map-defense.test.mjs` 验证 | src/systems/DefenseSystem.ts | 3.1.2 | 3h |
 | 3.1.6 | ✅ 实现设施升级系统：5级升级 | src/systems/DefenseSystem.ts | 3.1.5 | 2h |
-| 3.1.7 | ✅ 实现入侵战斗结算（简化版战力对比） | src/systems/InvasionSystem.ts | 3.1.4, 3.1.5 | 3h |
+| 3.1.7 | ✅ 实现入侵战斗结算：正式结算使用地图防御塔和建筑受损模型，不依赖旧防御设施面板或抽象战力对比；已通过 `tests/design/invasion-map-defense.test.mjs` 验证 | src/systems/InvasionSystem.ts | 3.1.4, 3.1.5 | 3h |
 | 3.1.8 | ✅ 实现入侵奖惩：成功/失败倍率 | src/systems/InvasionSystem.ts | 3.1.7 | 2h |
 | 3.1.9 | ✅ 实现巢穴摧毁机制：每星球3巢穴，摧毁停止入侵24~72h | src/systems/InvasionSystem.ts | 3.1.3 | 3h |
 | 3.1.10 | ✅ 实现离线入侵保护：离线最多4次，效率80% | src/systems/InvasionSystem.ts | 3.1.3, 1.9.5 | 2h |
@@ -26,27 +28,27 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
 |------|------|---------|------|------|
-| 3.2.1 | ✅ 编写成就配置表 achievement-config.json，7大类70个成就（3阶=210个目标）：修炼15/战斗杀怪5/Boss6/战斗技巧7/生产10/探索6/收集7/强化7/挑战7 | src/config/achievement-config.json | 无 | 4h |
-| 3.2.2 | ⏳ 编写称号配置表 title-config.json，20个称号（10标准+10无尽）。**部分完成**：已有20个称号，但解锁条件和奖励与设计方案不符（设计要求"完成星球全部成就"解锁+星球采集+30%，实际用单项成就+属性百分比） | src/config/title-config.json | 无 | 1h |
+| 3.2.1 | ✅ 编写成就配置表 achievement-config.json，按设计方案补齐7大类115个成就（3阶段机制）：修炼15/战斗17/生产17/探索17/收集17/强化15/挑战17；旧70个成就为历史阶段记录 | src/config/achievement-config.json | 无 | 4h |
+| 3.2.2 | ✅ 编写称号配置表 title-config.json，按设计方案复核成就组合/星球完成条件和奖励口径；星球称号全成就解锁和旧档不反锁已通过 `tests/design/title-achievement-effects.test.mjs` 验证 | src/config/title-config.json | 无 | 1h |
 | 3.2.3 | ✅ 实现 AchievementSystem：成就状态管理、自动更新进度 | src/systems/AchievementSystem.ts | 1.1.3 | 3h |
 | 3.2.4 | ✅ 实现成就奖励发放：属性加成 | src/systems/AchievementSystem.ts | 3.2.3 | 2h |
 | 3.2.5 | ✅ 实现称号系统：解锁条件判定、称号装备 | src/systems/AchievementSystem.ts | 3.2.3, 3.2.2 | 2h |
 | 3.2.6 | ✅ 实现成就计数规则引擎 | src/systems/AchievementSystem.ts | 3.2.3 | 2h |
 | 3.2.7 | ✅ 实现成就 UI：分类标签页、进度条、称号展示 | src/ui/AchievementPanel.vue | 3.2.3 | 3h |
-| 3.2.8 | ✅ 实现成就完成通知（未实现动画/音效） | src/ui/AchievementPanel.vue | 3.2.3 | 1h |
+| 3.2.8 | ✅ 实现成就完成通知：成就完成和阶段提升均触发 Toast 反馈；已通过 `tests/design/quest-achievement-ui-guardrails.test.mjs` 验证事件监听和通知展示，动画/音效归入通用体验优化项 | src/ui/AchievementPanel.vue | 3.2.3 | 1h |
 
 ### 3.3 技能系统完整版
 
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
 |------|------|---------|------|------|
-| 3.3.1 | ⏳ 扩展 skill-templates.json，新增元婴期技能。**未完成**：当前配置仅10个主动技能，缺失5个（混沌掌/诛仙剑阵/天地归虚/万法归宗/净化之光） | src/config/skill-templates.json | Phase 2.9 | 1h |
-| 3.3.2 | ⏳ 扩展 skill-templates.json，新增化神期技能。**未完成**：同上 | src/config/skill-templates.json | 无 | 1h |
-| 3.3.3 | ⏳ 扩展 skill-templates.json，新增渡劫期技能。**未完成**：同上 | src/config/skill-templates.json | 无 | 1h |
-| 3.3.4 | ⏳ 扩展 skill-templates.json，新增渡劫期被动技能。**未完成**：设计要求15主动+8被动，当前仅10主动 | src/config/skill-templates.json | 无 | 1h |
+| 3.3.1 | ✅ 扩展 skill-templates.json，新增元婴期技能；技能数量（15主动+8被动+7无尽）达标，基础技能通过科技树战斗分支解锁，已通过 `tests/design/skill-source-tech-tree.test.mjs` 验证 | src/config/skill-templates.json | Phase 2.9 | 1h |
+| 3.3.2 | ✅ 扩展 skill-templates.json，新增化神期技能；获取来源已按科技树/掉落/道韵殿等设计口径配置，已通过 `tests/design/skill-source-tech-tree.test.mjs` 验证 | src/config/skill-templates.json | 无 | 1h |
+| 3.3.3 | ✅ 扩展 skill-templates.json，新增渡劫期技能；获取来源已按科技树/掉落/道韵殿等设计口径配置，已通过 `tests/design/skill-source-tech-tree.test.mjs` 验证 | src/config/skill-templates.json | 无 | 1h |
+| 3.3.4 | ✅ 扩展 skill-templates.json，新增渡劫期被动技能；获取来源已按科技树/掉落/道韵殿等设计口径配置，已通过 `tests/design/skill-source-tech-tree.test.mjs` 验证 | src/config/skill-templates.json | 无 | 1h |
 | 3.3.5 | ✅ 实现技能槽扩展：元婴4主动2被动、化神4主动2被动、渡劫5主动3被动（设计方案06-技能系统.md §1） | src/systems/SkillSystem.ts | 2.9.1 | 1h |
 | 3.3.6 | ✅ 实现打断机制：Boss蓄力→虚弱 | src/systems/SkillSystem.ts, src/systems/BossSystem.ts | 3.3.1 | 2h |
 | 3.3.7 | ✅ 实现雷属性标签系统 | src/systems/SkillSystem.ts | 3.3.1 | 1h |
-| 3.3.8 | ⏳ 实现万法归宗技能逻辑：复制上一技能，倍率上限500%。**未完成**：skill-templates.json中无此技能配置 | src/systems/SkillSystem.ts | 3.3.3 | 2h |
+| 3.3.8 | ✅ 实现万法归宗技能逻辑：复制上一技能，倍率上限500%。**设计合规状态：设计符合**：skill-templates.json中已有万法归宗配置，useWanfaGuizong()逻辑已实现 | src/systems/SkillSystem.ts | 3.3.3 | 2h |
 | 3.3.9 | ✅ 实现功法残页合成系统：残页合成学习技能 | src/systems/SkillSystem.ts | 2.5.4 | 2h |
 | 3.3.10 | ✅ 实现道韵殿商店：12种商品，道韵货币购买 | src/systems/ShopSystem.ts | 3.3.3 | 2h |
 | 3.3.11 | ✅ 实现道韵获取系统：混沌星Boss 60%概率1~2道韵 | src/systems/CombatSystem.ts | 3.3.10 | 1h |
@@ -98,9 +100,9 @@ Phase 3 的目标是为游戏增加深度玩法和长期目标：入侵防御系
 
 完成 Phase 3 后，游戏具备以下可玩内容：
 
-1. **入侵防御系统**：8个星球入侵防御，7种防御设施（各5级），巢穴摧毁机制，离线保护
-2. **成就系统**：7大类70个成就（3阶段=210个目标），20个称号（10标准+10无尽），累计属性加成约+200%。**注意**：设计方案目标为115个成就，当前实现70个，需Phase 4补充45个（图鉴类/社交类/特殊挑战类）
-3. **技能系统**：当前10个主动+8个被动+7个无尽技能，缺失5个高级主动技能（混沌掌/诛仙剑阵/天地归虚/万法归宗/净化之光）。打断机制、雷属性标签、功法残页合成已实现
+1. **入侵防御系统**：8个星球入侵防御、巢穴、离线保护已形成历史闭环；正式防御模型以地图统一防御塔为准，旧多设施只做兼容迁移
+2. **成就系统**：7大类115个成就，3阶段机制，称号配置已扩展至41个；旧70成就/20称号描述仅为历史阶段记录
+3. **技能系统**：主动/被动技能已补齐到设计要求，高级主动技能（混沌掌/诛仙剑阵/天地归虚/万法归宗/净化之光）均已入配置；无尽专属功法的效果/冷却差异见 Phase 4.3.6 标记
 4. **套装系统**：6套套装（练气→渡劫），2/4/6件效果，混合品质规则
 5. **主线任务完整版**：11章104个任务（第零章7+第一章11+第二章9+第三章12+第四章9+第五章12+第六章7+第七章9+第八章9+第九章11+第十章8），引导从初始到飞升通关
 6. **渡劫副本**：9重天劫Boss，最终挑战内容

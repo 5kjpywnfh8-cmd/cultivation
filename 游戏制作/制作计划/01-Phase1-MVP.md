@@ -6,6 +6,8 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 
 ## 任务清单
 
+> 状态标记口径：`✅` 仅表示当前任务可判定为设计符合；`⚠️` 表示部分符合、需修正或需验证；`❌` 表示不符合或未实现。
+
 ### 1.1 项目基础架构
 
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
@@ -23,7 +25,7 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 | 1.2.1 | ✅ 编写境界属性配置表 realm-stats.json（60级完整数据 + 无限境界参考），包含 level、attack、defense、hp、starYuanCost 字段 | src/config/realm-stats.json | 无 | 2h |
 | 1.2.2 | ✅ 编写装备模板配置表 equipment-templates.json（练气期6件套：武器/头盔/铠甲/护腕/靴子/法宝），包含 baseStats、qualityCoefficients、partCoefficients | src/config/equipment-templates.json | 无 | 2h |
 | 1.2.3 | ✅ 编写星球资源配置表 planet-config.json（起源星 + 玄铁星），包含 resources（type、baseRate、autoRate）、unlockCondition | src/config/planet-config.json | 无 | 2h |
-| 1.2.4 | ✅ 编写怪物模板配置表 monster-templates.json（起源星怪物 + 玄铁星怪物 + 矿脉巨兽Boss），包含 stats、skills、drops | src/config/monster-templates.json | 无 | 2h |
+| 1.2.4 | ✅ 编写怪物模板配置表 monster-templates.json（起源星怪物 + 玄铁星怪物 + 矿脉巨兽Boss），包含 stats、skills、drops、独立 critRate/critDmg；已通过 `tests/design/boss-config-completeness.test.mjs` 验证各 Boss 暴击字段不再由代码硬编码默认值替代 | src/config/monster-templates.json | 无 | 2h |
 | 1.2.5 | ✅ 编写商店商品配置表 shop-config.json（基础商店星币商品：资源、功法、图纸），包含 items、price、unlockCondition | src/config/shop-config.json | 无 | 2h |
 | 1.2.6 | ✅ 编写强化配置表 enhance-config.json（强化系数 1.25^n、成功率公式、消耗公式、一周目+15上限） | src/config/enhance-config.json | 无 | 1h |
 
@@ -34,7 +36,7 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 | 1.3.1 | ✅ 实现 RealmSystem：管理当前境界等级、星元累积、突破逻辑。update(dt) 中按公式累积星元，突破时校验星元是否足够 | src/systems/RealmSystem.ts | 1.1.2, 1.2.1 | 3h |
 | 1.3.2 | ✅ 实现境界属性查询接口 getRealmStats(level)，返回 attack/defense/hp/baseStarYuanCost，数据从 realm-stats.json 读取 | src/systems/RealmSystem.ts | 1.2.1 | 1h |
 | 1.3.3 | ✅ 实现境界突破函数 breakthrough()，消耗星元、更新等级、触发 realm:changed 事件、校验新境界解锁内容 | src/systems/RealmSystem.ts | 1.3.1, 1.3.2 | 2h |
-| 1.3.4 | ✅ 实现星元获取速率计算：baseRate × (1+功法加成) × (1+套装加成) × (1+科技加成) × 周目倍率，各系统乘法叠加（与设计方案01-游戏核心设计§3.5一致） | src/systems/RealmSystem.ts | 1.3.1 | 1h |
+| 1.3.4 | ✅ 实现星元获取速率计算：baseRate × (1+境界加成) × (1+功法加成) × (1+套装加成) × (1+称号加成) × (1+科技加成) × 周目倍率，各系统乘法叠加；已通过 `tests/design/realm-star-yuan-rate.test.mjs` 验证科技加成和乘法结构 | src/systems/RealmSystem.ts | 1.3.1 | 1h |
 | 1.3.5 | ✅ 实现境界 UI 面板：显示当前境界、属性值、星元进度条、突破按钮、预计突破时间 | src/ui/RealmPanel.vue | 1.3.1 | 3h |
 
 ### 1.4 星球与资源采集系统
@@ -61,7 +63,7 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 | 1.5.5 | ✅ 实现装备分解函数 dismantle(equipment)：返还30%打造材料，强化过的装备额外返还50%强化石 | src/systems/EquipmentSystem.ts | 1.5.1, 1.5.2 | 1h |
 | 1.5.6 | ✅ 实现装备出售函数 sell(equipment)：按品质返回星币（白100/绿500/蓝2000/紫8000/橙30000/红100000） | src/systems/EquipmentSystem.ts | 1.5.1, 1.5.2 | 1h |
 | 1.5.7 | ✅ 实现锻造台 UI：显示可打造列表、材料需求、品质概率、打造按钮；打造结果弹窗显示装备属性 | src/ui/EquipmentPanel.vue | 1.5.3 | 3h |
-| 1.5.8 | ✅ 实现装备面板 UI：6个装备槽位（武器/头盔/铠甲/护腕/靴子/法宝），显示穿戴装备属性、背包装备列表、一键穿戴/卸下 | src/ui/EquipmentPanel.vue | 1.5.4 | 3h |
+| 1.5.8 | ✅ 实现装备面板 UI：6个装备槽位（武器/头盔/铠甲/护腕/靴子/法宝），显示穿戴装备属性、每件装备战力值、背包装备列表、一键穿戴/卸下；已通过 `tests/design/combat-power-ui.test.mjs` 验证装备战力显示 | src/ui/EquipmentPanel.vue | 1.5.4 | 3h |
 
 ### 1.6 强化系统（基础版）
 
@@ -81,7 +83,7 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 | 1.7.4 | ✅ 实现怪物生成器：根据当前星球和玩家境界生成对应怪物，怪物属性从 monster-templates.json 读取 | src/systems/CombatSystem.ts | 1.2.4, 1.4.1 | 2h |
 | 1.7.5 | ✅ 实现战斗掉落系统：击杀怪物后按掉落表概率判定产出（星币、材料、强化石、灵石），加入背包 | src/systems/CombatSystem.ts | 1.5.2, 1.2.4 | 2h |
 | 1.7.6 | ✅ 实现 Boss 战基础逻辑：Boss 有独立血条和技能，手动操作模式，Boss 技能按冷却自动释放 | src/systems/BossSystem.ts | 1.7.1, 1.2.4 | 3h |
-| 1.7.7 | ✅ 实现战斗 UI：显示玩家/怪物血条、伤害数字飘字、战斗日志、自动战斗开关、Boss 战技能栏 | src/ui/CombatPanel.vue | 1.7.1 | 3h |
+| 1.7.7 | ✅ 实现战斗 UI：显示玩家/怪物血条、伤害数字飘字、战斗日志、自动战斗开关、Boss 战技能栏、Boss 推荐战力 vs 当前战力对比；已通过 `tests/design/combat-power-ui.test.mjs` 验证 | src/ui/CombatPanel.vue | 1.7.1 | 3h |
 
 ### 1.8 基础商店系统
 
@@ -89,7 +91,7 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 |------|------|---------|------|------|
 | 1.8.1 | ✅ 实现 ShopSystem：商店商品列表管理，按境界解锁过滤商品，支持 buy(itemId, count) 购买和 sell(item) 出售 | src/systems/ShopSystem.ts | 1.5.2, 1.2.5 | 3h |
 | 1.8.2 | ✅ 实现货币管理：星币、灵石三种货币的 add/spend/getBalance 接口，扣费前校验余额 | src/core/GameState.ts | 1.1.2 | 2h |
-| 1.8.3 | ✅ 实现功法购买：商店购买功法后加入功法列表，功法数据（倍率、冷却、特效）从配置读取 | src/systems/SkillSystem.ts | 1.8.1, 1.8.2 | 2h |
+| 1.8.3 | ✅ 实现功法获取：基础功法通过科技树战斗分支解锁，高级功法通过 Boss 掉落/副本/道韵殿等来源获得，功法数据（倍率、冷却、特效）从配置读取；已通过 `tests/design/skill-source-tech-tree.test.mjs` 和 `tests/design/shop-skill-consumption.test.mjs` 验证非道韵商店不再直接出售全量技能 | src/systems/SkillSystem.ts | 1.8.1, 1.8.2 | 2h |
 | 1.8.4 | ✅ 实现基础功法配置：基础剑诀（120%/3s）、聚灵术（被动星元+10%）、铁壁功（被动防御+15%） | src/config/skill-templates.json | 无 | 1h |
 | 1.8.5 | ✅ 实现商店 UI：分页显示商品（资源区/功法区/图纸区），显示价格、解锁条件、购买数量选择、余额显示 | src/ui/ShopPanel.vue | 1.8.1 | 3h |
 
@@ -108,10 +110,10 @@ Phase 1 的目标是搭建可玩的核心循环原型：玩家能在起源星和
 
 | 序号 | 任务 | 涉及文件 | 依赖 | 工时 |
 |------|------|---------|------|------|
-| 1.10.1 | ✅ 实现主界面布局：顶部状态栏（境界/星元/货币）、左侧导航栏（星球/锻造/装备/商店/战斗）、中央内容区、底部快捷栏 | src/App.vue | 1.10.2 | 3h |
+| 1.10.1 | ✅ 实现主界面布局：顶部状态栏（境界/星元/货币/总战力）、左侧导航栏（星球/锻造/装备/商店/战斗）、中央内容区、底部快捷栏；已通过 `tests/design/combat-power-ui.test.mjs` 验证顶栏总战力显示 | src/App.vue | 1.10.2 | 3h |
 | 1.10.2 | ✅ 实现 UI 框架：响应式布局（PC 1200px+ / 平板 768-1199px / 手机 <768px），使用 CSS Grid + 媒体查询 | src/App.vue | 无 | 3h |
 | 1.10.3 | ✅ 实现数值格式化工具：大数显示（K/M/B/T）、百分比显示、时间格式化（秒→时:分:秒） | src/utils/formatters.ts | 1.1.5 | 1h |
-| 1.10.4 | ✅ 实现新手引导流程：第零章任务链（0.1-0.7），逐步解锁采集/打造/战斗/商店功能，每步高亮对应 UI 元素 | src/systems/TutorialSystem.ts, src/ui/TutorialPanel.vue | 1.10.1 | 3h |
+| 1.10.4 | ✅ 实现新手引导流程：第零章任务链（0.1-0.7），逐步解锁采集/打造/战斗/商店功能，每步高亮对应 UI 元素，并支持系统引导气泡与重播引导；已通过 `tests/design/tutorial-guide-replay.test.mjs` 验证 | src/systems/TutorialSystem.ts, src/ui/TutorialPanel.vue | 1.10.1 | 3h |
 | 1.10.5 | ✅ 实现通知/Toast 系统：强化成功/失败、获得物品、境界突破等事件的浮动提示 | src/ui/TutorialPanel.vue | 1.1.3 | 1h |
 | 1.10.6 | ✅ 集成所有系统到 GameLoop，完成系统注册和 update 调度顺序：Realm → Resource → Combat → Production → Quest | src/main.ts | 全部 | 2h |
 

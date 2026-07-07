@@ -21,11 +21,17 @@ interface SkillConfig {
   description: string;
   damageMultiplier?: number;
   cooldown: number;
-  effects?: Record<string, number>;
-  unlockCondition?: { level?: number; item?: string };
+  effects?: Record<string, any>;
+  maxEvolutionLevel?: number;
+  maxEvolutionEffects?: Record<string, any>;
+  unlockCondition?: { level?: number; item?: string; techNode?: string; endlessFloor?: number; cycle?: number };
   /** 元素属性（thunder/fire/ice/chaos） */
   element?: string;
 }
+
+const LEGACY_SKILL_ID_MIGRATIONS: Record<string, string> = {
+  'endless轮回': 'endless_reincarnation',
+};
 
 export class SkillSystem implements GameSystem {
   readonly name = 'Skill';
@@ -40,6 +46,8 @@ export class SkillSystem implements GameSystem {
     this.state = state;
     this.events = events;
     this.skillConfigs = skillConfigs;
+    this.migrateLegacySkillIds();
+    this.registerTechUnlocks();
   }
 
   update(_dt: number): void {}
@@ -65,6 +73,36 @@ export class SkillSystem implements GameSystem {
       delete this.state.inventory.items[bookId];
     }
 
+    return this.unlockSkill(skillId, 'book');
+  }
+
+  /**
+   * 科技树解锁功法：战斗分支研究成功后直接习得对应基础功法。
+   */
+  unlockSkillFromTech(skillId: string): boolean {
+    return this.unlockSkill(skillId, 'tech');
+  }
+
+  private registerTechUnlocks(): void {
+    this.events.on('tech:unlocked', (data: unknown) => {
+      const nodeId = (data as { nodeId?: string } | undefined)?.nodeId;
+      if (!nodeId) return;
+
+      for (const [skillId, config] of Object.entries(this.skillConfigs)) {
+        if (config.unlockCondition?.techNode === nodeId) {
+          this.unlockSkillFromTech(skillId);
+        }
+      }
+    });
+  }
+
+  private unlockSkill(skillId: string, method: 'book' | 'tech' | 'synthesis'): boolean {
+    const config = this.skillConfigs[skillId];
+    if (!config) return false;
+
+    const existing = this.state.skills[skillId];
+    if (existing?.status === 'learned') return false;
+
     this.state.skills[skillId] = {
       id: skillId,
       name: config.name,
@@ -78,8 +116,39 @@ export class SkillSystem implements GameSystem {
     };
 
     this.state.stats_log.learnedSkillCount += 1;
-    this.events.emit('skill:learned', { skillId });
+    this.events.emit('skill:learned', { skillId, method });
     return true;
+  }
+
+  private migrateLegacySkillIds(): void {
+    for (const [legacyId, nextId] of Object.entries(LEGACY_SKILL_ID_MIGRATIONS)) {
+      const legacySkill = this.state.skills[legacyId];
+      const nextConfig = this.skillConfigs[nextId];
+      if (!legacySkill || !nextConfig) continue;
+
+      const existingNext = this.state.skills[nextId];
+      this.state.skills[nextId] = {
+        ...legacySkill,
+        ...(existingNext ?? {}),
+        id: nextId,
+        name: nextConfig.name,
+        type: nextConfig.type,
+        trainLevel: Math.max(legacySkill.trainLevel ?? 0, existingNext?.trainLevel ?? 0),
+        evolutionLevel: Math.max(legacySkill.evolutionLevel ?? 0, existingNext?.evolutionLevel ?? 0),
+        fragmentCount: Math.max(legacySkill.fragmentCount ?? 0, existingNext?.fragmentCount ?? 0),
+        fragmentRequired: existingNext?.fragmentRequired ?? legacySkill.fragmentRequired ?? 0,
+        cooldownEndsAt: Math.max(legacySkill.cooldownEndsAt ?? 0, existingNext?.cooldownEndsAt ?? 0),
+      };
+
+      delete this.state.skills[legacyId];
+      this.state.activeSkillSlots = this.state.activeSkillSlots.map(id => id === legacyId ? nextId : id);
+      this.state.passiveSkillSlots = this.state.passiveSkillSlots.map(id => id === legacyId ? nextId : id);
+      this.state.endless.unlockedSkills = this.state.endless.unlockedSkills.map(id => id === legacyId ? nextId : id);
+    }
+  }
+
+  private getMaxEvolutionLevel(config: SkillConfig): number {
+    return config.maxEvolutionLevel ?? Infinity;
   }
 
   /**
@@ -115,22 +184,7 @@ export class SkillSystem implements GameSystem {
       delete this.state.inventory.items[fragmentId];
     }
 
-    // 学习技能
-    this.state.skills[skillId] = {
-      id: skillId,
-      name: config.name,
-      type: config.type,
-      status: 'learned',
-      trainLevel: 0,
-      evolutionLevel: 0,
-      fragmentCount: 0,
-      fragmentRequired: 0,
-      cooldownEndsAt: 0,
-    };
-
-    this.state.stats_log.learnedSkillCount += 1;
-    this.events.emit('skill:learned', { skillId, method: 'synthesis' });
-    return true;
+    return this.unlockSkill(skillId, 'synthesis');
   }
 
   /**
@@ -186,7 +240,8 @@ export class SkillSystem implements GameSystem {
     const skill = this.state.skills[skillId];
     if (!skill || skill.status !== 'learned') return null;
 
-    // 进化等级无上限（无限进化系统）
+    const maxEvolutionLevel = this.getMaxEvolutionLevel(config);
+    if (skill.evolutionLevel >= maxEvolutionLevel) return null;
 
     // 计算消耗
     const essenceRequired = (skill.evolutionLevel + 1) * 5;
@@ -239,6 +294,8 @@ export class SkillSystem implements GameSystem {
   } | null {
     const skill = this.state.skills[skillId];
     if (!skill || skill.status !== 'learned') return null;
+    const config = this.skillConfigs[skillId];
+    if (!config) return null;
 
     const essenceRequired = (skill.evolutionLevel + 1) * 5;
     const coinRequired = (skill.evolutionLevel + 1) * 1000000;
@@ -247,14 +304,16 @@ export class SkillSystem implements GameSystem {
     const essenceItem = this.state.inventory.items['evolution_essence'];
     const hasEssence = (essenceItem?.quantity ?? 0) >= essenceRequired;
     const hasCoins = this.state.currency.starCoins >= coinRequired;
+    const maxLevel = this.getMaxEvolutionLevel(config);
+    const belowCap = skill.evolutionLevel < maxLevel;
 
     return {
       level: skill.evolutionLevel,
-      maxLevel: Infinity,
+      maxLevel,
       essenceRequired,
       coinRequired,
       successRate,
-      canEvolve: hasEssence && hasCoins,
+      canEvolve: belowCap && hasEssence && hasCoins,
     };
   }
 

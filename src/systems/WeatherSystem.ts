@@ -13,6 +13,7 @@
 import type { GameSystem } from '../core/GameLoop';
 import type { EventBus } from '../core/EventBus';
 import type { PlayerState, PlanetId, RealmName } from '../core/GameState';
+import planetConfig from '../config/planet-config.json';
 
 /** 天气类型（使用 GameState 中的定义） */
 export type WeatherType = import('../core/GameState').WeatherType;
@@ -63,6 +64,21 @@ interface WeatherConfig {
 interface WeatherDurationRange {
   min: number;
   max: number;
+}
+
+interface WeatherChanceEntry {
+  type: WeatherType;
+  chance: number;
+}
+
+export interface WeatherChanceInfo extends WeatherChanceEntry {
+  name: string;
+  icon: string;
+  gatherMultiplier: number;
+}
+
+interface PlanetWeatherConfig {
+  weatherTable?: Array<{ type?: string; chance?: number }>;
 }
 
 /** 天气定义 */
@@ -125,7 +141,7 @@ const PLANET_WEATHERS: Record<PlanetId, WeatherType[]> = {
 const PLANET_SPECIAL_WEATHER_CHANCES: Record<PlanetId, number> = {
   origin: 0.2,
   xuantie: 0.3,
-  lingzhi: 0.3,
+  lingzhi: 0.4,
   youming: 0.15,
   tianjing: 0.2,
   huoshan: 0.15,
@@ -151,6 +167,29 @@ const DEFAULT_SPECIAL_WEATHER_DURATION: WeatherDurationRange = {
   min: 10 * 60,
   max: 20 * 60,
 };
+
+const PLANET_CONFIG_DATA = planetConfig as { planets: Partial<Record<PlanetId, PlanetWeatherConfig>> };
+
+function getConfiguredWeatherTable(planetId: PlanetId): WeatherChanceEntry[] | undefined {
+  const rawTable = PLANET_CONFIG_DATA.planets[planetId]?.weatherTable;
+  if (!Array.isArray(rawTable) || rawTable.length === 0) return undefined;
+
+  const allowedWeathers = PLANET_WEATHERS[planetId] ?? ['normal'];
+  const table = rawTable
+    .filter((entry): entry is WeatherChanceEntry => {
+      return typeof entry.type === 'string' &&
+        allowedWeathers.includes(entry.type as WeatherType) &&
+        typeof entry.chance === 'number' &&
+        Number.isFinite(entry.chance) &&
+        entry.chance > 0;
+    })
+    .map(entry => ({ type: entry.type as WeatherType, chance: entry.chance }));
+
+  const totalChance = table.reduce((sum, entry) => sum + entry.chance, 0);
+  if (table.length === 0 || totalChance <= 0) return undefined;
+
+  return table.map(entry => ({ ...entry, chance: entry.chance / totalChance }));
+}
 
 export class WeatherSystem implements GameSystem {
   readonly name = 'Weather';
@@ -296,15 +335,36 @@ export class WeatherSystem implements GameSystem {
    * 随机选择天气
    */
   private rollWeather(planetId: PlanetId): WeatherType {
-    const possibleWeathers = (PLANET_WEATHERS[planetId] ?? ['normal'])
-      .filter(weatherType => weatherType !== 'normal');
-    if (possibleWeathers.length === 0) return 'normal';
+    return this.rollWeatherTable(this.getWeatherChanceTable(planetId));
+  }
 
-    const specialChance = PLANET_SPECIAL_WEATHER_CHANCES[planetId] ?? 0;
-    if (Math.random() >= specialChance) return 'normal';
+  private rollWeatherTable(table: WeatherChanceEntry[]): WeatherType {
+    const roll = Math.random();
+    let cumulative = 0;
 
-    const index = Math.floor(Math.random() * possibleWeathers.length);
-    return possibleWeathers[index] ?? 'normal';
+    for (const entry of table) {
+      cumulative += entry.chance;
+      if (roll < cumulative) return entry.type;
+    }
+
+    return table[table.length - 1]?.type ?? 'normal';
+  }
+
+  private getWeatherChanceTable(planetId: PlanetId): WeatherChanceEntry[] {
+    const configuredTable = getConfiguredWeatherTable(planetId);
+    if (configuredTable) return configuredTable;
+
+    const possibleWeathers = PLANET_WEATHERS[planetId] ?? ['normal'];
+    const specialWeathers = possibleWeathers.filter(weatherType => weatherType !== 'normal');
+    if (specialWeathers.length === 0) return [{ type: 'normal', chance: 1 }];
+
+    const specialChance = Math.max(0, Math.min(1, PLANET_SPECIAL_WEATHER_CHANCES[planetId] ?? 0));
+    const perSpecialWeatherChance = specialChance / specialWeathers.length;
+
+    return [
+      { type: 'normal', chance: 1 - specialChance },
+      ...specialWeathers.map(type => ({ type, chance: perSpecialWeatherChance })),
+    ];
   }
 
   private getNaturalWeatherDuration(weatherType: WeatherType): number {
@@ -433,10 +493,6 @@ export class WeatherSystem implements GameSystem {
       const secondaryConfig = this.getWeatherConfig(secondary);
       if (secondaryConfig) multiplier *= secondaryConfig.gatherMultiplier;
 
-      // 混沌星双天气时额外道韵倍率
-      if (this.canDualWeather(planetId) && this.isDualWeatherCombo(primary, secondary)) {
-        multiplier *= 2; // 道韵碎片产出×2
-      }
     }
 
     return multiplier;
@@ -562,6 +618,19 @@ export class WeatherSystem implements GameSystem {
    */
   getAvailableWeathers(planetId: PlanetId): WeatherType[] {
     return PLANET_WEATHERS[planetId] ?? ['normal'];
+  }
+
+  getWeatherChanceInfo(planetId: PlanetId): WeatherChanceInfo[] {
+    return this.getWeatherChanceTable(planetId).map(entry => {
+      const config = this.getWeatherConfig(entry.type);
+      return {
+        type: entry.type,
+        chance: entry.chance,
+        name: config?.name ?? entry.type,
+        icon: config?.icon ?? '',
+        gatherMultiplier: config?.gatherMultiplier ?? 1,
+      };
+    });
   }
 
   /**

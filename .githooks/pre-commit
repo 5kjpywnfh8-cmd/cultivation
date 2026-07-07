@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+set -e
+
+echo "[design-gate] pre-commit: npm run check:design-gate"
+npm run check:design-gate

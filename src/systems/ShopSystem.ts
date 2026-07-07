@@ -56,6 +56,7 @@ interface DaoYunItemConfig {
   price: number;
   type: 'material' | 'skill' | 'blueprint' | 'consumable';
   description: string;
+  skillId?: string;
   amount?: number;
   giveItems?: Record<string, number>;
 }
@@ -75,12 +76,12 @@ const FALLBACK_DAO_YUN_ITEMS: DaoYunItemConfig[] = [
   { id: 'mythic_blueprint_fragment', name: '神话图纸碎片', price: 2, type: 'material', description: '12个可合成神话套装图纸', amount: 1, giveItems: { mythic_blueprint_fragment: 1 } },
   { id: 'dao_crystal', name: '道韵结晶', price: 3, type: 'material', description: '渡劫期装备必备材料', amount: 1, giveItems: { dao_crystal: 1 } },
   { id: 'tiandao_key', name: '天道之钥', price: 5, type: 'material', description: '解锁渡劫副本', amount: 1, giveItems: { tiandao_key: 1 } },
-  { id: 'skill_book_immortal_sword_array', name: '诛仙剑阵秘籍', price: 8, type: 'skill', description: '1000%伤害，破防50%' },
-  { id: 'skill_book_tian_dao_reincarnation', name: '天道轮回秘籍', price: 10, type: 'skill', description: '死亡复活' },
-  { id: 'skill_book_chaos_dao', name: '混沌大道秘籍', price: 15, type: 'skill', description: '全属性+25%，冷却-20%' },
-  { id: 'skill_book_tian_gui_xu', name: '天地归虚秘籍', price: 10, type: 'skill', description: '无敌5秒+回血20%' },
-  { id: 'skill_book_wan_fa_gui_zong', name: '万法归宗秘籍', price: 12, type: 'skill', description: '复制上一技能' },
-  { id: 'skill_book_jing_hua_zhi_guang', name: '净化之光秘籍', price: 5, type: 'skill', description: '解控+免疫3秒' },
+  { id: 'skill_book_immortal_sword_array', name: '诛仙剑阵秘籍', price: 8, type: 'skill', skillId: 'immortal_sword_array', description: '1000%伤害，破防50%' },
+  { id: 'skill_book_tian_dao_reincarnation', name: '天道轮回秘籍', price: 10, type: 'skill', skillId: 'tian_dao_reincarnation', description: '死亡复活' },
+  { id: 'skill_book_chaos_dao', name: '混沌大道秘籍', price: 15, type: 'skill', skillId: 'chaos_dao', description: '全属性+25%，冷却-20%' },
+  { id: 'skill_book_tian_gui_xu', name: '天地归虚秘籍', price: 10, type: 'skill', skillId: 'tian_gui_xu', description: '无敌5秒+回血20%' },
+  { id: 'skill_book_wan_fa_gui_zong', name: '万法归宗秘籍', price: 12, type: 'skill', skillId: 'wan_fa_gui_zong', description: '复制上一技能' },
+  { id: 'skill_book_jing_hua_zhi_guang', name: '净化之光秘籍', price: 5, type: 'skill', skillId: 'jing_hua_zhi_guang', description: '解控+免疫3秒' },
   { id: 'mythic_blueprint', name: '神话武器图纸', price: 10, type: 'blueprint', description: '化神/渡劫期神话武器图纸', amount: 1, giveItems: { mythic_blueprint: 1 } },
   { id: 'mythic_set_blueprint', name: '神话套装图纸', price: 25, type: 'blueprint', description: '化神/渡劫期神话套装图纸', amount: 1, giveItems: { mythic_set_blueprint: 1 } },
   { id: 'legendary_catalyst', name: '传说品质催化剂', price: 5, type: 'consumable', description: '打造时100%产出传说品质', amount: 1, giveItems: { catalyst: 1 } },
@@ -420,10 +421,10 @@ export class ShopSystem implements GameSystem {
     if (!item) return false;
     const rewardItems = item.giveItems ?? { [item.id]: item.amount ?? 1 };
 
-    if (item.type === 'skill' && item.id.startsWith('skill_book_')) {
-      const skillId = item.id.replace('skill_book_', '');
+    if (item.type === 'skill' && item.skillId) {
+      const skillId = item.skillId;
       if (this.state.skills[skillId]?.status === 'learned') return false;
-      if ((this.state.inventory.items[item.id]?.quantity ?? 0) > 0) return false;
+      if ((this.state.inventory.items[`skill_book_${skillId}`]?.quantity ?? 0) > 0) return false;
     }
     if (item.type === 'blueprint' && Object.keys(rewardItems).some(id => (this.state.inventory.items[id]?.quantity ?? 0) > 0)) {
       return false;
@@ -432,6 +433,11 @@ export class ShopSystem implements GameSystem {
     if (this.state.currency.daoYun < item.price) return false;
 
     this.state.currency.daoYun -= item.price;
+    if (item.type === 'skill' && item.skillId) {
+      addToInventory(this.state, `skill_book_${item.skillId}`, item.name, 1, 'consumable');
+      return true;
+    }
+
     for (const [giveId, amount] of Object.entries(rewardItems)) {
       addToInventory(this.state, giveId, this.getDaoYunRewardName(giveId, item), amount, item.type as any);
     }
@@ -449,6 +455,7 @@ export class ShopSystem implements GameSystem {
       price,
       type: this.toDaoYunItemType(item.type),
       description: item.description ?? '',
+      skillId: item.skillId,
       amount: this.getSingleGiveAmount(item),
       giveItems: item.giveItems,
     };

@@ -42,10 +42,10 @@
       "planet": "xuantie",
       "type": "boss",
       "level": 5,
-      "stats": { "attack": 30, "defense": 20, "hp": 5000 },
+      "stats": { "attack": 30, "defense": 20, "hp": 5000, "critRate": 0.10, "critDamage": 0.30 },
       "skills": [
         { "id": "rock_throw", "name": "岩石投掷", "damageMultiplier": 1.5, "cooldown": 5, "priority": 1 },
-        { "id": "ground_slam", "name": "地裂冲击", "damageMultiplier": 2.5, "cooldown": 12, "effectType": "stun", "effectDuration": 1, "priority": 2 },
+        { "id": "ground_slam", "name": "地裂冲击", "damageMultiplier": 2.5, "cooldown": 12, "effectType": "knockback", "effectDuration": 1, "priority": 2 },
         { "id": "ore_armor", "name": "矿甲", "defenseMultiplier": 1.5, "duration": 8, "cooldown": 20, "priority": 3 },
         { "id": "enrage", "name": "狂暴", "attackMultiplier": 1.5, "triggerHpPercent": 0.2, "cooldown": 999, "priority": 4 }
       ],
@@ -65,10 +65,10 @@
       "planet": "xuantie",
       "type": "boss",
       "level": 10,
-      "stats": { "attack": 60, "defense": 35, "hp": 15000 },
+      "stats": { "attack": 60, "defense": 35, "hp": 15000, "critRate": 0.10, "critDamage": 0.30 },
       "skills": [
         { "id": "rock_throw", "name": "岩石投掷", "damageMultiplier": 1.5, "cooldown": 5, "priority": 1 },
-        { "id": "ground_slam", "name": "地裂冲击", "damageMultiplier": 2.5, "cooldown": 12, "effectType": "stun", "effectDuration": 1, "priority": 2 },
+        { "id": "ground_slam", "name": "地裂冲击", "damageMultiplier": 2.5, "cooldown": 12, "effectType": "knockback", "effectDuration": 1, "priority": 2 },
         { "id": "ore_armor", "name": "矿甲", "defenseMultiplier": 1.5, "duration": 8, "cooldown": 20, "priority": 3 },
         { "id": "enrage", "name": "狂暴", "attackMultiplier": 1.5, "triggerHpPercent": 0.3, "cooldown": 999, "priority": 4 }
       ],
@@ -116,7 +116,7 @@
       "type": "boss",
       "race": "undead",
       "level": 21,
-      "stats": { "attack": 1200, "defense": 1200, "hp": 200000 },
+      "stats": { "attack": 1200, "defense": 1200, "hp": 200000, "critRate": 0.20, "critDamage": 0.50 },
       "skills": [
         { "id": "soul_strike", "name": "灵魂打击", "damageMultiplier": 2.0, "cooldown": 6, "priority": 1 },
         { "id": "death_mark", "name": "死亡标记", "effectType": "bleed", "effectDuration": 5, "cooldown": 15, "priority": 2 },
@@ -142,7 +142,7 @@
       "planet": "tianjing",
       "type": "boss",
       "level": 31,
-      "stats": { "attack": 6000, "defense": 6000, "hp": 1200000 },
+      "stats": { "attack": 6000, "defense": 6000, "hp": 1200000, "critRate": 0.25, "critDamage": 0.60 },
       "skills": [
         { "id": "thunder_bolt", "name": "雷霆一击", "damageMultiplier": 2.5, "cooldown": 5, "priority": 1 },
         { "id": "chain_lightning", "name": "连锁闪电", "damageMultiplier": 1.8, "effectType": "paralyze", "effectDuration": 2, "cooldown": 12, "priority": 2 },
@@ -166,7 +166,7 @@
       "planet": "hundun",
       "type": "boss",
       "level": 41,
-      "stats": { "attack": 30000, "defense": 35000, "hp": 8000000 },
+      "stats": { "attack": 30000, "defense": 35000, "hp": 8000000, "critRate": 0.30, "critDamage": 0.80 },
       "skills": [
         { "id": "chaos_bolt", "name": "混沌弹", "damageMultiplier": 3.0, "cooldown": 6, "priority": 1 },
         { "id": "void_rift", "name": "虚空裂缝", "damageMultiplier": 2.0, "effectType": "burn", "effectDuration": 4, "cooldown": 10, "priority": 2 },
@@ -193,7 +193,7 @@
       "planet": "huoshan",
       "type": "boss",
       "level": 21,
-      "stats": { "attack": 2500, "defense": 1800, "hp": 350000 },
+      "stats": { "attack": 2500, "defense": 1800, "hp": 350000, "critRate": 0.15, "critDamage": 0.40 },
       "skills": [
         { "id": "fire_blast", "name": "烈焰冲击", "damageMultiplier": 2.2, "cooldown": 5, "priority": 1 },
         { "id": "lava_flow", "name": "熔岩流", "damageMultiplier": 1.5, "effectType": "burn", "effectDuration": 4, "cooldown": 10, "priority": 2 },
@@ -214,7 +214,7 @@
       "planet": "bingfeng",
       "type": "boss",
       "level": 31,
-      "stats": { "attack": 7000, "defense": 7000, "hp": 2500000 },
+      "stats": { "attack": 7000, "defense": 7000, "hp": 2500000, "critRate": 0.20, "critDamage": 0.50 },
       "skills": [
         { "id": "frost_breath", "name": "寒霜吐息", "damageMultiplier": 2.5, "effectType": "slow", "effectDuration": 3, "cooldown": 6, "priority": 1 },
         { "id": "ice_prison", "name": "冰封牢笼", "effectType": "freeze", "effectDuration": 2, "cooldown": 15, "priority": 2 },
@@ -240,7 +240,7 @@
       "planet": "fukong",
       "type": "boss",
       "level": 41,
-      "stats": { "attack": 18000, "defense": 20000, "hp": 6000000 },
+      "stats": { "attack": 18000, "defense": 20000, "hp": 6000000, "critRate": 0.20, "critDamage": 0.50 },
       "skills": [
         { "id": "gravity_crush", "name": "重力碾压", "damageMultiplier": 3.0, "cooldown": 6, "priority": 1 },
         { "id": "void_beam", "name": "虚空射线", "damageMultiplier": 2.0, "effectType": "defenseBreak", "effectDuration": 4, "cooldown": 12, "priority": 2 },
@@ -268,7 +268,7 @@
       "planet": "shenyuan",
       "type": "boss",
       "level": 41,
-      "stats": { "attack": 25000, "defense": 30000, "hp": 10000000 },
+      "stats": { "attack": 25000, "defense": 30000, "hp": 10000000, "critRate": 0.25, "critDamage": 0.60 },
       "skills": [
         { "id": "abyssal_strike", "name": "深渊打击", "damageMultiplier": 3.5, "cooldown": 5, "priority": 1 },
         { "id": "void_pull", "name": "虚空吸引", "damageMultiplier": 2.0, "effectType": "bind", "effectDuration": 3, "cooldown": 12, "priority": 2 },
@@ -290,7 +290,7 @@
       "planet": "shenyu",
       "type": "boss",
       "level": 45,
-      "stats": { "attack": 30000, "defense": 35000, "hp": 12000000 },
+      "stats": { "attack": 30000, "defense": 35000, "hp": 12000000, "critRate": 0.30, "critDamage": 0.70 },
       "skills": [
         { "id": "divine_strike", "name": "神圣打击", "damageMultiplier": 4.0, "cooldown": 5, "priority": 1 },
         { "id": "divine_punishment", "name": "天罚", "damageMultiplier": 3.0, "effectType": "paralyze", "effectDuration": 2, "cooldown": 12, "priority": 2 },
@@ -313,7 +313,7 @@
       "planet": "xuming",
       "type": "boss",
       "level": 45,
-      "stats": { "attack": 35000, "defense": 40000, "hp": 15000000 },
+      "stats": { "attack": 35000, "defense": 40000, "hp": 15000000, "critRate": 0.35, "critDamage": 0.80 },
       "skills": [
         { "id": "void_shift", "name": "虚实切换", "damageMultiplier": 4.5, "cooldown": 5, "priority": 1 },
         { "id": "void_devour", "name": "虚空吞噬", "damageMultiplier": 3.5, "lifesteal": 0.15, "cooldown": 12, "priority": 2 },
@@ -337,7 +337,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 51,
-      "stats": { "attack": 35000, "defense": 30000, "hp": 12000000 },
+      "stats": { "attack": 35000, "defense": 30000, "hp": 12000000, "critRate": 0.15, "critDamage": 0.40 },
       "skills": [
         { "id": "wind_slash", "name": "风刃", "damageMultiplier": 2.0, "cooldown": 4, "priority": 1 },
         { "id": "tornado", "name": "龙卷风", "damageMultiplier": 3.5, "effectType": "knockback", "effectDuration": 2, "cooldown": 12, "priority": 2 }
@@ -355,7 +355,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 52,
-      "stats": { "attack": 40000, "defense": 35000, "hp": 15000000 },
+      "stats": { "attack": 40000, "defense": 35000, "hp": 15000000, "critRate": 0.20, "critDamage": 0.50 },
       "skills": [
         { "id": "thunder_strike", "name": "天雷", "damageMultiplier": 2.5, "effectType": "paralyze", "effectDuration": 1, "cooldown": 5, "priority": 1 },
         { "id": "chain_lightning", "name": "连锁闪电", "damageMultiplier": 3.0, "cooldown": 10, "priority": 2 }
@@ -373,7 +373,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 53,
-      "stats": { "attack": 45000, "defense": 40000, "hp": 18000000 },
+      "stats": { "attack": 45000, "defense": 40000, "hp": 18000000, "critRate": 0.20, "critDamage": 0.50 },
       "skills": [
         { "id": "fire_blast", "name": "烈焰冲击", "damageMultiplier": 2.8, "effectType": "burn", "effectDuration": 4, "cooldown": 6, "priority": 1 },
         { "id": "inferno", "name": "地狱火", "damageMultiplier": 4.0, "cooldown": 15, "priority": 2 }
@@ -391,7 +391,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 54,
-      "stats": { "attack": 50000, "defense": 45000, "hp": 20000000 },
+      "stats": { "attack": 50000, "defense": 45000, "hp": 20000000, "critRate": 0.25, "critDamage": 0.60 },
       "skills": [
         { "id": "frost_nova", "name": "冰霜新星", "damageMultiplier": 2.5, "effectType": "slow", "effectDuration": 4, "cooldown": 8, "priority": 1 },
         { "id": "absolute_zero", "name": "绝对零度", "damageMultiplier": 5.0, "effectType": "freeze", "effectDuration": 2, "cooldown": 20, "priority": 2 }
@@ -409,7 +409,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 55,
-      "stats": { "attack": 55000, "defense": 50000, "hp": 22000000 },
+      "stats": { "attack": 55000, "defense": 50000, "hp": 22000000, "critRate": 0.20, "critDamage": 0.50 },
       "skills": [
         { "id": "earthquake", "name": "地震", "damageMultiplier": 3.0, "effectType": "stun", "effectDuration": 2, "cooldown": 10, "priority": 1 },
         { "id": "rock_tomb", "name": "岩石之墓", "damageMultiplier": 4.0, "effectType": "bind", "effectDuration": 3, "cooldown": 18, "priority": 2 }
@@ -427,7 +427,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 56,
-      "stats": { "attack": 60000, "defense": 55000, "hp": 25000000 },
+      "stats": { "attack": 60000, "defense": 55000, "hp": 25000000, "critRate": 0.30, "critDamage": 0.70 },
       "skills": [
         { "id": "divine_judgment", "name": "天罚", "damageMultiplier": 3.5, "cooldown": 8, "priority": 1 },
         { "id": "celestial_smite", "name": "天雷轰顶", "damageMultiplier": 6.0, "effectType": "stun", "effectDuration": 2, "cooldown": 20, "priority": 2 }
@@ -445,7 +445,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 57,
-      "stats": { "attack": 65000, "defense": 60000, "hp": 27000000 },
+      "stats": { "attack": 65000, "defense": 60000, "hp": 27000000, "critRate": 0.25, "critDamage": 0.60 },
       "skills": [
         { "id": "mind_break", "name": "心灵破碎", "damageMultiplier": 2.5, "effectType": "fear", "effectDuration": 3, "cooldown": 10, "priority": 1 },
         { "id": "shadow_strike", "name": "暗影突袭", "damageMultiplier": 5.0, "cooldown": 15, "priority": 2 }
@@ -463,7 +463,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 58,
-      "stats": { "attack": 70000, "defense": 65000, "hp": 28000000 },
+      "stats": { "attack": 70000, "defense": 65000, "hp": 28000000, "critRate": 0.30, "critDamage": 0.70 },
       "skills": [
         { "id": "shield_bash", "name": "盾击", "damageMultiplier": 2.0, "effectType": "stun", "effectDuration": 2, "cooldown": 6, "priority": 1 },
         { "id": "divine_shield", "name": "神圣护盾", "defenseMultiplier": 3.0, "duration": 8, "cooldown": 20, "priority": 2 }
@@ -481,7 +481,7 @@
       "planet": "tribulation",
       "type": "boss",
       "level": 59,
-      "stats": { "attack": 75000, "defense": 70000, "hp": 30000000 },
+      "stats": { "attack": 75000, "defense": 70000, "hp": 30000000, "critRate": 0.35, "critDamage": 0.80 },
       "skills": [
         { "id": "heavenly_strike", "name": "天道一击", "damageMultiplier": 4.0, "cooldown": 5, "priority": 1 },
         { "id": "cosmic_collapse", "name": "宇宙崩塌", "damageMultiplier": 6.0, "effectType": "stun", "effectDuration": 3, "cooldown": 15, "priority": 2 },
