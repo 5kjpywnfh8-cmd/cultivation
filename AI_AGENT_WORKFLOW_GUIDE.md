@@ -55,11 +55,15 @@ project/
 
 职责划分：
 
+- `AGENTS.md`：Codex 项目级自动规则入口，也是跨 agent 的统一规则源。
+- `CLAUDE.md`：Claude Code 项目级自动规则入口，必须指向并服从 `AGENTS.md`。
 - `.claude/`：Claude Code 配置层。定义命令、agent 分工、工作流规则、模型路由。
 - `.agent/`：执行现场。保存当前任务、任务队列、交接、测试报告、进度和决策。
 - `游戏制作/`：长期文档源。保存制作计划、设计方案、制作指令、测试计划和审查报告。
 
 `.agent/` 不替代长期文档，长期文档也不承接临时执行交接。
+
+根目录规则文件不归档到 `.agent/`，避免执行现场变成第二套规则源。
 
 ## 需求源优先级
 
@@ -70,6 +74,24 @@ project/
 3. 当前实现最后：当前代码只能作为证据，不能反向定义需求。
 
 如果实现与设计方案不一致，默认判为问题；只有 `游戏制作/审查报告/` 或明确设计决策记录说明接受当前实现，才能标为符合。
+
+## Superpowers 方法层
+
+Superpowers 可作为全局安装的通用方法库使用，但只处在方法层，不能接管本项目的需求权威、任务边界、审查报告或门禁脚本。
+
+可吸收的流程：
+
+- 计划：借用 `brainstorming` / `writing-plans`，先明确目标、范围、验收、风险和执行顺序，再写入 `.agent/tasks.json` 或当前任务计划。
+- TDD：借用 red/green/refactor 纪律，先补失败的 `tests/design/*.test.mjs`，再做最小实现，再跑相关测试和 `npm run verify:design`。
+- 调试：借用 `systematic-debugging`，按“复现证据 -> 最小化问题 -> 假设验证 -> 修复 -> 回归验证”记录过程。
+- 完成：借用 `verification-before-completion`，提交 PASS 前必须列出实际验证命令、结果和剩余风险。
+
+不可吸收为硬规则的流程：
+
+- 不强制使用 Superpowers 的 git worktree 流程。
+- 不用 Superpowers 的 mandatory workflow 覆盖本项目 `planner -> coordinator -> developer -> tester -> coordinator`。
+- 不用 Superpowers 判断设计 PASS；PASS 仍以 `游戏制作/设计方案/`、审查表、`tests/design/` 和 `npm run verify:design` 为准。
+- 如果 Superpowers 与 `游戏制作/设计方案/`、`游戏制作/审查报告/`、`.agent/tasks.json` 或 hooks 冲突，以本项目规则为准；无法判断时标记为 `设计冲突需决策`。
 
 ## Agent 分工
 
