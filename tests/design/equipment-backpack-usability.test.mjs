@@ -192,6 +192,74 @@ test('equipment backpack rows defer actions to selected detail and modal surface
   assert.doesNotMatch(panel, /v-if="selectedEquipment" class="selected-equipment-detail"/, 'equipment details should not be duplicated as a page-inline detail block');
 });
 
+test('equipment backpack uses aligned square cards and detail modal separates main sub and affix attributes', () => {
+  const panel = readSource('src/ui/EquipmentPanel.vue');
+
+  assert.match(panel, /class="equipment-card-grid"/, 'backpack should render equipment as a stable grid of square cards');
+  assert.match(panel, /\.equipment-card-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(auto-fill,\s*104px\)/, 'equipment grid should use compact fixed desktop square columns');
+  assert.match(panel, /@media \(max-width: 768px\)[\s\S]*\.equipment-card-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(auto-fill,\s*92px\)/, 'mobile equipment grid should keep compact 92px square columns');
+  assert.match(panel, /\.equipment-card-grid\s*\{[\s\S]*align-items:\s*start;/, 'equipment grid should align cards to the top');
+  assert.match(panel, /class="slots-grid equipment-card-grid loadout-card-grid"/, 'worn gear should share the same compact square card grid as backpack');
+  assert.match(panel, /class="equip-square-card loadout-square-card"/, 'worn gear cards should use the same square equipment card component style');
+  assert.match(panel, /class="equip-square-card"/, 'each backpack item should be a compact square card');
+  assert.match(panel, /\.equip-square-card\s*\{[\s\S]*aspect-ratio:\s*1\s*\/\s*1;/, 'backpack cards should be square');
+  assert.match(panel, /\.equip-card-recommend\s*\{[\s\S]*position:\s*static;/, 'recommendation badge should not float over level or enhance text');
+  assert.match(panel, /class="equip-card-power"/, 'compact card should expose combat power');
+  assert.match(panel, /class="equip-card-score"/, 'compact card should expose score');
+  assert.match(panel, /class="equip-card-name"/, 'compact card should expose equipment name');
+  assert.match(panel, /class="equip-card-enhance"/, 'compact card should expose enhance level');
+  assert.match(panel, /class="equip-card-level"/, 'compact card should expose equipment level');
+  assert.match(panel, /class="equip-card-slot"/, 'compact card should expose equipment slot');
+  assert.doesNotMatch(panel, /class="equip-stats"/, 'compact backpack cards should not render long attribute rows');
+
+  assert.match(panel, /function getEquipmentLevel\(eq: Equipment\)/, 'UI should have a stable equipment level helper');
+  assert.match(panel, /class="equipment-title-main-line"/, 'detail modal should put equipment name and main attribute on the same line');
+  assert.match(panel, /class="equipment-level-line"/, 'detail modal should put enhance level and equipment level on the second line');
+  assert.match(panel, /class="main-attribute-row"/, 'detail modal should mark the main attribute separately');
+  assert.match(panel, /class="secondary-attribute-section"/, 'detail modal should separate secondary attributes');
+  assert.match(panel, /class="detail-quality-score-row"/, 'detail modal should show quality and score in a dedicated aligned row');
+  assert.match(panel, /class="extra-affix-section"/, 'detail modal should separate extra affixes from normal stats');
+});
+
+test('equipment page exposes batch operations, auto cleanup controls, and result feedback', () => {
+  const panel = readSource('src/ui/EquipmentPanel.vue');
+
+  assert.match(panel, /selectedEquipmentIds/, 'equipment page should track selected equipment ids for batch actions');
+  assert.match(panel, /batchEnhanceTargetLevel/, 'batch enhance should expose a target level control');
+  assert.match(panel, /previewBatchEnhance/, 'batch enhance should preview costs before execution');
+  assert.match(panel, /batchEnhanceToLevel/, 'batch enhance should execute through EnhanceSystem public API');
+  assert.match(panel, /previewSell/, 'batch sell should preview star coin gains through EquipmentSystem');
+  assert.match(panel, /previewDismantle/, 'batch dismantle should preview returned items through EquipmentSystem');
+  assert.match(panel, /batchSell/, 'batch sell should execute through EquipmentSystem public API');
+  assert.match(panel, /batchDismantle/, 'batch dismantle should execute through EquipmentSystem public API');
+  assert.match(panel, /autoCleanupSettings/, 'equipment page should expose auto sell/dismantle settings');
+  assert.match(panel, /equipment-operation-result/, 'equipment page should show operation result feedback');
+  assert.match(panel, /equipment-batch-toolbar/, 'equipment page should include a batch toolbar');
+});
+
+test('equipment stats are bounded by equipment level instead of drifting with player realm', () => {
+  const { createNewPlayerState } = loadTsModule('src/core/GameState.ts');
+  const { EventBus } = loadTsModule('src/core/EventBus.ts');
+  const { EquipmentSystem } = loadTsModule('src/systems/EquipmentSystem.ts');
+
+  const state = createNewPlayerState();
+  const equipmentSystem = new EquipmentSystem(state, new EventBus(), {});
+
+  const drop = equipmentSystem.generateRandomEquip('common', 1, 'weapon');
+  assert.ok(drop, 'drop generation should create a weapon');
+  assert.equal(drop.level, 1, 'dropped equipment should store its own equipment level');
+
+  const initialStats = equipmentSystem.getEquipmentStats(drop.id);
+  state.realm.realm = '金丹';
+  state.realm.level = 30;
+  state.baseStats = { attack: 3000, defense: 1500, hp: 11000 };
+  const afterRealmChangeStats = equipmentSystem.getEquipmentStats(drop.id);
+
+  assert.equal(afterRealmChangeStats.attack, initialStats.attack, 'equipment attack should stay tied to item level after player realm changes');
+  assert.equal(afterRealmChangeStats.defense, initialStats.defense, 'equipment defense should stay tied to item level after player realm changes');
+  assert.equal(afterRealmChangeStats.hp, initialStats.hp, 'equipment hp should stay tied to item level after player realm changes');
+});
+
 test('equipment page combines worn gear, backpack, comparison, and set bonuses without forge tab', () => {
   const panel = readSource('src/ui/EquipmentPanel.vue');
   const app = readSource('src/App.vue');

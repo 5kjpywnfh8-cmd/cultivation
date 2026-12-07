@@ -279,3 +279,24 @@ test('map tile panel renders resource names, reserve caps, cooldowns, current-ti
   assert.match(source, /buildingIcon/, 'canvas should draw a visible building marker on occupied tiles');
   assert.match(appSource, /getBuildingProductionPerMin\(b\)/, 'App should pass dynamic building production to the map panel');
 });
+
+test('map panel treats farms as planting land instead of reserve nodes', () => {
+  const source = fs.readFileSync(path.join(root, 'src/ui/MapPanel.vue'), 'utf8');
+  const appSource = fs.readFileSync(path.join(root, 'src/App.vue'), 'utf8');
+
+  const canvasIndex = source.indexOf('class="canvas-shell"');
+  const scanIndex = source.indexOf('class="map-resource-scan"');
+  assert.ok(canvasIndex >= 0, 'map canvas should still render');
+  assert.ok(scanIndex > canvasIndex, 'resource scan should sit below the map matrix');
+
+  assert.match(source, /farmSummaryRows/, 'map scan should include farm operating summaries');
+  assert.match(source, /wildHarvestsRemaining/, 'farm details should show remaining wild harvest charges');
+  assert.match(source, /cropId/, 'farm facility details should show the planted crop');
+  assert.match(source, /nutrition/, 'farm facility details should show nutrition');
+  assert.match(source, /seedId/, 'crop selector should show seed requirements');
+  assert.match(source, /applyFertilizer|fertilizer/, 'farm facility details should expose fertilizer operation');
+  assert.match(source, /wild-resource-warning/, 'overwriting wild farm resources should have an explicit confirmation warning');
+  assert.doesNotMatch(source, /tile\.type === 'farm'[\s\S]{0,240}maxResourceAmount/, 'farm details should not display mine-style max reserves');
+  assert.match(appSource, /@setFarmCrop="handleMapSetFarmCrop"/, 'App should route crop selection through MapSystem');
+  assert.match(appSource, /@applyFertilizer="handleMapApplyFertilizer"/, 'App should route fertilizer usage through MapSystem');
+});

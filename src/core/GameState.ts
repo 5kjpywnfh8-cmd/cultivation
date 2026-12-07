@@ -56,6 +56,8 @@ export interface Equipment {
   name: string;
   slot: EquipmentSlot;
   quality: EquipmentQuality;
+  level?: number;
+  setId?: string;
   qualityLevel: number;
   enhanceLevel: number;
   affixes: Affix[];
@@ -521,6 +523,11 @@ export interface GameStats {
 export interface PlayerSettings {
   autoCombat: boolean;
   showDamageNumbers: boolean;
+  equipmentAutoCleanup: {
+    enabled: boolean;
+    mode: 'sell' | 'dismantle';
+    maxQuality: EquipmentQuality;
+  };
   sfxVolume: number;
   bgmVolume: number;
   offlineNotify: boolean;
@@ -612,6 +619,13 @@ export interface PlayerState {
   inventory: Inventory;
   equippedGear: Record<EquipmentSlot, string | null>;
   allEquipment: Record<string, Equipment>;
+  equipmentOperationLog: Array<{
+    action: 'sell' | 'dismantle' | 'autoSell' | 'autoDismantle' | 'batchSell' | 'batchDismantle' | 'batchEnhance';
+    equipmentIds: string[];
+    rewards: { starCoins: number; items: Record<string, number> };
+    message: string;
+    createdAt: number;
+  }>;
   skills: Record<string, Skill>;
   unlockedActiveSlots: number;
   unlockedPassiveSlots: number;
@@ -710,6 +724,7 @@ export interface PlayerState {
   _actionPoints?: number;
   _lastAutoProductionAt?: number;
   _lastWeatherDamageAt?: number;
+  _lastAutoRepairAt?: number;
   _totalBuildsCompleted?: number;
   _hiddenAreas?: Record<string, unknown[]>;
   _chests?: Record<string, unknown>;
@@ -784,6 +799,7 @@ export function createNewPlayerState(): PlayerState {
       gauntlet: null, boot: null, talisman: null,
     },
     allEquipment: {},
+    equipmentOperationLog: [],
     skills: {},
     unlockedActiveSlots: 1,
     unlockedPassiveSlots: 0,
@@ -997,6 +1013,7 @@ export function createNewPlayerState(): PlayerState {
 
     settings: {
       autoCombat: true, showDamageNumbers: true,
+      equipmentAutoCleanup: { enabled: false, mode: 'sell', maxQuality: 'common' },
       sfxVolume: 0.8, bgmVolume: 0.5, offlineNotify: true,
       combatSpeed: 1, autoBossChallenge: false,
       hpPotionThreshold: 0.5, autoUseBuffs: true,

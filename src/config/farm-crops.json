@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "crops": {
+    "spirit_grass": {
+      "id": "spirit_grass",
+      "name": "灵草",
+      "seedId": "spirit_grass_seed",
+      "output": { "herb": 12 },
+      "nutritionCostPerMin": 0.4,
+      "manualDropFrom": ["spirit_grass_seed"],
+      "unlockPlanets": ["origin", "lingzhi"]
+    },
+    "spirit_liquid_root": {
+      "id": "spirit_liquid_root",
+      "name": "灵液根",
+      "seedId": "spirit_liquid_root_seed",
+      "output": { "spirit_liquid": 18 },
+      "nutritionCostPerMin": 0.5,
+      "manualDropFrom": ["spirit_liquid_root_seed"],
+      "unlockPlanets": ["origin", "lingzhi"]
+    },
+    "wood_crystal_vine": {
+      "id": "wood_crystal_vine",
+      "name": "木晶藤",
+      "seedId": "wood_crystal_vine_seed",
+      "output": { "wood_crystal": 30 },
+      "nutritionCostPerMin": 0.6,
+      "manualDropFrom": ["wood_crystal_vine_seed"],
+      "unlockPlanets": ["origin", "lingzhi"]
+    }
+  },
+  "wildSeedDrops": {
+    "herb": { "seedId": "spirit_grass_seed", "chance": 0.25 },
+    "spirit_liquid": { "seedId": "spirit_liquid_root_seed", "chance": 0.25 },
+    "wood_crystal": { "seedId": "wood_crystal_vine_seed", "chance": 0.25 }
+  },
+  "fertilizers": {
+    "basic_fertilizer": {
+      "id": "basic_fertilizer",
+      "nutritionRestore": 25
+    }
+  }
+}

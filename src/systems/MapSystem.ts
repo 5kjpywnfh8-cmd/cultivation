@@ -21,6 +21,7 @@ import type { PlayerState, PlanetId } from '../core/GameState';
 import { SeededRandom, hashCode } from '../utils/SeededRandom';
 import { getItemName } from '../utils/names';
 import { WEATHER_BUILDING_EFFECTS } from './WeatherSystem';
+import farmCropsRaw from '../config/farm-crops.json';
 
 // ==================== 格子类型 ====================
 
@@ -150,6 +151,8 @@ export interface MapTile {
   resourceAmount?: number;
   /** 资源最大储量（采集后冷却结束时再生至此值） */
   maxResourceAmount?: number;
+  wildResourceId?: string;
+  wildHarvestsRemaining?: number;
   buildingId?: string;
   cooldownEndsAt?: number;
   /** 建造前的原始格子类型（拆除时恢复用） */
@@ -189,7 +192,8 @@ export type BuildingType =
   | 'defense_tower'   // 防御塔（空地）
   | 'teleport_pad'    // 传送阵（空地）
   | 'warehouse'       // 仓库（空地，扩大暂存容量）
-  | 'watchtower';     // 瞭望塔（空地，扩大视野范围）
+  | 'watchtower'      // 瞭望塔（空地，扩大视野范围）
+  | 'repair_station'; // 维修站（空地，自动修复范围内受损建筑）
 
 /** 建筑数据 */
 export interface Building {
@@ -213,6 +217,11 @@ export interface Building {
   autoCollect: boolean;
   /** 建造完成时间戳（undefined 表示已建造完成/无需建造） */
   constructionEndsAt?: number;
+  cropId?: string;
+  nutrition?: number;
+  fertilizerBoostEndsAt?: number;
+  fertilizerBoostMultiplier?: number;
+  pauseReason?: string;
 }
 
 /** 建筑配置 */
@@ -226,6 +235,25 @@ export interface BuildingConfig {
   /** 需要消耗的原料（每分钟） */
   consumePerMin: Record<string, number>;
 }
+
+export interface FarmCropConfig {
+  id: string;
+  name: string;
+  seedId: string;
+  outputPerMin?: Record<string, number>;
+  output?: Record<string, number>;
+  nutritionCostPerMin: number;
+  unlockPlanetIds?: string[];
+  manualDropFrom?: string[];
+}
+
+interface FarmCropsConfig {
+  crops: Record<string, FarmCropConfig>;
+  wildSeedDrops: Record<string, { seedId: string; chance: number; amount?: number }>;
+  fertilizers: Record<string, { nutritionRestore: number }>;
+}
+
+const FARM_CROPS_CONFIG = farmCropsRaw as FarmCropsConfig;
 
 export interface InvasionMonsterTarget {
   id: string;
@@ -293,7 +321,7 @@ const ADJACENCY_RULES: AdjacencyRule[] = [
 ];
 
 /** 建筑配置表（12种，对应设计文档13-建筑系统设计.md） */
-const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
+const BUILDING_CONFIGS: Record<BuildingType | 'repair_station', BuildingConfig> = {
   miner: {
     name: '矿机',
     cost: { iron_ore: 15, copper_ore: 10 },
@@ -307,7 +335,7 @@ const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
     cost: { wood_crystal: 10, spirit_liquid: 5 },
     desc: '自动种植和收获灵草',
     maxHp: 300,
-    productionPerMin: { herb: 2, spirit_liquid: 1 },
+    productionPerMin: {},
     consumePerMin: {},
   },
   smelter: {
@@ -374,6 +402,14 @@ const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
     productionPerMin: {},
     consumePerMin: {},
   },
+  repair_station: {
+    name: '维修站',
+    cost: { iron_ore: 20, copper_ore: 10, wood_crystal: 8 },
+    desc: '自动修复范围内受损建筑',
+    maxHp: 400,
+    productionPerMin: {},
+    consumePerMin: {},
+  },
   teleport_pad: {
     name: '传送阵',
     cost: { chaos_stone: 3, star_dust: 50 },
@@ -401,7 +437,7 @@ const BUILDING_CONFIGS: Record<BuildingType, BuildingConfig> = {
 };
 
 /** 暂存基础容量：30分钟产出量（每种资源独立计算） */
-const BUILDING_ALLOWED_TILE_TYPES: Record<BuildingType, TileType[]> = {
+const BUILDING_ALLOWED_TILE_TYPES: Record<BuildingType | 'repair_station', TileType[]> = {
   miner: ['mine'],
   farm_building: ['farm'],
   smelter: ['empty'],
@@ -412,6 +448,7 @@ const BUILDING_ALLOWED_TILE_TYPES: Record<BuildingType, TileType[]> = {
   forging_station: ['empty'],
   research_bench: ['empty'],
   defense_tower: ['empty'],
+  repair_station: ['empty'],
   teleport_pad: ['empty'],
   warehouse: ['empty'],
   watchtower: ['empty'],
@@ -419,7 +456,8 @@ const BUILDING_ALLOWED_TILE_TYPES: Record<BuildingType, TileType[]> = {
 
 const BASE_STORAGE_MINUTES = 30;
 const MINE_COLLECT_COOLDOWN_MS = 30 * 1000;
-const FARM_COLLECT_COOLDOWN_MS = 15 * 1000;
+const FARM_COLLECT_COOLDOWN_MS = 30 * 1000;
+const FARM_DEFAULT_WILD_HARVESTS = 2;
 const MINER_FALLBACK_PRODUCTION_PER_MIN = 90;
 const MINER_PRODUCTION_PER_MIN: Record<string, number> = {
   iron_ore: 180,
@@ -585,6 +623,7 @@ export class MapSystem implements GameSystem {
 
   /** 上次天气持续损伤结算时间 */
   private lastWeatherDamageAt = Date.now();
+  private lastAutoRepairAt = Date.now();
 
   /** 已解锁传送点 */
   private unlockedTeleports: Record<string, Set<string>> = {};
@@ -764,7 +803,7 @@ export class MapSystem implements GameSystem {
     return Math.max(0.1, 1 + Math.max(0, this.getTechBonus('exploreSpeed')));
   }
 
-  private getEffectiveBuildingMaxHp(buildingType: BuildingType): number {
+  private getEffectiveBuildingMaxHp(buildingType: BuildingType | 'repair_station'): number {
     const config = BUILDING_CONFIGS[buildingType];
     const hpBonus = Math.max(0, this.getTechBonus('buildingHp'));
     return Math.max(1, Math.floor(config.maxHp * (1 + hpBonus)));
@@ -852,8 +891,31 @@ export class MapSystem implements GameSystem {
       return { [itemId]: this.getMinerProductionPerMin(itemId) };
     }
 
+    if (building.type === 'farm_building') {
+      return this.getFarmProductionPerMin(building);
+    }
+
     const config = BUILDING_CONFIGS[building.type];
     return config ? { ...config.productionPerMin } : {};
+  }
+
+  getFarmCropConfigs(): Record<string, FarmCropConfig> {
+    return FARM_CROPS_CONFIG.crops;
+  }
+
+  getFarmProductionPerMin(building: Building): Record<string, number> {
+    if (building.type !== 'farm_building' || !building.cropId) return {};
+    const crop = FARM_CROPS_CONFIG.crops[building.cropId];
+    if (!crop) return {};
+
+    const nutrition = Math.max(0, Math.min(100, building.nutrition ?? 100));
+    const nutritionMultiplier = 0.3 + (nutrition / 100) * 0.7;
+    const result: Record<string, number> = {};
+    const output = crop.outputPerMin ?? crop.output ?? {};
+    for (const [itemId, amount] of Object.entries(output)) {
+      result[itemId] = Math.floor(amount * nutritionMultiplier);
+    }
+    return result;
   }
 
   private getMinerProductionPerMin(itemId: string): number {
@@ -956,6 +1018,13 @@ export class MapSystem implements GameSystem {
       const elapsedMinutes = Math.floor(prodElapsed);
       this.processAutoProduction(elapsedMinutes);
       this.lastAutoProductionAt += elapsedMinutes * 60000;
+    }
+
+    const repairElapsed = (now - this.lastAutoRepairAt) / 60000;
+    if (repairElapsed >= 1) {
+      const elapsedMinutes = Math.floor(repairElapsed);
+      this.processAutoRepair(elapsedMinutes);
+      this.lastAutoRepairAt += elapsedMinutes * 60000;
     }
 
     // 天气持续损伤结算（每10秒）
@@ -1100,9 +1169,11 @@ export class MapSystem implements GameSystem {
               tile.maxResourceAmount = res.amount;
             } else if (type === 'farm') {
               const res = rollResource(farmResources, rng);
-              tile.resourceId = res.id;
-              tile.resourceAmount = res.amount;
-              tile.maxResourceAmount = res.amount;
+              tile.wildResourceId = res.id;
+              tile.wildHarvestsRemaining = FARM_DEFAULT_WILD_HARVESTS;
+              tile.resourceId = undefined;
+              tile.resourceAmount = undefined;
+              tile.maxResourceAmount = undefined;
             } else if (type === 'nest') {
               tile.resourceId = 'monster_drop';
               tile.resourceAmount = 10 + rng.nextInt(0, 15);
@@ -1320,22 +1391,42 @@ export class MapSystem implements GameSystem {
       }
 
       case 'farm': {
-        const amount = tile.resourceAmount ?? 30;
-        tile.resourceAmount = Math.max(0, (tile.resourceAmount ?? 0) - amount);
+        const wildItemId = tile.wildResourceId;
+        const wildRemaining = tile.wildHarvestsRemaining ?? 0;
+        if (!wildItemId || wildRemaining <= 0) {
+          return { success: false, message: '野生资源已采尽，请建造灵田设施后选择作物' };
+        }
+
+        const farmResources = PLANET_FARM_RESOURCES[planetId] ?? PLANET_FARM_RESOURCES['origin']!;
+        const resourceConfig = farmResources.find(resource => resource.id === wildItemId);
+        const wildAmount = resourceConfig?.min ?? 8;
+        tile.wildHarvestsRemaining = Math.max(0, wildRemaining - 1);
         tile.cooldownEndsAt = Date.now() + FARM_COLLECT_COOLDOWN_MS;
 
-        const itemId = tile.resourceId ?? 'herb';
-        this.addToInventory(itemId, amount);
-        const rareBonus = this.rollRareResourceBonus(planetId, x, y, itemId, amount, 'farm');
-        if (rareBonus > 0) {
-          this.addToInventory(itemId, rareBonus);
+        this.addToInventory(wildItemId, wildAmount);
+        const wildRareBonus = this.rollRareResourceBonus(planetId, x, y, wildItemId, wildAmount, 'farm');
+        if (wildRareBonus > 0) this.addToInventory(wildItemId, wildRareBonus);
+
+        const rewards: Record<string, number> = { [wildItemId]: wildAmount + wildRareBonus };
+        const seedDrop = FARM_CROPS_CONFIG.wildSeedDrops[wildItemId];
+        if (seedDrop && seedDrop.chance > 0) {
+          const seedAmount = seedDrop.amount ?? 1;
+          this.addToInventory(seedDrop.seedId, seedAmount);
+          rewards[seedDrop.seedId] = (rewards[seedDrop.seedId] ?? 0) + seedAmount;
+          this.events.emit('map:seedDropped', { planetId, x, y, resourceId: wildItemId, seedId: seedDrop.seedId, amount: seedAmount });
         }
 
         this.version++;
-        this.events.emit('map:collected', { planetId, x, y, type: 'farm', itemId, amount: amount + rareBonus });
+        this.events.emit('map:collected', { planetId, x, y, type: 'farm', itemId: wildItemId, amount: wildAmount + wildRareBonus, rewards });
+        /*
+        return { success: true, message: `采集 ${wildAmount + wildRareBonus} 个${getItemName(wildItemId)}`, rewards };
 
         const bonusText = rareBonus > 0 ? `，稀有勘探额外 +${rareBonus}` : '';
         return { success: true, message: `采集 ${amount + rareBonus} 个${getItemName(itemId)}${bonusText}`, rewards: { [itemId]: amount + rareBonus } };
+      }
+
+        */
+        return { success: true, message: `采集 ${wildAmount + wildRareBonus} 个${getItemName(wildItemId)}`, rewards };
       }
 
       case 'nest': {
@@ -1388,6 +1479,62 @@ export class MapSystem implements GameSystem {
   /**
    * 传送到已解锁的传送点
    */
+  setFarmCrop(planetId: PlanetId, x: number, y: number, cropId: string): {
+    success: boolean;
+    message: string;
+  } {
+    const building = this.getBuilding(planetId, x, y);
+    if (!building || building.type !== 'farm_building') {
+      return { success: false, message: '该位置没有灵田设施' };
+    }
+
+    const crop = FARM_CROPS_CONFIG.crops[cropId];
+    if (!crop) return { success: false, message: '作物配置不存在' };
+
+    const seedItem = this.state.inventory.items[crop.seedId];
+    if (!seedItem || seedItem.quantity < 1) {
+      return { success: false, message: `missing seed: ${crop.seedId}` };
+    }
+
+    seedItem.quantity -= 1;
+    building.cropId = cropId;
+    building.nutrition = Math.max(0, Math.min(100, building.nutrition ?? 100));
+    building.productionProgress = {};
+    building.paused = false;
+    building.pauseReason = undefined;
+
+    this.version++;
+    this.events.emit('map:farmCropSet', { planetId, x, y, cropId, seedId: crop.seedId });
+    return { success: true, message: `已种植 ${crop.name}` };
+  }
+
+  applyFertilizer(planetId: PlanetId, x: number, y: number, fertilizerId: string): {
+    success: boolean;
+    message: string;
+  } {
+    const building = this.getBuilding(planetId, x, y);
+    if (!building || building.type !== 'farm_building') {
+      return { success: false, message: '该位置没有灵田设施' };
+    }
+
+    const fertilizer = FARM_CROPS_CONFIG.fertilizers[fertilizerId];
+    if (!fertilizer) return { success: false, message: '肥料配置不存在' };
+
+    const item = this.state.inventory.items[fertilizerId];
+    if (!item || item.quantity < 1) {
+      return { success: false, message: `缺少肥料: ${fertilizerId}` };
+    }
+
+    item.quantity -= 1;
+    building.nutrition = Math.min(100, (building.nutrition ?? 100) + fertilizer.nutritionRestore);
+    building.paused = false;
+    building.pauseReason = undefined;
+
+    this.version++;
+    this.events.emit('map:fertilizerApplied', { planetId, x, y, fertilizerId, nutrition: building.nutrition });
+    return { success: true, message: '施肥完成' };
+  }
+
   teleport(planetId: PlanetId, targetX: number, targetY: number): {
     success: boolean;
     message: string;
@@ -1412,7 +1559,7 @@ export class MapSystem implements GameSystem {
   /**
    * 在空格上建造设施
    */
-  buildStructure(planetId: PlanetId, x: number, y: number, buildingType: BuildingType): {
+  buildStructure(planetId: PlanetId, x: number, y: number, buildingType: BuildingType | 'repair_station'): {
     success: boolean;
     message: string;
   } {
@@ -1465,9 +1612,18 @@ export class MapSystem implements GameSystem {
     }
 
     // 保存原始格子信息（拆除时恢复用）
+    const overwroteWildFarm = buildingType === 'farm_building'
+      && tile.type === 'farm'
+      && (tile.wildHarvestsRemaining ?? 0) > 0;
+
     tile.originalType = tile.type;
     tile.originalResourceId = tile.resourceId;
     tile.originalResourceAmount = tile.resourceAmount;
+
+    if (buildingType === 'farm_building') {
+      tile.wildResourceId = undefined;
+      tile.wildHarvestsRemaining = 0;
+    }
 
     // 建造
     tile.buildingId = buildingType;
@@ -1493,6 +1649,7 @@ export class MapSystem implements GameSystem {
       paused: false,
       autoCollect: false,
       constructionEndsAt,
+      ...(buildingType === 'farm_building' ? { nutrition: 100 } : {}),
     };
 
     this.totalBuildsCompleted++;
@@ -1501,6 +1658,9 @@ export class MapSystem implements GameSystem {
     this.events.emit('map:built', { planetId, x, y, buildingId: buildingType, instant: isInstant });
 
     if (isInstant) {
+      if (overwroteWildFarm) {
+        return { success: true, message: `${config.name} built (wild resource overwritten)` };
+      }
       return { success: true, message: `建造${config.name}成功` };
     } else {
       const remainingSec = Math.ceil(buildDurationMs / 1000);
@@ -1807,6 +1967,63 @@ export class MapSystem implements GameSystem {
    * - 暂存满时建筑暂停（避免浪费原料）
    * - 原料不足以支撑完整周期时，按可用量部分生产
    */
+  processAutoRepair(minutes: number): void {
+    const stations = Object.values(this.buildings)
+      .filter(building => building.type === 'repair_station' && building.hp > 0);
+
+    for (const station of stations) {
+      const range = station.level >= 3 ? 4 : station.level === 2 ? 3 : 2;
+      const rate = station.level >= 3 ? 0.20 : station.level === 2 ? 0.15 : 0.10;
+      const target = Object.values(this.buildings)
+        .filter(building => building.planetId === station.planetId)
+        .filter(building => building.id !== station.id && building.hp > 0 && building.hp < building.maxHp)
+        .filter(building => Math.abs(building.x - station.x) + Math.abs(building.y - station.y) <= range)
+        .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+
+      if (!target) {
+        station.paused = false;
+        station.pauseReason = undefined;
+        continue;
+      }
+
+      const targetConfig = BUILDING_CONFIGS[target.type];
+      if (!targetConfig) continue;
+
+      const repairAmount = Math.min(target.maxHp - target.hp, target.maxHp * rate * minutes);
+      if (repairAmount <= 0) continue;
+
+      const costScale = repairAmount / target.maxHp * 0.3;
+      const costs: Record<string, number> = {};
+      for (const [itemId, cost] of Object.entries(targetConfig.cost)) {
+        costs[itemId] = Math.max(1, Math.ceil(cost * costScale));
+      }
+
+      const missing = Object.entries(costs)
+        .find(([itemId, needed]) => (this.state.inventory.items[itemId]?.quantity ?? 0) < needed);
+      if (missing) {
+        station.paused = true;
+        station.pauseReason = `missing ${missing[0]} x${missing[1]}`;
+        continue;
+      }
+
+      for (const [itemId, needed] of Object.entries(costs)) {
+        this.state.inventory.items[itemId]!.quantity -= needed;
+      }
+
+      target.hp = Math.min(target.maxHp, target.hp + Math.floor(repairAmount));
+      station.paused = false;
+      station.pauseReason = undefined;
+      this.events.emit('map:autoRepaired', {
+        planetId: station.planetId,
+        stationId: station.id,
+        targetId: target.id,
+        repaired: Math.floor(repairAmount),
+        costs,
+      });
+      this.version++;
+    }
+  }
+
   private processAutoProduction(minutes: number): void {
     for (const [, building] of Object.entries(this.buildings)) {
       if (building.hp <= 0) continue; // 损坏建筑不生产
@@ -1849,6 +2066,7 @@ export class MapSystem implements GameSystem {
       const techMultiplier = this.getProductionTechMultiplier();
 
       // 产出
+      let producedAny = false;
       for (const [itemId, perMin] of Object.entries(productionConfig.productionPerMin)) {
         const currentStored = building.storedResources[itemId] ?? 0;
         const remainingCap = this.getResourceStorageCap(building, itemId) - currentStored;
@@ -1864,6 +2082,7 @@ export class MapSystem implements GameSystem {
         building.productionProgress = progress;
 
         if (produced > 0) {
+          producedAny = true;
           if (building.type === 'miner' && minerTile) {
             minerTile.resourceAmount = Math.max(0, (minerTile.resourceAmount ?? 0) - produced);
           }
@@ -1874,6 +2093,13 @@ export class MapSystem implements GameSystem {
             // 暂存在建筑内
             building.storedResources[itemId] = currentStored + produced;
           }
+        }
+      }
+
+      if (building.type === 'farm_building' && producedAny && building.cropId) {
+        const crop = FARM_CROPS_CONFIG.crops[building.cropId];
+        if (crop) {
+          building.nutrition = Math.max(0, (building.nutrition ?? 100) - crop.nutritionCostPerMin * effectiveMinutes);
         }
       }
 
@@ -2346,14 +2572,14 @@ export class MapSystem implements GameSystem {
   /**
    * 获取建筑配置信息
    */
-  getBuildingConfig(buildingType: BuildingType): BuildingConfig | null {
+  getBuildingConfig(buildingType: BuildingType | 'repair_station'): BuildingConfig | null {
     return BUILDING_CONFIGS[buildingType] ?? null;
   }
 
   /**
    * 获取所有建筑配置（UI用）
    */
-  getAllBuildingConfigs(): Record<BuildingType, BuildingConfig> {
+  getAllBuildingConfigs(): Record<BuildingType | 'repair_station', BuildingConfig> {
     return BUILDING_CONFIGS;
   }
 
@@ -3215,6 +3441,7 @@ export class MapSystem implements GameSystem {
     this.state._actionPoints = this.actionPoints;
     this.state._lastAutoProductionAt = this.lastAutoProductionAt;
     this.state._lastWeatherDamageAt = this.lastWeatherDamageAt;
+    this.state._lastAutoRepairAt = this.lastAutoRepairAt;
     this.state._totalBuildsCompleted = this.totalBuildsCompleted;
     // 序列化隐藏区域、宝箱、远古遗迹（非JSON-safe数据需要在afterLoad重新构造）
     this.state._hiddenAreas = JSON.parse(JSON.stringify(this.hiddenAreas)) as Record<string, unknown[]>;
@@ -3267,6 +3494,11 @@ export class MapSystem implements GameSystem {
     const savedWeatherAt = this.state._lastWeatherDamageAt;
     if (savedWeatherAt !== undefined) {
       this.lastWeatherDamageAt = savedWeatherAt;
+    }
+
+    const savedRepairAt = this.state._lastAutoRepairAt;
+    if (savedRepairAt !== undefined) {
+      this.lastAutoRepairAt = savedRepairAt;
     }
 
     // 恢复建造总数
@@ -3322,6 +3554,14 @@ export class MapSystem implements GameSystem {
 
           this.migrateMineReserveScale(tile);
 
+          if (tile.type === 'farm' && !tile.buildingId && !tile.wildResourceId && tile.resourceId) {
+            tile.wildResourceId = tile.resourceId;
+            tile.wildHarvestsRemaining = FARM_DEFAULT_WILD_HARVESTS;
+            tile.resourceId = undefined;
+            tile.resourceAmount = undefined;
+            tile.maxResourceAmount = undefined;
+          }
+
           if (tile.buildingId && !this.buildings[`${planetId}:${tile.x}:${tile.y}`]) {
             const bType = tile.buildingId as BuildingType;
             const cfg = BUILDING_CONFIGS[bType];
@@ -3338,6 +3578,7 @@ export class MapSystem implements GameSystem {
               lastProducedAt: Date.now(),
               paused: false,
               autoCollect: false,
+              ...(bType === 'farm_building' ? { nutrition: 100 } : {}),
             };
           }
         }
@@ -3349,11 +3590,15 @@ export class MapSystem implements GameSystem {
       if (building.paused === undefined) building.paused = false;
       if (building.autoCollect === undefined) building.autoCollect = false;
       if (!building.productionProgress) building.productionProgress = {};
+      if (building.type === 'farm_building' && building.nutrition === undefined) building.nutrition = 100;
     }
 
     // 如果没有恢复到生产时间，使用当前时间
     if (savedProdAt === undefined) {
       this.lastAutoProductionAt = Date.now();
+    }
+    if (savedRepairAt === undefined) {
+      this.lastAutoRepairAt = Date.now();
     }
     this.syncResearchStationState();
     this.version++;
@@ -3365,6 +3610,7 @@ export class MapSystem implements GameSystem {
     this.unlockedTeleports = {};
     this.actionPoints = ACTION_POINTS_CONFIG.maxPoints;
     this.lastAutoProductionAt = Date.now();
+    this.lastAutoRepairAt = Date.now();
     this.syncResearchStationState();
     this.version++;
   }

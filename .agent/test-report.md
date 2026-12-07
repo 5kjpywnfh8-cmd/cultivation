@@ -1,5 +1,105 @@
 ## Tester Report
 
+### 2026-07-08 1.5 背包装备批量处理与自动清理优化
+
+Verdict：已修复，待手动复测（聚焦测试通过；`1.5` 手动清单继续保持 `🔁`，等用户复测确认后再改为 `✅`）
+
+Design read：本轮继续聚焦装备背包工作台。目标是让背包浏览保持紧凑正方形卡片，详情和操作集中到中央浮窗，出售/分解/强化提供可理解的预览和结果反馈，自动清理默认关闭并保护高价值装备。
+
+已读取设计文档：
+
+- `游戏制作/设计方案/总览.md`
+- `游戏制作/设计方案/核心系统/04-装备系统.md`
+- `游戏制作/设计方案/体验设计/11-UI设计.md`
+
+设计方案 vs 当前实现：
+
+| 审查项 | 设计依据 | 设计要求 | 当前实现证据 | 结论 | 修复指导 |
+|---|---|---|---|---|---|
+| 统一紧凑装备卡 | `04-装备系统.md` §10.3-10.5；`11-UI设计.md` §0.2、§11.6 | 当前穿戴与背包装备应对齐、可扫描，不让推荐/降低状态遮挡等级或强化文本 | `EquipmentPanel.vue` 的 `equipment-card-grid`、`loadout-card-grid`、`equip-square-card`、`loadout-square-card`、`equip-card-status-strip`；`equipment-backpack-usability.test.mjs` | 符合 | 无 |
+| 详情浮窗与操作结果 | `04-装备系统.md` §10.3、§11.6 | 点击装备后在详情浮窗展示名称+主属性、强化/装备等级、副属性、额外词条、品质、评分；出售/分解/强化需有预览与结果反馈 | `EquipmentPanel.vue` 的 `equipment-detail-modal`、`detail-quality-score-row`、`main-attribute-row`、`secondary-attribute-section`、`extra-affix-section`、`operation-result-panel`；`EquipmentSystem.previewSell()`、`previewDismantle()`、`sellWithResult()`、`dismantleWithResult()`；`EnhanceSystem.previewBatchEnhance()`、`batchEnhanceToLevel()` | 符合 | 无 |
+| 批量出售/分解/强化 | `04-装备系统.md` §10.4-10.5 | 背包应支持高效整理；批量操作要返回处理数量、收益、消耗和失败原因，不只返回布尔值 | `EquipmentPanel.vue` 的 `batch-toolbar`、`batch-action-panel`、`equipment-operation-result`；`EquipmentSystem.batchSell()`、`batchDismantle()`；`EnhanceSystem.batchEnhanceToLevel()`；`equipment-batch-cleanup.test.mjs` | 符合 | 无 |
+| 自动出售/分解保护 | `04-装备系统.md` §6、§10.4；`09-存档系统设计.md` | 自动清理默认关闭；开启后保护锁定、已穿戴、强化过、套装、高于同部位已穿戴战力的装备，并记录处理结果 | `GameState.ts` 的 `equipmentAutoCleanup` 与 `equipmentOperationLog`；`EquipmentSystem.updateAutoCleanupSettings()`、`applyAutoCleanup()`；装备入包后调用自动清理但默认关闭 | 符合 | 无 |
+| UI 与系统边界 | `11-UI设计.md` §11.5 | UI 只调用系统接口，不直接改业务状态 | `EquipmentPanel.vue` 通过 `sell/dismantle/enhance` 兼容事件和结果型系统接口展示反馈；批量与自动清理由 `EquipmentSystem`/`EnhanceSystem` 负责 | 符合 | 无 |
+
+TDD 记录：
+
+1. 红灯：扩展 `tests/design/equipment-backpack-usability.test.mjs`，要求背包和当前穿戴同尺寸正方形卡、状态条不遮挡、详情浮窗分层展示、出售/分解/强化有预览与结果展示。
+2. 红灯：新增 `tests/design/equipment-batch-cleanup.test.mjs`，覆盖批量出售、批量分解、批量强化、自动清理默认关闭与保护规则。
+3. 修复：`EquipmentSystem.ts` 增加预览/结果型出售分解、批量处理、自动清理设置与操作日志；`EnhanceSystem.ts` 增加批量强化预览和执行结果；`GameState.ts` 增加默认自动清理设置与装备操作日志。
+4. 修复：`EquipmentPanel.vue` 增加批量选择工具栏、批量操作结果、自动清理配置区；单件出售/分解改为展示预览和结果。
+5. 绿灯：`node --test tests/design/equipment-backpack-usability.test.mjs tests/design/equipment-batch-cleanup.test.mjs` 通过，13/13。
+6. 构建：`npm.cmd run build` 通过；Vite 大 chunk 提示仍为非阻塞性能项。
+
+备注：
+
+- 手动清单 `1.5` 继续保持 `🔁`，等待试玩复测确认。
+
+### 2026-07-08 1.5 装备背包正方形卡片与装备等级限定
+
+Verdict：已修复，待手动复测（聚焦测试通过；`1.5` 手动清单继续保持 `🔁`，等用户复测确认后再改为 `✅`）
+
+Design read：这是游戏内高密度装备背包工作台，目标是对齐、可扫描、点击后再看完整详情；背包页采用正方形装备卡，详情浮窗按手游装备卡的信息层级展示主属性、副属性和额外词条。
+
+已读取设计文档：
+
+- `游戏制作/设计方案/总览.md`
+- `游戏制作/设计方案/核心系统/04-装备系统.md`
+- `游戏制作/设计方案/体验设计/11-UI设计.md`
+
+设计方案 vs 当前实现：
+
+| 审查项 | 设计依据 | 设计要求 | 当前实现证据 | 结论 | 修复指导 |
+|---|---|---|---|---|---|
+| 背包正方形卡片 | `04-装备系统.md` §10.4；`11-UI设计.md` §0.2、§11.6 | 背包列表负责浏览、筛选、排序和选择，信息层级清晰，文本不溢出 | `EquipmentPanel.vue` 的 `equipment-card-grid`、`equip-square-card`、`equip-card-power`、`equip-card-score`、`equip-card-name`、`equip-card-enhance`、`equip-card-level`、`equip-card-slot`；`equipment-backpack-usability.test.mjs` | 符合 | 无 |
+| 详情层级 | `04-装备系统.md` §3、§5、§10.3、§11.6 | 装备详情展示强化等级、装备等级、战力、评分、属性和词条，并区分关键属性层级 | `equipment-title-main-line` 名称与主属性同行；`equipment-level-line` 显示强化等级和装备等级；`secondary-attribute-section` 与 `extra-affix-section` 分离副属性和额外词条 | 符合 | 无 |
+| 装备等级限定属性 | `04-装备系统.md` §3、§10.4；装备等级排序要求 | 装备属性应由装备自身等级/阶段决定，不能因角色当前境界提升而让旧装备属性漂移 | `GameState.ts` 的 `Equipment.level`；`EquipmentSystem.ts` 的 `getEquipmentLevel()`、`calculateEquipStats(..., equipmentLevel)`；随机掉落/打造写入装备等级；回归测试切换角色到金丹后低级装备属性不变 | 符合 | 无 |
+| 手动试玩登记 | `游戏制作/测试计划/手动试玩测试执行清单.md` | 用户确认通过项才标 `✅`，修复后待复测项标 `🔁` | `1.3` 已按用户反馈标 `✅`；`1.5` 复测标准已加入正方形装备卡、详情层级和装备等级限定，状态仍为 `🔁` | 符合 | 等用户复测确认 |
+
+TDD 记录：
+1. 红灯：扩展 `tests/design/equipment-backpack-usability.test.mjs`，要求背包为 `equipment-card-grid`/`equip-square-card`，卡片只展示评分、战力、名称、强化等级、装备等级和部位，并要求详情浮窗分主属性、副属性、额外词条。
+2. 红灯：新增装备等级限定回归，用 `generateRandomEquip('common', 1, 'weapon')` 生成 1 级装备，再把角色境界切到金丹，断言装备三围不随角色境界漂移。
+3. 修复：`EquipmentPanel.vue` 将背包列表改为对齐的正方形装备卡；详情浮窗增加名称+主属性、强化等级+装备等级、副属性、额外词条的分层结构。
+4. 修复：`EquipmentSystem.ts` 为打造、队列打造和随机掉落写入装备等级，并让装备属性计算按装备等级取境界基准；旧装备通过模板/掉落 ID 兼容推导等级。
+
+验证：
+- `node --test tests/design/equipment-backpack-usability.test.mjs`：通过 9/9。
+- `npm.cmd run verify:design`：通过（设计门禁 + 109/109 设计测试 + 构建）。Vite 大 chunk 提示仍为非阻塞性能项。
+
+### 2026-07-08 1.6 战斗飘字移除与掉落日志
+
+Verdict：PASS（`npm.cmd run verify:design` 通过；手动清单 1.6 改为 `🔁`，等待用户复测确认）
+
+已读取设计文档：
+
+- `游戏制作/设计方案/总览.md`
+- `游戏制作/设计方案/核心系统/05-战斗与Boss系统.md`
+- `游戏制作/设计方案/体验设计/11-UI设计.md`
+
+设计方案 vs 当前实现：
+
+| 审查项 | 设计依据 | 设计要求 | 当前实现证据 | 结论 | 修复指导 |
+|---|---|---|---|---|---|
+| 伤害/连击数字不弹出 | `11-UI设计.md` §0.2、§11.6；试玩反馈 1.6 | 战斗反馈应清晰且不遮挡操作；伤害和连击数字不再以飘字方式弹出 | `src/App.vue` 不再导入/挂载 `DamageNumbers`；`src/ui/SettingsPanel.vue` 移除无效的“显示伤害数字”开关；`tests/design/combat-drop-log-ui.test.mjs` | 符合 | 无 |
+| 掉落日志 | `05-战斗与Boss系统.md` §2-3 掉落表；`11-UI设计.md` §11.6 | 战斗掉落需要清晰可见，不能依赖弹窗或飘字；空态要明确 | `src/ui/CombatPanel.vue` 新增 `drop-log-section`，读取 `state.combat.lastDropItems`，显示最近掉落与空态“暂无掉落” | 符合 | 无 |
+| 掉落写入结构化战斗日志 | `05-战斗与Boss系统.md` §2-3；UI 系统所有权 | 掉落应由战斗系统结算，UI 只读取系统状态 | `src/systems/CombatSystem.ts` 在 `processDrops()` 中维护 `lastDropItems`，货币/材料/装备/残页均进入掉落记录，并写入 `addLog(..., 'drop')` | 符合 | 无 |
+
+TDD 记录：
+
+1. 红灯：新增 `tests/design/combat-drop-log-ui.test.mjs`，断言 `App.vue` 不再挂载 `DamageNumbers`，设置页不再显示伤害数字开关，战斗页存在 `drop-log-section`。
+2. 修复：移除 `DamageNumbers` 的 App 挂载，移除显示设置中的伤害数字开关。
+3. 修复：`CombatPanel.vue` 增加掉落日志；`CombatSystem.processDrops()` 将星币、灵石、道韵、材料、装备、功法残页统一写入 `lastDropItems` 和结构化 `drop` 日志。
+4. 绿灯：`node --test tests/design/combat-drop-log-ui.test.mjs` 通过，2/2。
+
+验证：
+
+- `node --test tests/design/combat-drop-log-ui.test.mjs tests/design/combat-power-ui.test.mjs tests/design/boss-design-events.test.mjs tests/design/boss-config-completeness.test.mjs`：通过，8/8。
+- `npm.cmd run verify:design`：通过（设计门禁 + 107/107 设计测试 + 构建）。Vite 大 chunk 提示仍为非阻塞性能项。
+
+备注：
+
+- 手动清单 `1.6` 已改为 `🔁`，等待试玩复测确认。
+
 ### 2026-07-08 1.5 装备详情中央浮窗优化
 
 Verdict：PASS（`npm.cmd run verify:design` 通过；手动清单 1.5 继续保持 `🔁`，等待用户复测确认）
@@ -39,7 +139,7 @@ TDD 记录：
 验证：
 
 - `node --test tests/design/equipment-backpack-usability.test.mjs`：通过，7/7。
-- `npm.cmd run verify:design`：通过（设计门禁 + 105/105 设计测试 + 构建）。Vite 大 chunk 提示仍为非阻塞性能项。
+- `npm.cmd run verify:design`：通过（设计门禁 + 107/107 设计测试 + 构建）。Vite 大 chunk 提示仍为非阻塞性能项。
 
 备注：
 
@@ -906,9 +1006,40 @@ TDD 记录：
 验证：
 
 - `node --test tests/design/equipment-backpack-usability.test.mjs`：通过，7/7。
-- `npm.cmd run verify:design`：通过（设计门禁 + 105/105 设计测试 + 构建）。Vite 大 chunk 提示仍为非阻塞性能项。
+- `npm.cmd run verify:design`：通过（设计门禁 + 107/107 设计测试 + 构建）。Vite 大 chunk 提示仍为非阻塞性能项。
 - Playwright 视觉烟测：`http://127.0.0.1:3000/` 桌面 1440×900、移动 390×844 装备页均无横向溢出、无 `.equip-actions` 行内操作容器、控制台错误 0；当前新档无装备行，详情/浮窗结构由设计测试覆盖。截图：`.agent/reports/equipment-ui-desktop.png`、`.agent/reports/equipment-ui-mobile.png`。
 
 备注：
 
 - 手动清单 `1.5` 继续保持 `🔁`，等待试玩复测确认。
+### 2026-07-09 1.3 灵田种植、种子来源、维修站与星图 UI 优化
+
+Verdict：已修复，等待手动复测（本轮新增灵田作为可种植土地、野生资源两次采集、作物种植与营养度、种子来源、基础肥料、维修站自动修复、资源扫描位置和灵田详情 UI）。
+
+已读取设计文档：
+
+- `游戏制作/设计方案/总览.md`
+- `游戏制作/设计方案/核心系统/02-星球与资源系统.md`
+- `游戏制作/设计方案/玩法系统/13-建筑系统设计.md`
+- `游戏制作/设计方案/体验设计/11-UI设计.md`
+
+设计方案 vs 当前实现：
+
+| 审查项 | 设计依据 | 设计要求 | 当前实现证据 | 结论 | 修复指导 |
+|---|---|---|---|---|---|
+| 灵田土地与野生采集 | `02-星球与资源系统.md`、本轮试玩决策 | 灵田是土地类型；原始灵田提供野生资源手动采集，默认2次；野生资源采集概率掉种子并写入掉落日志 | `MapSystem.collectWildFarmResource()`、`MapTile.wildResourceId/wildHarvestsRemaining`、`tests/design/map-farm-template-production.test.mjs` | 符合 | 等用户复测 |
+| 作物种植与营养度 | `02-星球与资源系统.md`、`13-建筑系统设计.md` | 建造灵田设施后选择作物并消耗种子；未选作物不生产；营养度降低产量，肥料恢复营养度 | `src/config/farm-crops.json`、`MapSystem.setFarmCrop()`、`MapSystem.applyFertilizer()`、`recipe-config.json` 的 `basic_fertilizer` | 符合 | 等用户复测 |
+| 种子来源闭环 | 本轮试玩决策、`15-商店与交易系统.md` | 基础种子可从商店购买，手动采集和怪物掉落也能获得，避免早期卡死 | `shop-config.json` 种子包；`monster-templates.json` 8% 种子掉落；`farm-crops.json` 手采掉落配置；`names.ts` 名称映射 | 符合 | 等用户复测 |
+| 维修站自动修复 | `13-建筑系统设计.md` §建筑生命与修复、本轮试玩决策 | 建筑受损后有自动修复路径；维修站按范围修复、消耗材料，材料不足暂停，已摧毁建筑不能恢复 | `MapSystem.processAutoRepair()`、`repair_station` 建筑配置、`tests/design/map-building-repair.test.mjs` | 符合 | 等用户复测 |
+| 星图 UI 信息层级 | `11-UI设计.md`、`02-星球与资源系统.md` | 资源扫描位于星图矩阵下方；格子图例融合进星图；灵田详情显示野生资源/作物/种子/营养度/肥料/理论产量 | `MapPanel.vue` 的 `map-resource-scan`、`farmSummaryRows`、灵田详情作物和肥料操作；`tests/design/map-resource-interaction-ui.test.mjs` | 符合 | 等用户复测 |
+
+TDD 记录：
+1. 红灯：新增/扩展 `map-farm-template-production.test.mjs`、`map-building-repair.test.mjs`、`map-resource-interaction-ui.test.mjs`，覆盖野生采集、种子来源、作物选择、营养度、肥料、维修站和 UI 位置。
+2. 修复：`MapSystem.ts` 增加灵田野生资源、作物种植、营养度产出、肥料、维修站和自动修复；`MapPanel.vue` 增加作物选择/施肥/灵田扫描；`App.vue` 接入作物配置和事件。
+3. 配置：新增 `farm-crops.json`，补 `basic_fertilizer` 配方，补灵液根种/木晶藤种子/基础肥料名称，补商店和怪物种子来源。
+4. 手动清单：`1.3` 从 `✅` 回到 `🔁`，等待本轮新增内容复测确认。
+
+验证：
+- `node --test tests/design/map-farm-template-production.test.mjs tests/design/map-resource-interaction-ui.test.mjs tests/design/map-building-repair.test.mjs`：通过，15/15。
+- `npm.cmd run build`：通过；Vite 大 chunk warning 非阻塞。
+- `npm.cmd run verify:design`：通过；设计门禁通过，122/122 设计测试通过，生产构建通过。

@@ -67,6 +67,32 @@ const PART_COEFFICIENTS: Record<EquipmentSlot, { attack: number; defense: number
 
 const EQUIPMENT_SLOTS: EquipmentSlot[] = ['weapon', 'helmet', 'armor', 'gauntlet', 'boot', 'talisman'];
 
+const EQUIPMENT_REALM_BASES: { minLevel: number; maxLevel: number; base: { attack: number; defense: number; hp: number } }[] = [
+  { minLevel: 1, maxLevel: 10, base: { attack: 15, defense: 8, hp: 50 } },
+  { minLevel: 11, maxLevel: 20, base: { attack: 120, defense: 60, hp: 400 } },
+  { minLevel: 21, maxLevel: 30, base: { attack: 800, defense: 400, hp: 3000 } },
+  { minLevel: 31, maxLevel: 40, base: { attack: 5000, defense: 2500, hp: 20000 } },
+  { minLevel: 41, maxLevel: 50, base: { attack: 35000, defense: 18000, hp: 150000 } },
+  { minLevel: 51, maxLevel: 60, base: { attack: 250000, defense: 120000, hp: 1000000 } },
+  { minLevel: 61, maxLevel: Number.MAX_SAFE_INTEGER, base: { attack: 2000000, defense: 1000000, hp: 8000000 } },
+];
+
+const REALM_MIN_LEVELS: Record<string, number> = {
+  '练气': 1,
+  '筑基': 11,
+  '金丹': 21,
+  '元婴': 31,
+  '化神': 41,
+  '渡劫': 51,
+  '无限': 61,
+};
+
+function getEquipmentRealmBase(level: number): { attack: number; defense: number; hp: number } {
+  const safeLevel = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1;
+  return EQUIPMENT_REALM_BASES.find(range => safeLevel >= range.minLevel && safeLevel <= range.maxLevel)?.base
+    ?? EQUIPMENT_REALM_BASES[0]!.base;
+}
+
 const QUALITY_RANK: Record<EquipmentQuality, number> = {
   common: 0,
   fine: 1,
@@ -113,6 +139,25 @@ export type CraftQualityMode =
 
 export interface CraftOptions {
   qualityMode?: CraftQualityMode;
+}
+
+export interface EquipmentOperationRewards {
+  starCoins: number;
+  items: Record<string, number>;
+}
+
+export interface EquipmentOperationFailure {
+  equipmentId: string;
+  reason: string;
+}
+
+export interface EquipmentOperationResult {
+  success: boolean;
+  equipmentIds: string[];
+  processedCount: number;
+  failed: EquipmentOperationFailure[];
+  rewards: EquipmentOperationRewards;
+  message: string;
 }
 
 const CATALYST_ID = 'catalyst';
@@ -164,6 +209,22 @@ export class EquipmentSystem implements GameSystem {
 
   update(_dt: number): void {}
 
+  private getEquipmentLevel(equipment: Equipment): number {
+    if (typeof equipment.level === 'number' && Number.isFinite(equipment.level)) {
+      return Math.max(1, Math.floor(equipment.level));
+    }
+
+    const dropLevel = equipment.templateId.match(/_(\d+)$/)?.[1];
+    if (dropLevel) return Math.max(1, Number.parseInt(dropLevel, 10));
+
+    const templateRealm = this.templates[equipment.templateId]?.realm;
+    if (templateRealm && REALM_MIN_LEVELS[templateRealm]) {
+      return REALM_MIN_LEVELS[templateRealm];
+    }
+
+    return 1;
+  }
+
   /**
    * 打造装备
    *
@@ -210,6 +271,7 @@ export class EquipmentSystem implements GameSystem {
       name: template.name,
       slot: template.slot,
       quality,
+      level: Math.max(1, Math.floor(this.state.realm.level)),
       qualityLevel: this.getInitialQualityLevel(quality),
       enhanceLevel: 0,
       affixes: [],
@@ -226,6 +288,7 @@ export class EquipmentSystem implements GameSystem {
 
     // 存入装备库
     this.state.allEquipment[equipment.id] = equipment;
+    this.applyAutoCleanup(equipment.id);
 
     // 更新统计
     this.state.stats_log.totalCraftCount += 1;
@@ -285,6 +348,7 @@ export class EquipmentSystem implements GameSystem {
       name: template.name,
       slot: template.slot,
       quality,
+      level: Math.max(1, Math.floor(this.state.realm.level)),
       qualityLevel: this.getInitialQualityLevel(quality),
       enhanceLevel: 0,
       affixes: [],
@@ -299,6 +363,7 @@ export class EquipmentSystem implements GameSystem {
     }
 
     this.state.allEquipment[equipment.id] = equipment;
+    this.applyAutoCleanup(equipment.id);
     this.state.stats_log.totalCraftCount += 1;
     this.state.stats_log.qualityEquipments[quality] =
       (this.state.stats_log.qualityEquipments[quality] ?? 0) + 1;
@@ -543,6 +608,7 @@ export class EquipmentSystem implements GameSystem {
       name: `${qualityName}${slotName}`,
       slot,
       quality: validQuality,
+      level: Math.max(1, Math.floor(level)),
       qualityLevel: this.getInitialQualityLevel(validQuality),
       enhanceLevel: 0,
       affixes: [],
@@ -559,6 +625,7 @@ export class EquipmentSystem implements GameSystem {
 
     // 存入装备库
     this.state.allEquipment[equipment.id] = equipment;
+    this.applyAutoCleanup(equipment.id);
 
     // 更新统计
     this.state.stats_log.qualityEquipments[validQuality] =
@@ -658,30 +725,181 @@ export class EquipmentSystem implements GameSystem {
     };
   }
 
+  previewDismantle(equipmentIds: string[]): EquipmentOperationResult {
+    return this.previewEquipmentOperation(equipmentIds, 'dismantle', true);
+  }
+
+  dismantleWithResult(equipmentId: string): EquipmentOperationResult {
+    return this.batchDismantle([equipmentId], false, 'dismantle');
+  }
+
+  batchDismantle(
+    equipmentIds: string[],
+    protectEquipped = true,
+    action: 'dismantle' | 'autoDismantle' | 'batchDismantle' = 'batchDismantle',
+  ): EquipmentOperationResult {
+    const preview = this.previewEquipmentOperation(equipmentIds, 'dismantle', protectEquipped);
+    const processedIds = preview.equipmentIds;
+
+    for (const [itemId, amount] of Object.entries(preview.rewards.items)) {
+      if (amount > 0) this.addToInventory(itemId, getItemName(itemId), amount);
+    }
+
+    for (const equipmentId of processedIds) {
+      this.removeEquipment(equipmentId);
+      this.events.emit('equipment:dismantled', { equipmentId });
+    }
+
+    if (processedIds.length > 0) {
+      this.recalculatePlayerStats();
+      this.recordOperation(action, processedIds, preview.rewards, preview.message);
+    }
+
+    return {
+      ...preview,
+      success: processedIds.length > 0,
+      message: processedIds.length > 0
+        ? `已分解 ${processedIds.length} 件装备`
+        : preview.message,
+    };
+  }
+
   /**
    * 分解装备
-   *
-   * 返还30%打造材料，强化过的装备额外返还50%强化石。
    */
   dismantle(equipmentId: string): boolean {
-    const equipment = this.state.allEquipment[equipmentId];
-    if (!equipment || equipment.locked) return false;
+    return this.dismantleWithResult(equipmentId).success;
+  }
 
-    const template = this.templates[equipment.templateId];
+  previewSell(equipmentIds: string[]): EquipmentOperationResult {
+    return this.previewEquipmentOperation(equipmentIds, 'sell', true);
+  }
 
-    // 返还材料（30%，向上取整）
-    if (template) {
-      for (const [matId, amount] of Object.entries(template.requiredMaterials)) {
-        const returnAmount = Math.ceil(amount * 0.3);
-        if (returnAmount > 0) {
-          this.addToInventory(matId, matId, returnAmount);
-        }
+  sellWithResult(equipmentId: string): EquipmentOperationResult {
+    return this.batchSell([equipmentId], false, 'sell');
+  }
+
+  batchSell(
+    equipmentIds: string[],
+    protectEquipped = true,
+    action: 'sell' | 'autoSell' | 'batchSell' = 'batchSell',
+  ): EquipmentOperationResult {
+    const preview = this.previewEquipmentOperation(equipmentIds, 'sell', protectEquipped);
+    const processedIds = preview.equipmentIds;
+
+    this.state.currency.starCoins += preview.rewards.starCoins;
+
+    for (const equipmentId of processedIds) {
+      const equipment = this.state.allEquipment[equipmentId];
+      const price = equipment ? this.getSellPriceForEquipment(equipment) : 0;
+      this.removeEquipment(equipmentId);
+      this.events.emit('equipment:sold', { equipmentId, price });
+    }
+
+    if (processedIds.length > 0) {
+      this.recalculatePlayerStats();
+      this.recordOperation(action, processedIds, preview.rewards, preview.message);
+    }
+
+    return {
+      ...preview,
+      success: processedIds.length > 0,
+      message: processedIds.length > 0
+        ? `已出售 ${processedIds.length} 件装备，获得 ${preview.rewards.starCoins} 星币`
+        : preview.message,
+    };
+  }
+
+  /**
+   * 出售装备
+   */
+  sell(equipmentId: string): boolean {
+    return this.sellWithResult(equipmentId).success;
+  }
+
+  updateAutoCleanupSettings(settings: Partial<PlayerState['settings']['equipmentAutoCleanup']>): void {
+    const defaults: PlayerState['settings']['equipmentAutoCleanup'] = {
+      enabled: false,
+      mode: 'sell',
+      maxQuality: 'common',
+    };
+    this.state.settings.equipmentAutoCleanup = {
+      ...defaults,
+      ...this.state.settings.equipmentAutoCleanup,
+      ...settings,
+    };
+  }
+
+  applyAutoCleanup(equipmentId: string): EquipmentOperationResult | null {
+    const settings = this.state.settings.equipmentAutoCleanup ?? { enabled: false, mode: 'sell', maxQuality: 'common' as EquipmentQuality };
+    if (!settings.enabled) return null;
+    if (!this.canAutoCleanup(equipmentId, settings.maxQuality)) return null;
+
+    if (settings.mode === 'dismantle') {
+      return this.batchDismantle([equipmentId], true, 'autoDismantle');
+    }
+
+    return this.batchSell([equipmentId], true, 'autoSell');
+  }
+
+  private previewEquipmentOperation(
+    equipmentIds: string[],
+    operation: 'sell' | 'dismantle',
+    protectEquipped: boolean,
+  ): EquipmentOperationResult {
+    const rewards: EquipmentOperationRewards = { starCoins: 0, items: {} };
+    const processedIds: string[] = [];
+    const failed: EquipmentOperationFailure[] = [];
+
+    for (const equipmentId of [...new Set(equipmentIds)]) {
+      const reason = this.getManualOperationFailureReason(equipmentId, protectEquipped);
+      if (reason) {
+        failed.push({ equipmentId, reason });
+        continue;
+      }
+
+      const equipment = this.state.allEquipment[equipmentId]!;
+      processedIds.push(equipmentId);
+
+      if (operation === 'sell') {
+        rewards.starCoins += this.getSellPriceForEquipment(equipment);
+      } else {
+        this.mergeItemRewards(rewards.items, this.calculateDismantleRewards(equipment));
       }
     }
 
-    // 如果有强化等级，返还强化石（消耗总量的50%）
+    return {
+      success: processedIds.length > 0,
+      equipmentIds: processedIds,
+      processedCount: processedIds.length,
+      failed,
+      rewards,
+      message: processedIds.length > 0
+        ? `可处理 ${processedIds.length} 件装备`
+        : (failed[0]?.reason ?? '没有可处理的装备'),
+    };
+  }
+
+  private getManualOperationFailureReason(equipmentId: string, protectEquipped: boolean): string | null {
+    const equipment = this.state.allEquipment[equipmentId];
+    if (!equipment) return '装备不存在';
+    if (equipment.locked) return '装备已锁定';
+    if (protectEquipped && this.isEquipped(equipmentId)) return '已穿戴装备不会批量处理';
+    return null;
+  }
+
+  private calculateDismantleRewards(equipment: Equipment): Record<string, number> {
+    const rewards: Record<string, number> = {};
+    const template = this.templates[equipment.templateId];
+
+    if (template) {
+      for (const [matId, amount] of Object.entries(template.requiredMaterials)) {
+        const returnAmount = Math.ceil(amount * 0.3);
+        if (returnAmount > 0) rewards[matId] = (rewards[matId] ?? 0) + returnAmount;
+      }
+    }
+
     if (equipment.enhanceLevel > 0) {
-      // 强化消耗公式：境界等级 * (1 + 强化等级 * 0.1)
       const realmLevel = this.state.realm.level;
       let totalStonesSpent = 0;
       for (let i = 1; i <= equipment.enhanceLevel; i++) {
@@ -689,50 +907,73 @@ export class EquipmentSystem implements GameSystem {
       }
       const stoneReturn = Math.floor(totalStonesSpent * 0.5);
       if (stoneReturn > 0) {
-        this.addToInventory('enhancementStone', getItemName('enhancementStone'), stoneReturn);
+        rewards.enhancementStone = (rewards.enhancementStone ?? 0) + stoneReturn;
       }
     }
 
-    // 从装备库移除
-    delete this.state.allEquipment[equipmentId];
+    return rewards;
+  }
 
-    // 从装备槽移除（如果已穿戴）
-    for (const [slot, eqId] of Object.entries(this.state.equippedGear)) {
-      if (eqId === equipmentId) {
-        this.state.equippedGear[slot as EquipmentSlot] = null;
-      }
-    }
+  private canAutoCleanup(equipmentId: string, maxQuality: EquipmentQuality): boolean {
+    const equipment = this.state.allEquipment[equipmentId];
+    if (!equipment) return false;
+    if (equipment.locked || this.isEquipped(equipmentId)) return false;
+    if (equipment.enhanceLevel > 0) return false;
+    if (this.isSetEquipment(equipment)) return false;
+    if ((QUALITY_RANK[equipment.quality] ?? 0) > (QUALITY_RANK[maxQuality] ?? 0)) return false;
 
-    // 重算属性
-    this.recalculatePlayerStats();
+    const currentId = this.state.equippedGear[equipment.slot];
+    const current = currentId ? this.state.allEquipment[currentId] : null;
+    if (current && this.compareEquipmentForBest(equipment, current) > 0) return false;
 
-    this.events.emit('equipment:dismantled', { equipmentId });
     return true;
   }
 
-  /**
-   * 出售装备
-   */
-  sell(equipmentId: string): boolean {
-    const equipment = this.state.allEquipment[equipmentId];
-    if (!equipment || equipment.locked) return false;
+  private isSetEquipment(equipment: Equipment): boolean {
+    if (equipment.setId) return true;
+    const template = this.templates[equipment.templateId];
+    if (template?.requiredBlueprint?.includes('_set')) return true;
+    return /(xuantie|alloy|phantom|tianjing|chaos|tribulation|hejin|youming|hundun|tiandao)/.test(equipment.templateId);
+  }
 
-    const price = SELL_PRICES[equipment.quality] ?? 100;
-    this.state.currency.starCoins += price;
+  private isEquipped(equipmentId: string): boolean {
+    return Object.values(this.state.equippedGear).includes(equipmentId);
+  }
 
-    // 从装备库移除
+  private removeEquipment(equipmentId: string): void {
     delete this.state.allEquipment[equipmentId];
 
-    // 从装备槽移除
     for (const [slot, eqId] of Object.entries(this.state.equippedGear)) {
       if (eqId === equipmentId) {
         this.state.equippedGear[slot as EquipmentSlot] = null;
       }
     }
+  }
 
-    this.recalculatePlayerStats();
-    this.events.emit('equipment:sold', { equipmentId, price });
-    return true;
+  private getSellPriceForEquipment(equipment: Equipment): number {
+    return SELL_PRICES[equipment.quality] ?? 100;
+  }
+
+  private mergeItemRewards(target: Record<string, number>, source: Record<string, number>): void {
+    for (const [itemId, amount] of Object.entries(source)) {
+      if (amount > 0) target[itemId] = (target[itemId] ?? 0) + amount;
+    }
+  }
+
+  private recordOperation(
+    action: PlayerState['equipmentOperationLog'][number]['action'],
+    equipmentIds: string[],
+    rewards: EquipmentOperationRewards,
+    message: string,
+  ): void {
+    this.state.equipmentOperationLog.unshift({
+      action,
+      equipmentIds: [...equipmentIds],
+      rewards: { starCoins: rewards.starCoins, items: { ...rewards.items } },
+      message,
+      createdAt: Date.now(),
+    });
+    this.state.equipmentOperationLog.splice(20);
   }
 
   /**
@@ -741,7 +982,7 @@ export class EquipmentSystem implements GameSystem {
    * 公式：装备基础属性 = 品质系数 × 部位系数 × 境界基数
    * 境界基数取当前境界的1阶属性（练气=15/8/50，筑基=120/60/400，等）
    */
-  calculateEquipStats(quality: EquipmentQuality, slot: EquipmentSlot, qualityLevel = 0): {
+  calculateEquipStats(quality: EquipmentQuality, slot: EquipmentSlot, qualityLevel = 0, equipmentLevel = this.state.realm.level): {
     attack: number;
     defense: number;
     hp: number;
@@ -752,18 +993,7 @@ export class EquipmentSystem implements GameSystem {
       : QUALITY_COEFFICIENTS[quality];
     const partCoeff = PART_COEFFICIENTS[slot];
 
-    // 境界基数（按当前境界取值）
-    const realmBases: Record<string, { attack: number; defense: number; hp: number }> = {
-      '练气': { attack: 15, defense: 8, hp: 50 },
-      '筑基': { attack: 120, defense: 60, hp: 400 },
-      '金丹': { attack: 800, defense: 400, hp: 3000 },
-      '元婴': { attack: 5000, defense: 2500, hp: 20000 },
-      '化神': { attack: 35000, defense: 18000, hp: 150000 },
-      '渡劫': { attack: 250000, defense: 120000, hp: 1000000 },
-      '无限': { attack: 2000000, defense: 1000000, hp: 8000000 },
-    };
-
-    const realmBase = realmBases[this.state.realm.realm] ?? realmBases['练气']!;
+    const realmBase = getEquipmentRealmBase(equipmentLevel);
 
     return {
       attack: Math.floor(qualityCoeff * partCoeff.attack * realmBase.attack),
@@ -791,7 +1021,7 @@ export class EquipmentSystem implements GameSystem {
       const equip = this.state.allEquipment[equipmentId];
       if (!equip) continue;
 
-      const stats = this.calculateEquipStats(equip.quality, equip.slot, this.getEffectiveQualityLevel(equip));
+      const stats = this.calculateEquipStats(equip.quality, equip.slot, this.getEffectiveQualityLevel(equip), this.getEquipmentLevel(equip));
       const decayLevel = 50;
       const decayRate = 0.05;
       const rawCoeff = equip.enhanceLevel <= decayLevel
@@ -829,7 +1059,7 @@ export class EquipmentSystem implements GameSystem {
       const equip = this.state.allEquipment[equipmentId];
       if (!equip) continue;
 
-      const stats = this.calculateEquipStats(equip.quality, equip.slot, this.getEffectiveQualityLevel(equip));
+      const stats = this.calculateEquipStats(equip.quality, equip.slot, this.getEffectiveQualityLevel(equip), this.getEquipmentLevel(equip));
 
       // 强化系数（+50以上使用衰减公式，防止 Infinity）
       const decayLevel = 50;
@@ -1018,7 +1248,7 @@ export class EquipmentSystem implements GameSystem {
     const equip = this.state.allEquipment[equipmentId];
     if (!equip) return null;
 
-    const stats = this.calculateEquipStats(equip.quality, equip.slot, this.getEffectiveQualityLevel(equip));
+    const stats = this.calculateEquipStats(equip.quality, equip.slot, this.getEffectiveQualityLevel(equip), this.getEquipmentLevel(equip));
     // 强化系数（+50 后衰减）
     const decayLevel = 50;
     const baseCoeff = Math.pow(1.25, Math.min(equip.enhanceLevel, decayLevel));

@@ -265,16 +265,6 @@ function resetToDefault() {
         <div v-if="activeTab === 'display'" class="settings-content">
           <div class="setting-item">
             <div class="setting-label">
-              <span>显示伤害数字</span>
-            </div>
-            <label class="toggle">
-              <input type="checkbox" v-model="localSettings.display.showDamageNumbers" />
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-
-          <div class="setting-item">
-            <div class="setting-label">
               <span>紧凑数值格式 (K/M/B)</span>
             </div>
             <label class="toggle">

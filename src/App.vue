@@ -93,8 +93,6 @@ import { CodexSystem } from './systems/CodexSystem';
 import CodexPanel from './ui/CodexPanel.vue';
 // 战斗日志
 import CombatLog from './ui/CombatLog.vue';
-// 伤害飘字
-import DamageNumbers from './ui/DamageNumbers.vue';
 // 掉落面板
 import DropPanel from './ui/DropPanel.vue';
 // 事件面板
@@ -130,6 +128,7 @@ import achievementConfig from './config/achievement-config.json';
 import titleConfig from './config/title-config.json';
 import setBonusConfig from './config/set-bonus.json';
 import planetMapsConfig from './config/planet-maps.json';
+import farmCropsConfig from './config/farm-crops.json';
 import type { PlanetConfigData, MonsterTemplatesData, EnhanceConfigData } from './config/types';
 import { displayValue } from './utils/ScientificNumber';
 
@@ -140,6 +139,7 @@ Object.freeze(planetConfig);
 Object.freeze(monsterTemplates);
 Object.freeze(shopConfig);
 Object.freeze(enhanceConfig);
+Object.freeze(farmCropsConfig);
 
 // ==================== 状态初始化 ====================
 
@@ -523,6 +523,18 @@ function handleMapCollectBuilding(x: number, y: number) {
 
 // ==================== 随机星球系统 ====================
 
+function handleMapSetFarmCrop(x: number, y: number, cropId: string) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.setFarmCrop(planetId, x, y, cropId);
+  showToast(result.message, result.success ? 'success' : 'error');
+}
+
+function handleMapApplyFertilizer(x: number, y: number, fertilizerId: string) {
+  const planetId = planetSystem.getCurrentPlanet();
+  const result = mapSystem.applyFertilizer(planetId, x, y, fertilizerId);
+  showToast(result.message, result.success ? 'success' : 'error');
+}
+
 function handleRandomExplore() {
   const result = randomPlanetSystem.explore();
   if (result.success) {
@@ -658,7 +670,7 @@ const currentBuildingData = computed(() => {
   mapSystem.version;
   const planetId = planetSystem.getCurrentPlanet();
   const buildings = mapSystem.getBuildingsOnPlanet(planetId);
-  const result: Record<string, { hp: number; maxHp: number; storedResources: Record<string, number>; storageCapacities: Record<string, number>; type: string; level: number; productionPerMin: Record<string, number> }> = {};
+  const result: Record<string, { hp: number; maxHp: number; storedResources: Record<string, number>; storageCapacities: Record<string, number>; type: string; level: number; productionPerMin: Record<string, number>; cropId?: string; nutrition?: number; pauseReason?: string }> = {};
   for (const b of buildings) {
     result[`${planetId}:${b.x}:${b.y}`] = {
       hp: b.hp,
@@ -668,6 +680,9 @@ const currentBuildingData = computed(() => {
       type: b.type,
       level: b.level,
       productionPerMin: mapSystem.getBuildingProductionPerMin(b),
+      cropId: b.cropId,
+      nutrition: b.nutrition,
+      pauseReason: b.pauseReason,
     };
   }
   return result;
@@ -675,6 +690,11 @@ const currentBuildingData = computed(() => {
 const currentBuildingConfigs = computed(() => {
   mapSystem.version;
   return mapSystem.getAllBuildingConfigs();
+});
+
+const currentFarmCropConfigs = computed(() => {
+  mapSystem.version;
+  return mapSystem.getFarmCropConfigs();
 });
 
 function handleShopBuy(itemId: string, count: number) {
@@ -1379,6 +1399,7 @@ onUnmounted(() => {
         :adjacencyLines="currentAdjacencyLines"
         :buildingData="currentBuildingData"
         :buildingConfigs="currentBuildingConfigs"
+        :farmCropConfigs="currentFarmCropConfigs"
         :inventoryItems="state.inventory.items"
         :buildMode="mapBuildMode"
         @move="handleMapMove"
@@ -1391,6 +1412,8 @@ onUnmounted(() => {
         @demolish="handleMapDemolish"
         @repair="handleMapRepair"
         @collectBuilding="handleMapCollectBuilding"
+        @setFarmCrop="handleMapSetFarmCrop"
+        @applyFertilizer="handleMapApplyFertilizer"
         @openTechTree="handleOpenTechTree"
         @open-tech-tree="handleOpenTechTree"
         @exitBuildMode="mapBuildMode = null"
@@ -1671,8 +1694,6 @@ onUnmounted(() => {
 
       <!-- 战斗日志（仅战斗页面可见） -->
       <CombatLog v-if="currentRoute === 'combat'" :log="combatSystem.structuredLog" />
-      <!-- 伤害飘字（仅战斗页面可见，叠加在内容区上层） -->
-      <DamageNumbers v-if="currentRoute === 'combat'" :events="events" :visible="state.settings.showDamageNumbers" />
       <DropPanel v-if="currentRoute === 'drop'" :state="state" @clearDrops="handleClearDrops" />
       <EventPanel v-if="currentRoute === 'event'" :eventSystem="eventSystem" @triggerEvent="handleTriggerEvent" />
       </div>

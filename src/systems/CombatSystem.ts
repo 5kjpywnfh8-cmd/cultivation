@@ -964,11 +964,14 @@ export class CombatSystem implements GameSystem {
       if (itemId === 'starCoins') {
         this.state.currency.starCoins += finalAmount;
         this.state.stats_log.totalStarCoinsEarned += finalAmount;
+        this.state.combat.lastDropItems.push({ itemId, itemName: '星币', quantity: finalAmount, quality: 'common' });
       } else if (itemId === 'spiritStones') {
         this.state.currency.spiritStones += finalAmount;
         this.state.stats_log.totalSpiritStonesEarned += finalAmount;
+        this.state.combat.lastDropItems.push({ itemId, itemName: '灵石', quantity: finalAmount, quality: 'rare' });
       } else if (itemId === 'daoYun') {
         this.state.currency.daoYun += finalAmount;
+        this.state.combat.lastDropItems.push({ itemId, itemName: '道韵', quantity: finalAmount, quality: 'legendary' });
       } else if (itemId.startsWith('skill_fragment_')) {
         // 功法残页掉落：格式 skill_fragment_{skillId}
         const skillId = itemId.replace('skill_fragment_', '');
@@ -1011,6 +1014,13 @@ export class CombatSystem implements GameSystem {
         }
         this.state.combat.lastDropItems.push({ itemId, itemName: getItemName(itemId), quantity: finalAmount, quality: 'common' });
       }
+    }
+
+    if (this.state.combat.lastDropItems.length > 0) {
+      const summary = this.state.combat.lastDropItems
+        .map(item => `${item.itemName}×${displayValue(item.quantity)}`)
+        .join('、');
+      this.addLog(`获得掉落：${summary}`, 'drop');
     }
   }
 
@@ -1066,6 +1076,8 @@ export class CombatSystem implements GameSystem {
         const daoYunDrop = Math.random() < 0.5 ? 1 : 2;
         this.state.currency.daoYun += daoYunDrop;
         result.drops['daoYun'] = daoYunDrop;
+        this.state.combat.lastDropItems.push({ itemId: 'daoYun', itemName: '道韵', quantity: daoYunDrop, quality: 'legendary' });
+        this.addLog(`获得掉落：道韵×${displayValue(daoYunDrop)}`, 'drop');
       }
     }
 

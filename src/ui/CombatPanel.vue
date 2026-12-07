@@ -94,6 +94,8 @@ const bossList = computed(() => {
 
 const currentPower = computed(() => props.equipmentSystem.getTotalPower().total);
 
+const recentDrops = computed(() => props.state.combat.lastDropItems ?? []);
+
 function getBossRecommendedPower(boss: { stats?: { attack: number; defense: number; hp: number }; unlockCondition?: { level: number } }): number {
   if (!boss.stats) return (boss.unlockCondition?.level ?? 1) * 1000;
   const bossPower = boss.stats.attack * 10 + boss.stats.defense * 5 + boss.stats.hp;
@@ -182,6 +184,26 @@ function getBossRecommendedPower(boss: { stats?: { attack: number; defense: numb
         </div>
       </div>
     </div>
+
+    <section class="drop-log-section">
+      <div class="drop-log-header">
+        <h3>掉落日志</h3>
+        <span>{{ recentDrops.length > 0 ? `最近 ${recentDrops.length} 项` : '等待战斗掉落' }}</span>
+      </div>
+      <div v-if="recentDrops.length > 0" class="drop-log-list">
+        <div
+          v-for="item in recentDrops"
+          :key="`${item.itemId}-${item.quantity}`"
+          class="drop-log-item"
+        >
+          <span class="drop-log-name">{{ item.itemName }}</span>
+          <span class="drop-log-amount">×{{ displayValue(item.quantity) }}</span>
+        </div>
+      </div>
+      <div v-else class="drop-log-empty">
+        暂无掉落
+      </div>
+    </section>
 
     <!-- 战斗结果 -->
     <div v-if="lastResult" class="combat-result" :class="lastResult.victory ? 'victory' : 'defeat'">
@@ -324,7 +346,8 @@ function getBossRecommendedPower(boss: { stats?: { attack: number; defense: numb
 }
 
 .boss-section h3,
-.combat-log h3 {
+.combat-log h3,
+.drop-log-section h3 {
   font-size: 16px;
   color: var(--text-light);
   margin-bottom: 10px;
@@ -366,6 +389,70 @@ function getBossRecommendedPower(boss: { stats?: { attack: number; defense: numb
 .power-compare {
   font-size: 12px;
   color: var(--accent-cyan);
+}
+
+.drop-log-section {
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+
+.drop-log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.drop-log-header h3 {
+  margin: 0;
+}
+
+.drop-log-header span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.drop-log-list {
+  display: grid;
+  gap: 6px;
+}
+
+.drop-log-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--bg-body);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+}
+
+.drop-log-name {
+  min-width: 0;
+  color: var(--text-light);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.drop-log-amount {
+  color: var(--accent-gold);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.drop-log-empty {
+  padding: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-body);
+  border: 1px dashed var(--border-default);
+  border-radius: 6px;
+  text-align: center;
+  font-size: 13px;
 }
 
 .btn-boss {

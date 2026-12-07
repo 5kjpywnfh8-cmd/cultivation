@@ -24,6 +24,14 @@
         "wood_crystal_pack": { "id": "wood_crystal_pack", "name": "木晶×10", "type": "resource", "giveItems": { "wood_crystal": 10 }, "price": { "starCoins": 500 }, "unlockCondition": { "level": 1 } }
       }
     },
+    "seeds": {
+      "name": "种子补给区",
+      "items": {
+        "spirit_grass_seed_pack": { "id": "spirit_grass_seed_pack", "name": "灵草种子×5", "type": "resource", "giveItems": { "spirit_grass_seed": 5 }, "price": { "starCoins": 300 }, "unlockCondition": { "level": 1 } },
+        "spirit_liquid_root_seed_pack": { "id": "spirit_liquid_root_seed_pack", "name": "灵液根种×5", "type": "resource", "giveItems": { "spirit_liquid_root_seed": 5 }, "price": { "starCoins": 500 }, "unlockCondition": { "level": 1 } },
+        "wood_crystal_vine_seed_pack": { "id": "wood_crystal_vine_seed_pack", "name": "木晶藤种子×5", "type": "resource", "giveItems": { "wood_crystal_vine_seed": 5 }, "price": { "starCoins": 600 }, "unlockCondition": { "level": 1 } }
+      }
+    },
     "consumables": {
       "name": "消耗品区",
       "items": {

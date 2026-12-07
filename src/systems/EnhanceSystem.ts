@@ -47,6 +47,25 @@ export interface EnhanceResult {
   message: string;
 }
 
+export interface BatchEnhancePreview {
+  equipmentIds: string[];
+  targetLevel: number;
+  totalAttempts: number;
+  totalCost: { stones: number; starCoins: number };
+  failed: Array<{ equipmentId: string; reason: string }>;
+  canStart: boolean;
+}
+
+export interface BatchEnhanceResult {
+  success: boolean;
+  equipmentIds: string[];
+  processedCount: number;
+  successfulAttempts: number;
+  failed: Array<{ equipmentId: string; reason: string }>;
+  cost: { stones: number; starCoins: number };
+  message: string;
+}
+
 export class EnhanceSystem implements GameSystem {
   readonly name = 'Enhance';
 
@@ -184,6 +203,137 @@ export class EnhanceSystem implements GameSystem {
           : '强化失败！',
       };
     }
+  }
+
+  previewBatchEnhance(equipmentIds: string[], targetLevel: number): BatchEnhancePreview {
+    const maxLevel = this.getMaxEnhanceLevel();
+    const safeTarget = Math.max(0, Math.min(maxLevel, Math.floor(targetLevel)));
+    const totalCost = { stones: 0, starCoins: 0 };
+    const failed: Array<{ equipmentId: string; reason: string }> = [];
+    const plannedIds: string[] = [];
+    let totalAttempts = 0;
+
+    for (const equipmentId of [...new Set(equipmentIds)]) {
+      const equipment = this.state.allEquipment[equipmentId];
+      if (!equipment) {
+        failed.push({ equipmentId, reason: '装备不存在' });
+        continue;
+      }
+      if (equipment.locked) {
+        failed.push({ equipmentId, reason: '装备已锁定' });
+        continue;
+      }
+      if (equipment.enhanceLevel >= safeTarget) {
+        failed.push({ equipmentId, reason: `已达到目标 +${safeTarget}` });
+        continue;
+      }
+
+      plannedIds.push(equipmentId);
+      for (let level = equipment.enhanceLevel; level < safeTarget; level++) {
+        const cost = this.getEnhanceCost(level);
+        totalCost.stones += cost.stones;
+        totalCost.starCoins += cost.starCoins;
+        totalAttempts += 1;
+      }
+    }
+
+    const availableStones = this.state.inventory.items.enhancementStone?.quantity ?? 0;
+    const hasMaterials = availableStones >= totalCost.stones && this.state.currency.starCoins >= totalCost.starCoins;
+    if (plannedIds.length > 0 && !hasMaterials) {
+      failed.push({
+        equipmentId: '*',
+        reason: `资源不足（强化石 ${availableStones}/${totalCost.stones}，星币 ${this.state.currency.starCoins}/${totalCost.starCoins}）`,
+      });
+    }
+
+    return {
+      equipmentIds: plannedIds,
+      targetLevel: safeTarget,
+      totalAttempts,
+      totalCost,
+      failed,
+      canStart: plannedIds.length > 0 && hasMaterials,
+    };
+  }
+
+  batchEnhanceToLevel(equipmentIds: string[], targetLevel: number): BatchEnhanceResult {
+    const preview = this.previewBatchEnhance(equipmentIds, targetLevel);
+    const cost = { stones: 0, starCoins: 0 };
+    const processed = new Set<string>();
+    const failed: Array<{ equipmentId: string; reason: string }> = preview.failed.filter(item => item.equipmentId !== '*');
+    let successfulAttempts = 0;
+
+    if (!preview.canStart) {
+      return {
+        success: false,
+        equipmentIds: [],
+        processedCount: 0,
+        successfulAttempts: 0,
+        failed: preview.failed,
+        cost,
+        message: preview.failed[preview.failed.length - 1]?.reason ?? '无法批量强化',
+      };
+    }
+
+    for (const equipmentId of preview.equipmentIds) {
+      const equipment = this.state.allEquipment[equipmentId];
+      if (!equipment) continue;
+
+      while (equipment.enhanceLevel < preview.targetLevel) {
+        const before = equipment.enhanceLevel;
+        const result = this.enhance(equipmentId);
+        if (!result) {
+          failed.push({ equipmentId, reason: '装备不存在' });
+          break;
+        }
+
+        cost.stones += result.cost.stones;
+        cost.starCoins += result.cost.starCoins;
+
+        if (!result.success) {
+          failed.push({ equipmentId, reason: result.message });
+          break;
+        }
+
+        successfulAttempts += 1;
+        processed.add(equipmentId);
+
+        if (equipment.enhanceLevel <= before) {
+          failed.push({ equipmentId, reason: '强化未提升等级' });
+          break;
+        }
+      }
+    }
+
+    const processedIds = [...processed];
+    if (processedIds.length > 0) {
+      this.events.emit('equipment:batchEnhanced', {
+        equipmentIds: processedIds,
+        targetLevel: preview.targetLevel,
+        successfulAttempts,
+        cost,
+      });
+      this.state.equipmentOperationLog.unshift({
+        action: 'batchEnhance',
+        equipmentIds: processedIds,
+        rewards: { starCoins: 0, items: {} },
+        message: `已批量强化 ${processedIds.length} 件装备至目标 +${preview.targetLevel}`,
+        createdAt: Date.now(),
+      });
+      this.state.equipmentOperationLog.splice(20);
+    }
+
+    return {
+      success: processedIds.length > 0,
+      equipmentIds: processedIds,
+      processedCount: processedIds.length,
+      successfulAttempts,
+      failed,
+      cost,
+      message: processedIds.length > 0
+        ? `已批量强化 ${processedIds.length} 件装备至目标 +${preview.targetLevel}`
+        : (failed[0]?.reason ?? '批量强化未完成'),
+    };
   }
 
   /**

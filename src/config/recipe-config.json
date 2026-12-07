@@ -286,6 +286,15 @@
       "baseTime": 30,
       "unlockCondition": { "level": 31 }
     },
+    "basic_fertilizer": {
+      "id": "basic_fertilizer",
+      "name": "基础肥料",
+      "device": "distiller",
+      "inputs": { "herb": 5, "spirit_liquid": 2 },
+      "output": { "basic_fertilizer": 1 },
+      "baseTime": 20,
+      "unlockCondition": null
+    },
     "catalyst": {
       "id": "catalyst",
       "name": "催化剂",

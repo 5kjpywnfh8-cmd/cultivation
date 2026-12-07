@@ -74,6 +74,7 @@ const ITEM_INFO: Record<string, { desc: string; usage?: string }> = {
   // 消耗品
   enhancementStone: { desc: '强化装备的必需品', usage: '装备强化消耗' },
   refinementStone: { desc: '重铸装备词条', usage: '装备重铸消耗' },
+  basic_fertilizer: { desc: '用灵草与灵液调制的基础肥料', usage: '恢复灵田营养度' },
 
   // 蓝图
   blueprint_auto_origin: { desc: '起源星自动采集', usage: '解锁自动采集功能' },
@@ -87,6 +88,8 @@ const ITEM_INFO: Record<string, { desc: string; usage?: string }> = {
 
   // 种子
   spirit_grass_seed: { desc: '基础灵草种子', usage: '灵田种植，产出灵草' },
+  spirit_liquid_root_seed: { desc: '灵液根种子', usage: '灵田种植，产出灵液' },
+  wood_crystal_vine_seed: { desc: '木晶藤种子', usage: '灵田种植，产出木晶' },
   centennial_grass_seed: { desc: '百年灵草种子', usage: '灵田种植，产出百年灵草' },
   millennial_grass_seed: { desc: '千年灵草种子', usage: '灵田种植，产出千年灵草' },
 
@@ -165,6 +168,7 @@ const ITEM_NAMES: Record<string, string> = {
   // 消耗品
   enhancementStone: '强化石',
   refinementStone: '重铸石',
+  basic_fertilizer: '基础肥料',
 
   // 蓝图
   blueprint_auto_origin: '起源星自动采集蓝图',
@@ -178,6 +182,8 @@ const ITEM_NAMES: Record<string, string> = {
 
   // 种子
   spirit_grass_seed: '灵草种子',
+  spirit_liquid_root_seed: '灵液根种',
+  wood_crystal_vine_seed: '木晶藤种子',
   centennial_grass_seed: '百年灵草种子',
   millennial_grass_seed: '千年灵草种子',
 

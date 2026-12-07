@@ -7,7 +7,8 @@
  */
 import { computed, ref } from 'vue';
 import type { PlayerState, EquipmentSlot, Equipment, EquipmentQuality, Affix } from '../core/GameState';
-import type { EquipmentSystem } from '../systems/EquipmentSystem';
+import type { EquipmentOperationResult, EquipmentSystem } from '../systems/EquipmentSystem';
+import type { BatchEnhanceResult } from '../systems/EnhanceSystem';
 import type { EnhanceSystem } from '../systems/EnhanceSystem';
 import { displayValue } from '../utils/ScientificNumber';
 
@@ -100,6 +101,7 @@ const QUALITY_ORDER: Record<EquipmentQuality, number> = {
 type InventorySlotFilter = 'all' | EquipmentSlot;
 type InventorySortMode = 'quality' | 'level' | 'power' | 'acquiredAt';
 type EquipmentOverlayMode = 'detail' | 'compare' | 'growth' | 'sell' | 'dismantle' | null;
+type BatchActionMode = 'sell' | 'dismantle' | 'enhance';
 
 const INVENTORY_SLOT_FILTERS: { value: InventorySlotFilter; label: string }[] = [
   { value: 'all', label: '全部' },
@@ -125,6 +127,14 @@ const qualityUpgradeNotice = ref<{ type: 'success' | 'error'; text: string } | n
 const inventorySlotFilter = ref<InventorySlotFilter>('all');
 const inventoryQualityFilter = ref<'all' | EquipmentQuality>('all');
 const inventorySortMode = ref<InventorySortMode>('quality');
+const selectedEquipmentIds = ref<Set<string>>(new Set());
+const batchActionMode = ref<BatchActionMode>('sell');
+const batchEnhanceTargetLevel = ref(1);
+const operationResult = ref<{ type: 'success' | 'error' | 'info'; title: string; lines: string[] } | null>(null);
+
+const autoCleanupSettings = computed(() =>
+  props.state.settings.equipmentAutoCleanup ?? { enabled: false, mode: 'sell' as const, maxQuality: 'common' as EquipmentQuality },
+);
 
 /** 对比装备 vs 当前穿戴（增强版：含评分、品质、词条差异） */
 const comparison = computed(() => {
@@ -221,14 +231,88 @@ function handleSelectedEquipToggle() {
 
 function handleConfirmSellSelected() {
   if (!selectedEquipment.value) return;
-  emit('sell', selectedEquipment.value.id);
+  const result = props.equipmentSystem.sellWithResult(selectedEquipment.value.id);
+  showEquipmentOperationResult('出售结果', result);
+  selectedEquipmentIds.value.delete(selectedEquipment.value.id);
   closeEquipmentOverlay();
 }
 
 function handleConfirmDismantleSelected() {
   if (!selectedEquipment.value) return;
-  emit('dismantle', selectedEquipment.value.id);
+  const result = props.equipmentSystem.dismantleWithResult(selectedEquipment.value.id);
+  showEquipmentOperationResult('分解结果', result);
+  selectedEquipmentIds.value.delete(selectedEquipment.value.id);
   closeEquipmentOverlay();
+}
+
+function isBatchSelected(equipmentId: string): boolean {
+  return selectedEquipmentIds.value.has(equipmentId);
+}
+
+function toggleBatchSelection(equipmentId: string) {
+  const next = new Set(selectedEquipmentIds.value);
+  if (next.has(equipmentId)) next.delete(equipmentId);
+  else next.add(equipmentId);
+  selectedEquipmentIds.value = next;
+}
+
+function selectAllVisibleEquipment() {
+  selectedEquipmentIds.value = new Set(visibleInventoryEquipments.value.map(eq => eq.id));
+}
+
+function clearBatchSelection() {
+  selectedEquipmentIds.value = new Set();
+}
+
+function formatRewards(rewards: { starCoins: number; items: Record<string, number> }): string[] {
+  const lines: string[] = [];
+  if (rewards.starCoins > 0) lines.push(`星币 +${displayValue(rewards.starCoins)}`);
+  for (const [itemId, amount] of Object.entries(rewards.items)) {
+    if (amount > 0) lines.push(`${itemId} +${displayValue(amount)}`);
+  }
+  return lines.length > 0 ? lines : ['无额外获得物品'];
+}
+
+function showEquipmentOperationResult(title: string, result: EquipmentOperationResult | BatchEnhanceResult) {
+  const failed = result.failed.map(item => `${item.equipmentId}: ${item.reason}`);
+  const rewardLines = 'rewards' in result
+    ? formatRewards(result.rewards)
+    : [`消耗 强化石 ${displayValue(result.cost.stones)} / 星币 ${displayValue(result.cost.starCoins)}`];
+  operationResult.value = {
+    type: result.success ? 'success' : 'error',
+    title,
+    lines: [
+      result.message,
+      `成功处理 ${result.processedCount} 件`,
+      ...rewardLines,
+      ...failed,
+    ],
+  };
+}
+
+function runBatchOperation() {
+  const ids = [...selectedEquipmentIds.value];
+  if (ids.length === 0) {
+    operationResult.value = { type: 'info', title: '批量操作', lines: ['请先选择要处理的装备'] };
+    return;
+  }
+
+  if (batchActionMode.value === 'sell') {
+    const result = props.equipmentSystem.batchSell(ids);
+    showEquipmentOperationResult('批量出售结果', result);
+  } else if (batchActionMode.value === 'dismantle') {
+    const result = props.equipmentSystem.batchDismantle(ids);
+    showEquipmentOperationResult('批量分解结果', result);
+  } else {
+    const result = props.enhanceSystem.batchEnhanceToLevel(ids, batchEnhanceTargetLevel.value);
+    showEquipmentOperationResult('批量强化结果', result);
+  }
+
+  selectedEquipmentIds.value = new Set([...selectedEquipmentIds.value].filter(id => props.state.allEquipment[id]));
+}
+
+function updateAutoCleanupSettings(settings: Partial<PlayerState['settings']['equipmentAutoCleanup']>) {
+  props.equipmentSystem.updateAutoCleanupSettings(settings);
 }
 
 /** 每个槽位背包中评分最高的装备 */
@@ -282,6 +366,17 @@ function getEquipmentPower(eq: Equipment): number {
   return props.equipmentSystem.getEquipmentPower(eq.id);
 }
 
+function getEquipmentLevel(eq: Equipment): number {
+  if (typeof eq.level === 'number' && Number.isFinite(eq.level)) {
+    return Math.max(1, Math.floor(eq.level));
+  }
+
+  const dropLevel = eq.templateId.match(/_(\d+)$/)?.[1];
+  if (dropLevel) return Math.max(1, Number.parseInt(dropLevel, 10));
+
+  return 1;
+}
+
 /** 已穿戴装备 */
 const equippedItems = computed(() => {
   const result: Record<EquipmentSlot, Equipment | null> = {
@@ -320,7 +415,8 @@ const visibleInventoryEquipments = computed(() => {
     }
 
     if (inventorySortMode.value === 'level') {
-      return b.enhanceLevel - a.enhanceLevel
+      return getEquipmentLevel(b) - getEquipmentLevel(a)
+        || b.enhanceLevel - a.enhanceLevel
         || getEquipmentPower(b) - getEquipmentPower(a)
         || QUALITY_ORDER[b.quality] - QUALITY_ORDER[a.quality];
     }
@@ -336,6 +432,12 @@ const visibleInventoryEquipments = computed(() => {
       || QUALITY_ORDER[b.quality] - QUALITY_ORDER[a.quality];
   });
 });
+
+const batchSellPreview = computed(() => props.equipmentSystem.previewSell([...selectedEquipmentIds.value]));
+const batchDismantlePreview = computed(() => props.equipmentSystem.previewDismantle([...selectedEquipmentIds.value]));
+const batchEnhancePreview = computed(() =>
+  props.enhanceSystem.previewBatchEnhance([...selectedEquipmentIds.value], batchEnhanceTargetLevel.value),
+);
 
 const equippedCount = computed(() => Object.values(equippedItems.value).filter(Boolean).length);
 const inventoryCount = computed(() => inventoryEquipments.value.length);
@@ -400,10 +502,6 @@ function canUpgradeInfiniteQuality(eq: Equipment): boolean {
 function handleEquip(equipmentId: string) {
   emit('equip', equipmentId);
   closeEquipmentOverlay();
-}
-
-function handleUnequip(slot: EquipmentSlot) {
-  emit('unequip', slot);
 }
 
 function getEquipStat(eq: Equipment, stat: 'attack' | 'defense' | 'hp'): number {
@@ -507,6 +605,28 @@ function getEquipmentAttributeRows(eq: Equipment): EquipmentAttributeRow[] {
   return rows;
 }
 
+function getMainAttributeRow(eq: Equipment): EquipmentAttributeRow {
+  const baseRows = [
+    { key: 'attack', label: '攻击', value: getEquipStat(eq, 'attack') },
+    { key: 'defense', label: '防御', value: getEquipStat(eq, 'defense') },
+    { key: 'hp', label: '生命', value: getEquipStat(eq, 'hp') },
+  ].filter(row => row.value !== 0);
+
+  const main = baseRows.sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0];
+  if (!main) {
+    return { key: 'power', label: '战力', text: displayValue(getEquipmentPower(eq)) };
+  }
+
+  return { key: main.key, label: main.label, text: formatSignedNumber(main.value) };
+}
+
+function getSecondaryAttributeRows(eq: Equipment): EquipmentAttributeRow[] {
+  const mainKey = getMainAttributeRow(eq).key;
+  return getEquipmentAttributeRows(eq).filter(row =>
+    ['attack', 'defense', 'hp'].includes(row.key) && row.key !== mainKey,
+  );
+}
+
 function getAffixSlots(eq: Equipment): (Affix | null)[] {
   const slotCount = Math.max(eq.totalAffixSlots || eq.affixes.length || 1, eq.affixes.length);
   return Array.from({ length: slotCount }, (_, index) => eq.affixes[index] ?? null);
@@ -586,49 +706,33 @@ function focusSlot(slot: EquipmentSlot) {
         <h3>当前穿戴</h3>
         <span>点击槽位筛选背包</span>
       </div>
-      <div class="slots-grid">
+      <div class="slots-grid equipment-card-grid loadout-card-grid">
         <div
           v-for="(item, slot) in equippedItems"
           :key="slot"
-          class="slot-item"
+          class="equip-square-card loadout-square-card"
           :class="{ equipped: !!item, focused: inventorySlotFilter === slot }"
+          :style="{ '--quality-color': item ? getQualityColor(item.quality) : 'var(--border-default)' }"
           role="button"
           tabindex="0"
           @click="item ? selectEquipment(item.id) : focusSlot(slot as EquipmentSlot)"
           @keydown.enter.prevent="item ? selectEquipment(item.id) : focusSlot(slot as EquipmentSlot)"
           @keydown.space.prevent="item ? selectEquipment(item.id) : focusSlot(slot as EquipmentSlot)"
         >
-          <div class="slot-topline">
-            <span class="slot-icon">{{ SLOT_ICONS[slot as EquipmentSlot] }}</span>
-            <span class="slot-label">{{ SLOT_LABELS[slot as EquipmentSlot] }}</span>
+          <div class="equip-card-topline">
+            <span class="equip-card-slot">{{ SLOT_LABELS[slot as EquipmentSlot] }}</span>
+            <span class="equip-card-level">{{ item ? `Lv.${getEquipmentLevel(item)}` : '空' }}</span>
           </div>
-          <div v-if="item" class="slot-equip-detail">
-            <span class="slot-equip-name" :style="{ color: getQualityColor(item.quality) }">
-              {{ item.name }}<span v-if="item.enhanceLevel > 0">+{{ item.enhanceLevel }}</span>
-            </span>
-            <span class="slot-meta">
-              {{ getEquipmentQualityLabel(item) }} · 战力 {{ displayValue(getEquipmentPower(item)) }}
-            </span>
-            <span class="slot-equip-stats">
-              <span v-for="attr in getEquipmentAttributeRows(item)" :key="attr.key" class="attribute-pill">
-                {{ attr.label }}{{ attr.text }}
-              </span>
-            </span>
-            <div class="slot-actions">
-              <button
-                v-if="isInfiniteEquipment(item)"
-                class="btn btn-sm btn-infinite-upgrade"
-                :disabled="!canUpgradeInfiniteQuality(item)"
-                :title="getInfiniteUpgradeHint(item)"
-                @click.stop="handleUpgradeInfiniteQuality(item.id)"
-              >
-                品质+1
-              </button>
-              <button class="btn btn-sm btn-compare-close" @click.stop="handleUnequip(slot as EquipmentSlot)">
-                卸下
-              </button>
-            </div>
+          <div class="equip-card-icon">{{ SLOT_ICONS[slot as EquipmentSlot] }}</div>
+          <div v-if="item" class="equip-card-main">
+            <span class="equip-card-name" :style="{ color: getQualityColor(item.quality) }">{{ item.name }}</span>
+            <span class="equip-card-enhance">+{{ item.enhanceLevel }}</span>
           </div>
+          <div v-if="item" class="equip-card-metrics">
+            <span class="equip-card-power">战力 {{ displayValue(getEquipmentPower(item)) }}</span>
+            <span class="equip-card-score">评分 {{ getEquipmentScore(item) }}</span>
+          </div>
+          <span v-if="item" class="recommend-badge equip-card-recommend equipped-state">已穿戴</span>
           <div v-else class="slot-empty">空槽位</div>
         </div>
       </div>
@@ -707,40 +811,110 @@ function focusSlot(slot: EquipmentSlot) {
           </button>
         </div>
       </div>
-      <div class="equip-list">
+      <div class="equipment-batch-toolbar">
+        <div class="batch-toolbar-row">
+          <strong>批量处理</strong>
+          <span>已选 {{ selectedEquipmentIds.size }} 件</span>
+          <button class="filter-chip" @click="selectAllVisibleEquipment">全选当前</button>
+          <button class="filter-chip" @click="clearBatchSelection">清空</button>
+        </div>
+        <div class="batch-toolbar-row">
+          <label class="batch-control">
+            <span>操作</span>
+            <select v-model="batchActionMode" class="toolbar-select">
+              <option value="sell">批量出售</option>
+              <option value="dismantle">批量分解</option>
+              <option value="enhance">批量强化</option>
+            </select>
+          </label>
+          <label v-if="batchActionMode === 'enhance'" class="batch-control">
+            <span>目标 +</span>
+            <input v-model.number="batchEnhanceTargetLevel" class="toolbar-number" type="number" min="1" :max="enhanceSystem.getMaxEnhanceLevel()" />
+          </label>
+          <span class="batch-preview">
+            <template v-if="batchActionMode === 'sell'">
+              预计星币 +{{ displayValue(batchSellPreview.rewards.starCoins) }}
+            </template>
+            <template v-else-if="batchActionMode === 'dismantle'">
+              预计返还 {{ Object.keys(batchDismantlePreview.rewards.items).length }} 类材料
+            </template>
+            <template v-else>
+              预计 {{ batchEnhancePreview.totalAttempts }} 次，消耗 {{ displayValue(batchEnhancePreview.totalCost.stones) }} 强化石
+            </template>
+          </span>
+          <button class="btn btn-primary" :disabled="selectedEquipmentIds.size === 0" @click="runBatchOperation">执行</button>
+        </div>
+        <div class="batch-toolbar-row auto-cleanup-row">
+          <label class="batch-control">
+            <input
+              type="checkbox"
+              :checked="autoCleanupSettings.enabled"
+              @change="updateAutoCleanupSettings({ enabled: ($event.target as HTMLInputElement).checked })"
+            />
+            自动清理入包装备
+          </label>
+          <select
+            class="toolbar-select"
+            :value="autoCleanupSettings.mode"
+            @change="updateAutoCleanupSettings({ mode: ($event.target as HTMLSelectElement).value as 'sell' | 'dismantle' })"
+          >
+            <option value="sell">自动出售</option>
+            <option value="dismantle">自动分解</option>
+          </select>
+          <select
+            class="toolbar-select"
+            :value="autoCleanupSettings.maxQuality"
+            @change="updateAutoCleanupSettings({ maxQuality: ($event.target as HTMLSelectElement).value as EquipmentQuality })"
+          >
+            <option value="common">仅普通</option>
+            <option value="fine">普通/精良</option>
+          </select>
+        </div>
+      </div>
+      <div v-if="operationResult" class="equipment-operation-result" :class="operationResult.type">
+        <button class="result-close" @click="operationResult = null">×</button>
+        <strong>{{ operationResult.title }}</strong>
+        <span v-for="line in operationResult.lines" :key="line">{{ line }}</span>
+      </div>
+      <div class="equipment-card-grid">
         <div
           v-for="eq in visibleInventoryEquipments"
           :key="eq.id"
-          class="equip-item"
+          class="equip-square-card"
           :class="{ selected: selectedEquipmentId === eq.id }"
+          :style="{ '--quality-color': getQualityColor(eq.quality) }"
           role="button"
           tabindex="0"
           @click="selectEquipment(eq.id)"
           @keydown.enter.prevent="selectEquipment(eq.id)"
           @keydown.space.prevent="selectEquipment(eq.id)"
         >
-          <div class="equip-info">
-            <span class="equip-name" :style="{ color: getQualityColor(eq.quality) }">
-              {{ eq.name }}
-              <span v-if="eq.enhanceLevel > 0">+{{ eq.enhanceLevel }}</span>
-            </span>
-            <span class="equip-quality">{{ getEquipmentQualityLabel(eq) }}</span>
-            <span v-if="isInfiniteEquipment(eq)" class="infinite-cost">
-              下级消耗：{{ getInfiniteUpgradeCostText(eq) }}
-            </span>
-            <span class="equip-score">评分 {{ getEquipmentScore(eq) }}</span>
-            <span class="equip-power">战力 {{ displayValue(getEquipmentPower(eq)) }}</span>
-            <span class="equip-slot">{{ SLOT_LABELS[eq.slot] }}</span>
-            <span
-              class="recommend-badge"
-              :class="getRecommendLevel(eq)"
-            >{{ getRecommendLabel(getRecommendLevel(eq)) }}</span>
-            <span class="equip-stats">
-              <span v-for="attr in getEquipmentAttributeRows(eq)" :key="attr.key" class="attribute-pill">
-                {{ attr.label }}{{ attr.text }}
-              </span>
-            </span>
+          <input
+            class="equip-card-check"
+            type="checkbox"
+            :checked="isBatchSelected(eq.id)"
+            @click.stop="toggleBatchSelection(eq.id)"
+          />
+          <div class="equip-card-topline">
+            <span class="equip-card-slot">{{ SLOT_LABELS[eq.slot] }}</span>
+            <span class="equip-card-level">Lv.{{ getEquipmentLevel(eq) }}</span>
           </div>
+          <div class="equip-card-icon">{{ SLOT_ICONS[eq.slot] }}</div>
+          <div class="equip-card-main">
+            <span class="equip-card-name" :style="{ color: getQualityColor(eq.quality) }">{{ eq.name }}</span>
+            <span class="equip-card-enhance">+{{ eq.enhanceLevel }}</span>
+          </div>
+          <div class="equip-card-metrics">
+            <span class="equip-card-power">战力 {{ displayValue(getEquipmentPower(eq)) }}</span>
+            <span class="equip-card-score">评分 {{ getEquipmentScore(eq) }}</span>
+          </div>
+          <span v-if="isInfiniteEquipment(eq)" class="infinite-cost equip-card-cost">
+            下级 {{ getInfiniteUpgradeCostText(eq) }}
+          </span>
+          <span
+            class="recommend-badge equip-card-recommend"
+            :class="getRecommendLevel(eq)"
+          >{{ getRecommendLabel(getRecommendLevel(eq)) }}</span>
         </div>
         <div v-if="visibleInventoryEquipments.length === 0" class="empty-state">
           <span>暂无符合条件的装备</span>
@@ -770,21 +944,36 @@ function focusSlot(slot: EquipmentSlot) {
             <span class="equipment-card-slot">{{ SLOT_LABELS[selectedEquipment.slot] }}</span>
             <span class="equipment-card-icon">{{ SLOT_ICONS[selectedEquipment.slot] }}</span>
             <strong>{{ getEquipmentQualityLabel(selectedEquipment) }}</strong>
-            <span>+{{ selectedEquipment.enhanceLevel }}</span>
+            <span>+{{ selectedEquipment.enhanceLevel }} · Lv.{{ getEquipmentLevel(selectedEquipment) }}</span>
             <small v-if="selectedEquipment.sourcePlanet">来源 {{ selectedEquipment.sourcePlanet }}</small>
             <small v-else>套装/词条</small>
           </aside>
 
           <div class="equipment-detail-body">
-            <div class="selected-equipment-main">
-              <div>
+            <div class="equipment-detail-heading">
+              <div class="equipment-title-main-line">
                 <strong :style="{ color: getQualityColor(selectedEquipment.quality) }">{{ selectedEquipment.name }}</strong>
-                <span>{{ SLOT_LABELS[selectedEquipment.slot] }} · +{{ selectedEquipment.enhanceLevel }}</span>
+                <span class="main-attribute-row">
+                  <span>{{ getMainAttributeRow(selectedEquipment).label }}</span>
+                  <strong>{{ getMainAttributeRow(selectedEquipment).text }}</strong>
+                </span>
               </div>
-              <span
-                class="recommend-badge"
-                :class="getRecommendLevel(selectedEquipment)"
-              >{{ getRecommendLabel(getRecommendLevel(selectedEquipment)) }}</span>
+              <div class="equipment-level-line">
+                <span>强化 +{{ selectedEquipment.enhanceLevel }}</span>
+                <span>装备等级 Lv.{{ getEquipmentLevel(selectedEquipment) }}</span>
+                <span>{{ SLOT_LABELS[selectedEquipment.slot] }}</span>
+                <span>{{ getEquipmentQualityLabel(selectedEquipment) }}</span>
+                <span
+                  class="recommend-badge"
+                  :class="getRecommendLevel(selectedEquipment)"
+                >{{ getRecommendLabel(getRecommendLevel(selectedEquipment)) }}</span>
+              </div>
+              <div class="detail-quality-score-row">
+                <span>品质 <strong>{{ getEquipmentQualityLabel(selectedEquipment) }}</strong></span>
+                <span>评分 <strong>{{ getEquipmentScore(selectedEquipment) }}</strong></span>
+                <span>战力 <strong>{{ displayValue(getEquipmentPower(selectedEquipment)) }}</strong></span>
+                <span>部位 <strong>{{ SLOT_LABELS[selectedEquipment.slot] }}</strong></span>
+              </div>
             </div>
 
             <div class="equipment-core-stat-grid">
@@ -804,29 +993,47 @@ function focusSlot(slot: EquipmentSlot) {
                 <span>部位</span>
                 <strong>{{ SLOT_LABELS[selectedEquipment.slot] }}</strong>
               </div>
+            </div>
+
+            <section class="secondary-attribute-section">
+              <h5>副属性</h5>
+              <div v-if="getSecondaryAttributeRows(selectedEquipment).length" class="secondary-attribute-list">
+                <div
+                  v-for="attr in getSecondaryAttributeRows(selectedEquipment)"
+                  :key="attr.key"
+                  class="secondary-attribute-row"
+                >
+                  <span>{{ attr.label }}</span>
+                  <strong>{{ attr.text }}</strong>
+                </div>
+              </div>
+              <div v-else class="detail-empty-line">暂无副属性</div>
+            </section>
+
+            <section class="extra-affix-section">
+              <h5>额外词条</h5>
+              <div class="equipment-affix-slots">
               <div
-                v-for="attr in getEquipmentAttributeRows(selectedEquipment)"
+                v-for="attr in getEquipmentAttributeRows(selectedEquipment).filter(attr => !['attack', 'defense', 'hp'].includes(attr.key))"
                 :key="attr.key"
-                class="core-stat"
+                class="extra-affix-summary-row"
               >
                 <span>{{ attr.label }}</span>
                 <strong>{{ attr.text }}</strong>
               </div>
-            </div>
-
-            <div class="equipment-affix-slots">
-              <span class="compare-affix-title">词条槽 {{ selectedEquipment.affixes.length }}/{{ getAffixSlots(selectedEquipment).length }}</span>
-              <div class="affix-list">
-                <span
-                  v-for="(affix, idx) in getAffixSlots(selectedEquipment)"
-                  :key="idx"
-                  class="affix-tag"
-                  :class="{ empty: !affix, negative: affix?.isNegative }"
-                >
-                  {{ affix ? formatAffix(affix) : `空槽 ${idx + 1}` }}
-                </span>
+                <span class="compare-affix-title">词条槽 {{ selectedEquipment.affixes.length }}/{{ getAffixSlots(selectedEquipment).length }}</span>
+                <div class="affix-list">
+                  <span
+                    v-for="(affix, idx) in getAffixSlots(selectedEquipment)"
+                    :key="idx"
+                    class="affix-tag"
+                    :class="{ empty: !affix, negative: affix?.isNegative }"
+                  >
+                    {{ affix ? formatAffix(affix) : `空槽 ${idx + 1}` }}
+                  </span>
+                </div>
               </div>
-            </div>
+            </section>
           </div>
         </div>
 
@@ -986,6 +1193,9 @@ function focusSlot(slot: EquipmentSlot) {
           出售 <strong :style="{ color: getQualityColor(selectedEquipment.quality) }">{{ selectedEquipment.name }}</strong>
           后将由装备系统按品质结算星币，并从装备库移除。
         </p>
+        <div class="operation-preview-list">
+          <span v-for="line in formatRewards(equipmentSystem.previewSell([selectedEquipment.id]).rewards)" :key="line">{{ line }}</span>
+        </div>
         <div class="compare-actions">
           <button class="btn btn-sell" @click="handleConfirmSellSelected">确认出售</button>
           <button class="btn btn-compare-close" @click="closeEquipmentOverlay">取消</button>
@@ -1000,6 +1210,9 @@ function focusSlot(slot: EquipmentSlot) {
           分解 <strong :style="{ color: getQualityColor(selectedEquipment.quality) }">{{ selectedEquipment.name }}</strong>
           后将返还部分打造材料；已强化装备还会按系统规则返还强化石。
         </p>
+        <div class="operation-preview-list">
+          <span v-for="line in formatRewards(equipmentSystem.previewDismantle([selectedEquipment.id]).rewards)" :key="line">{{ line }}</span>
+        </div>
         <div class="compare-actions">
           <button class="btn btn-dismantle" @click="handleConfirmDismantleSelected">确认分解</button>
           <button class="btn btn-compare-close" @click="closeEquipmentOverlay">取消</button>
@@ -1328,10 +1541,249 @@ function focusSlot(slot: EquipmentSlot) {
   padding: 4px 8px;
 }
 
+.toolbar-number {
+  width: 72px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: 5px;
+  background: var(--bg-body);
+  color: var(--text-light);
+}
+
+.equipment-batch-toolbar {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: rgba(10, 14, 26, 0.42);
+}
+
+.batch-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.batch-toolbar-row strong {
+  color: var(--text-light);
+}
+
+.batch-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.batch-preview {
+  min-width: 0;
+  color: var(--accent-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.auto-cleanup-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-default);
+}
+
+.equipment-operation-result {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 10px 34px 10px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.equipment-operation-result strong {
+  color: var(--text-light);
+  font-size: 13px;
+}
+
+.equipment-operation-result.success {
+  border-color: rgba(67, 160, 71, 0.45);
+}
+
+.equipment-operation-result.error {
+  border-color: rgba(229, 57, 53, 0.5);
+}
+
+.equipment-operation-result.info {
+  border-color: rgba(0, 188, 212, 0.45);
+}
+
+.result-close {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-default);
+  border-radius: 5px;
+  background: var(--bg-body);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
 .equip-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.equipment-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 104px);
+  justify-content: start;
+  align-items: start;
+  gap: 10px;
+}
+
+.equip-square-card {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  width: 104px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--quality-color, var(--border-default)) 55%, var(--border-default));
+  border-radius: 8px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--quality-color, #4a90e2) 14%, transparent), transparent 42%),
+    var(--bg-card);
+  display: grid;
+  grid-template-rows: auto 1fr auto auto auto;
+  gap: 4px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+
+.equip-square-card:hover,
+.equip-square-card.selected {
+  border-color: var(--quality-color, var(--accent-blue));
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--quality-color, #4a90e2) 22%, transparent), transparent 45%),
+    var(--bg-info);
+}
+
+.equip-square-card:active {
+  transform: translateY(1px);
+}
+
+.equip-card-recommend {
+  position: static;
+  justify-self: stretch;
+  text-align: center;
+}
+
+.equip-card-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-cyan);
+}
+
+.equip-card-topline,
+.equip-card-main,
+.equip-card-metrics {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.equip-card-slot,
+.equip-card-level,
+.equip-card-score,
+.equip-card-power,
+.equip-card-enhance {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.equip-card-icon {
+  align-self: center;
+  justify-self: center;
+  color: var(--quality-color, var(--accent-blue));
+  font-size: 24px;
+  line-height: 1;
+}
+
+.equip-card-main {
+  align-self: end;
+}
+
+.equip-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.equip-card-enhance {
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.equip-card-power {
+  color: var(--accent-cyan);
+  font-weight: 700;
+}
+
+.equip-card-score {
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.equip-card-cost {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--quality-infinite);
+  font-size: 10px;
+}
+
+.loadout-card-grid {
+  max-height: none;
+  overflow: visible;
+}
+
+.loadout-square-card {
+  border-style: dashed;
+}
+
+.loadout-square-card.equipped {
+  border-style: solid;
+}
+
+.loadout-square-card .slot-empty {
+  align-self: end;
+  justify-self: center;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.equipped-state {
+  color: var(--accent-cyan);
+  border: 1px solid rgba(0, 188, 212, 0.35);
+  background: rgba(0, 188, 212, 0.12);
 }
 
 .equip-item {
@@ -1664,6 +2116,87 @@ function focusSlot(slot: EquipmentSlot) {
   gap: 3px;
 }
 
+.equipment-detail-heading {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: rgba(10, 14, 26, 0.5);
+}
+
+.equipment-title-main-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, auto);
+  align-items: center;
+  gap: 12px;
+}
+
+.equipment-title-main-line > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.main-attribute-row {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  justify-content: end;
+  gap: 8px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.main-attribute-row strong {
+  color: var(--accent-gold);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.equipment-level-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.equipment-level-line > span:not(.recommend-badge) {
+  padding: 3px 7px;
+  border: 1px solid var(--border-default);
+  border-radius: 5px;
+  background: var(--bg-body);
+}
+
+.detail-quality-score-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.detail-quality-score-row span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 7px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-body);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.detail-quality-score-row strong {
+  color: var(--text-light);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .equipment-core-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1700,6 +2233,60 @@ function focusSlot(slot: EquipmentSlot) {
   background: var(--bg-body);
 }
 
+.secondary-attribute-section,
+.extra-affix-section {
+  display: grid;
+  gap: 8px;
+}
+
+.secondary-attribute-section h5,
+.extra-affix-section h5 {
+  margin: 0;
+  color: var(--text-light);
+  font-size: 13px;
+}
+
+.secondary-attribute-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.secondary-attribute-row,
+.extra-affix-summary-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  background: rgba(10, 14, 26, 0.5);
+}
+
+.secondary-attribute-row span,
+.extra-affix-summary-row span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.secondary-attribute-row strong,
+.extra-affix-summary-row strong {
+  color: var(--text-light);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-empty-line {
+  padding: 9px 10px;
+  color: var(--text-secondary);
+  border: 1px dashed var(--border-default);
+  border-radius: 7px;
+  background: var(--bg-body);
+  font-size: 12px;
+}
+
 .affix-tag.empty {
   color: var(--text-secondary);
   border-color: var(--border-default);
@@ -1733,6 +2320,18 @@ function focusSlot(slot: EquipmentSlot) {
   margin: 0 0 14px;
   color: var(--text-secondary);
   line-height: 1.65;
+}
+
+.operation-preview-list {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 9px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  background: var(--bg-body);
+  color: var(--accent-gold);
+  font-size: 12px;
 }
 
 .compare-header-bar {
@@ -2021,8 +2620,8 @@ function focusSlot(slot: EquipmentSlot) {
   margin-bottom: 8px;
 }
 
-.equipment-workbench .slots-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.equipment-workbench .loadout-card-grid {
+  grid-template-columns: repeat(auto-fill, 104px);
 }
 
 .equipment-workbench .slot-item {
@@ -2181,7 +2780,7 @@ function focusSlot(slot: EquipmentSlot) {
   color: var(--accent-gold);
 }
 
-.workbench-inventory .equip-list {
+.workbench-inventory .equipment-card-grid {
   max-height: 520px;
   overflow: auto;
   padding-right: 2px;
@@ -2234,23 +2833,17 @@ function focusSlot(slot: EquipmentSlot) {
     width: 100%;
   }
 
-  .equip-item {
-    padding: 10px;
+  .equipment-card-grid {
+    grid-template-columns: repeat(auto-fill, 92px);
   }
 
-  .equip-info {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .equip-square-card {
+    width: 92px;
+    padding: 7px;
   }
 
-  .equip-quality,
-  .equip-score,
-  .equip-power,
-  .equip-slot {
-    font-size: 11px;
-  }
-
-  .recommend-badge {
-    justify-self: start;
+  .equip-card-icon {
+    font-size: 26px;
   }
 
   .selected-equipment-main,
@@ -2282,6 +2875,23 @@ function focusSlot(slot: EquipmentSlot) {
 
   .equipment-core-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .detail-quality-score-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .equipment-title-main-line {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .main-attribute-row {
+    justify-content: start;
+  }
+
+  .secondary-attribute-list {
+    grid-template-columns: 1fr;
   }
 
   .compare-names {

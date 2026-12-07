@@ -30,6 +30,17 @@ interface BuildingPanelData {
   paused?: boolean;
   autoCollect?: boolean;
   constructionEndsAt?: number;
+  cropId?: string;
+  nutrition?: number;
+  pauseReason?: string;
+}
+
+interface FarmCropPanelConfig {
+  id: string;
+  name: string;
+  seedId: string;
+  output?: Record<string, number>;
+  outputPerMin?: Record<string, number>;
 }
 
 const props = defineProps<{
@@ -44,6 +55,7 @@ const props = defineProps<{
   adjacencyLines?: Array<{ from: { x: number; y: number }; to: { x: number; y: number }; desc: string; strength: number }>;
   buildingData?: Record<string, BuildingPanelData>;
   buildingConfigs?: Record<string, BuildingConfig>;
+  farmCropConfigs?: Record<string, FarmCropPanelConfig>;
   inventoryItems?: Record<string, { quantity: number }>;
   /** 建造模式：当前选中的建筑类型（null=非建造模式） */
   buildMode?: string | null;
@@ -60,6 +72,8 @@ const emit = defineEmits<{
   (e: 'demolish', x: number, y: number): void;
   (e: 'repair', x: number, y: number): void;
   (e: 'collectBuilding', x: number, y: number): void;
+  (e: 'setFarmCrop', x: number, y: number, cropId: string): void;
+  (e: 'applyFertilizer', x: number, y: number, fertilizerId: string): void;
   (e: 'exitBuildMode'): void;
   (e: 'openTechTree'): void;
   (e: 'open-tech-tree'): void;
@@ -167,6 +181,38 @@ const mineralReserveRows = computed(() => {
       percent: row.max > 0 ? Math.round((row.current / row.max) * 100) : 0,
     }))
     .sort((a, b) => getItemName(a.resId).localeCompare(getItemName(b.resId), 'zh-Hans-CN'));
+});
+
+const farmSummaryRows = computed(() => {
+  const rows: Array<{
+    key: string;
+    x: number;
+    y: number;
+    wildResourceId?: string;
+    wildHarvestsRemaining?: number;
+    cropId?: string;
+    nutrition?: number;
+    productionPerMin: Record<string, number>;
+  }> = [];
+
+  for (const row of props.tiles) {
+    for (const tile of row) {
+      if (tile.type !== 'farm') continue;
+      const building = props.buildingData?.[`${props.selectedPlanet}:${tile.x}:${tile.y}`];
+      rows.push({
+        key: `${tile.x}:${tile.y}`,
+        x: tile.x,
+        y: tile.y,
+        wildResourceId: tile.wildResourceId,
+        wildHarvestsRemaining: tile.wildHarvestsRemaining,
+        cropId: building?.cropId,
+        nutrition: building?.nutrition,
+        productionPerMin: building?.productionPerMin ?? {},
+      });
+    }
+  }
+
+  return rows;
 });
 
 function buildingIcon(buildingId?: string): string {
@@ -783,6 +829,30 @@ function materialName(matId: string): string {
   return getItemName(matId);
 }
 
+function getFarmCropName(cropId?: string): string {
+  if (!cropId) return '未选择作物';
+  return props.farmCropConfigs?.[cropId]?.name ?? cropId;
+}
+
+function getCropSeedId(cropId: string): string {
+  return props.farmCropConfigs?.[cropId]?.seedId ?? '';
+}
+
+function getSeedCount(cropId: string): number {
+  const seedId = getCropSeedId(cropId);
+  return seedId ? (props.inventoryItems?.[seedId]?.quantity ?? 0) : 0;
+}
+
+function setSelectedFarmCrop(cropId: string) {
+  if (!selectedTile.value) return;
+  emit('setFarmCrop', selectedTile.value.x, selectedTile.value.y, cropId);
+}
+
+function applySelectedFarmFertilizer() {
+  if (!selectedTile.value) return;
+  emit('applyFertilizer', selectedTile.value.x, selectedTile.value.y, 'basic_fertilizer');
+}
+
 function formatCooldown(endTime?: number): string {
   if (!endTime || Date.now() >= endTime) return '无';
 
@@ -900,7 +970,7 @@ onUnmounted(() => {
       </section>
 
       <aside class="planet-inspector map-side-panel">
-        <section class="inspector-section mineral-reserve-panel">
+        <section class="map-resource-scan">
           <div class="inspector-section-header">
             <span class="inspector-label">资源扫描</span>
             <strong class="mineral-reserve-title">矿物总储量</strong>
@@ -919,6 +989,16 @@ onUnmounted(() => {
                 <span>{{ row.tiles }}处矿脉</span>
                 <span>{{ row.percent }}%</span>
               </div>
+            </div>
+          </div>
+          <div class="farm-summary-list" v-if="farmSummaryRows.length > 0">
+            <div class="farm-summary-title">灵田扫描</div>
+            <div v-for="row in farmSummaryRows" :key="row.key" class="farm-summary-row">
+              <span>({{ row.x }}, {{ row.y }})</span>
+              <span v-if="row.cropId">{{ getFarmCropName(row.cropId) }}</span>
+              <span v-else-if="row.wildResourceId">野生 {{ getItemName(row.wildResourceId) }} x{{ row.wildHarvestsRemaining ?? 0 }}</span>
+              <span v-else>可种植空地</span>
+              <span v-if="row.nutrition !== undefined">营养 {{ Math.round(row.nutrition) }}%</span>
             </div>
           </div>
         </section>
@@ -949,6 +1029,11 @@ onUnmounted(() => {
               <div v-if="selectedTileInfo.tile.resourceId" class="tile-stat tile-cooldown">
                 <span>冷却: {{ formatCooldown(selectedTileInfo.tile.cooldownEndsAt) }}</span>
               </div>
+            </div>
+
+            <div v-if="selectedTileInfo.tile.type === 'farm' && !selectedTileInfo.tile.buildingId" class="tile-stat tile-farm-wild">
+              <span>野生资源: {{ selectedTileInfo.tile.wildResourceId ? getItemName(selectedTileInfo.tile.wildResourceId) : '已采尽' }}</span>
+              <span>剩余采集: {{ selectedTileInfo.tile.wildHarvestsRemaining ?? 0 }}</span>
             </div>
 
             <div v-if="selectedTileInfo.tile.buildingId" class="building-info">
@@ -1016,6 +1101,27 @@ onUnmounted(() => {
                   <span>×{{ row.amount }} / 容量{{ row.capacity }}</span>
                 </div>
               </div>
+            </div>
+
+            <div v-if="selectedTileInfo.building?.type === 'farm_building'" class="farm-building-controls">
+              <div class="farm-crop-current">
+                <span>作物 cropId: {{ getFarmCropName(selectedTileInfo.building.cropId) }}</span>
+                <span>营养度 nutrition: {{ Math.round(selectedTileInfo.building.nutrition ?? 100) }}%</span>
+              </div>
+              <div class="farm-crop-options">
+                <button
+                  v-for="crop in farmCropConfigs"
+                  :key="crop.id"
+                  class="farm-crop-option"
+                  :disabled="getSeedCount(crop.id) <= 0"
+                  @click="setSelectedFarmCrop(crop.id)"
+                >
+                  {{ crop.name }} seedId {{ crop.seedId }} x{{ getSeedCount(crop.id) }}
+                </button>
+              </div>
+              <button class="btn btn-fertilizer" @click="applySelectedFarmFertilizer">
+                使用肥料 fertilizer
+              </button>
             </div>
 
             <div class="tile-actions">
@@ -1133,6 +1239,13 @@ onUnmounted(() => {
         <div class="confirm-body">
           <div class="confirm-pos">
             位置: ({{ confirmBuildInfo.x }}, {{ confirmBuildInfo.y }})
+          </div>
+
+          <div
+            v-if="confirmBuildInfo.type === 'farm_building' && (tiles[confirmBuildInfo.y]?.[confirmBuildInfo.x]?.wildHarvestsRemaining ?? 0) > 0"
+            class="wild-resource-warning"
+          >
+            会覆盖未采集的野生资源，请确认后建造。
           </div>
 
           <div class="confirm-costs">
